@@ -1364,11 +1364,12 @@ main:has(+ .cms-home-nav) {
 
 /* The ring and the cream edge are real text strokes on two copies of the title behind it:
    offset drop-shadows can't follow diagonals and points, which left the letters stepped.
-   Every masthead reads "Junk Wax Hockey"; the "/ ''" keeps screen readers from repeating it. */
+   The "/ ''" keeps screen readers from repeating the title. The trailing no-break space keeps
+   the filter from clipping the last letter's pointed outline corner (Chrome omits it from the text's bounds). */
 .wax-reviews-masthead a::before,
 .wax-reviews-masthead a::after {
-  content: "Junk Wax Hockey";
-  content: "Junk Wax Hockey" / "";
+  content: "Junk Wax Hockey\00a0";
+  content: "Junk Wax Hockey\00a0" / "";
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -1383,8 +1384,8 @@ main:has(+ .cms-home-nav) {
 /* The CMS home (cms/wlcms.html) reuses the banner with its own name. */
 .cms-mast-table .wax-reviews-masthead a::before,
 .cms-mast-table .wax-reviews-masthead a::after {
-  content: "CardStack CMS";
-  content: "CardStack CMS" / "";
+  content: "CardStack CMS\00a0";
+  content: "CardStack CMS\00a0" / "";
 }
 
 .wax-reviews-masthead a::before {
