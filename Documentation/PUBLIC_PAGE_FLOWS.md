@@ -35,7 +35,7 @@ changes.
 
 **What loads**: `scripts/helper.js` (`defer`) and one inline `window
 load` handler. `blogs.js` is not loaded. Analytics uses the same loader
-as every public page (`gtag/js` injected on `window` `load`; see
+as every public page (Tag Manager's `gtm.js` injected on `window` `load`; see
 `STYLE_GUIDE.md`'s "Analytics"). The masthead is the shared Bebas Neue
 one, in fixed Montreal colours with the "Rippin' Packs Since '81"
 tagline; the `load` handler does not call `applyRandomMastheadStyling()`
@@ -250,8 +250,8 @@ way: `REVIEW_PAGES.md`.
    `resolveBlogCat()` (`helper.js`) fills in a missing `blogCat` from
    `pageName`, for old indexed links like `?year=1987&pageName=junkWax`.
 3. `window load` → `fetchNav(pageName)`, `fetchFooterLinks()`,
-   `applyRandomMastheadStyling()` (in that order), plus a
-   `gtag('config', ...)` call for Analytics. The scores ticker isn't in
+   `applyRandomMastheadStyling()` (in that order), and Tag Manager's
+   `gtm.js` is injected (Analytics runs inside it). The scores ticker isn't in
    this list: `ticker.js` starts itself on `DOMContentLoaded`.
 
 On a generated page the nav, footer and year picker are already in the

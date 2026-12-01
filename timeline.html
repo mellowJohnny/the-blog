@@ -38,11 +38,11 @@
     <meta name="twitter:image" content="https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/blog/waxPacks_Home.webp">
     <!-- Fonts are self-hosted (@font-face in styles.css); the nav and footer use Nunito -->
     <link rel="preload" href="/fonts/nunito-latin-v32.woff2" as="font" type="font/woff2" crossorigin>
-    <!-- Global site tag (gtag.js) - Load Google Analytics until later -->
+    <!-- Google Tag Manager - loaded after the page so it never slows it down -->
     <script>
       window.addEventListener('load', function() {
         var g = document.createElement('script');
-        g.src = 'https://www.googletagmanager.com/gtag/js?id=G-JMGVGK09QX';
+        g.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-T8TJF7RQ';
         g.async = true;
         document.head.appendChild(g);
       });
@@ -109,11 +109,10 @@
         applyRandomMastheadStyling();
       });
 
-      // Google Analytics
+      // Google Tag Manager queue
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-JMGVGK09QX');
     </script>
   </head>
 

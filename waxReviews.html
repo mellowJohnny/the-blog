@@ -47,11 +47,11 @@
       href="https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com"
       crossorigin>
 
-    <!-- Global site tag (gtag.js) - Load Google Analytics until later -->
+    <!-- Google Tag Manager - loaded after the page so it never slows it down -->
     <script>
       window.addEventListener('load', function() {
         var g = document.createElement('script');
-        g.src = 'https://www.googletagmanager.com/gtag/js?id=G-JMGVGK09QX';
+        g.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-T8TJF7RQ';
         g.async = true;
         document.head.appendChild(g);
       });
@@ -153,11 +153,10 @@
         applyRandomMastheadStyling();
       });
 
-      // Google Analytics
+      // Google Tag Manager queue
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-JMGVGK09QX');
     </script>
   </head>
 

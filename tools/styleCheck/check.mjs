@@ -139,9 +139,9 @@ function checkHeadOrder(file, lines) {
 function checkMarkup(file, lines, wanted, isHtml) {
   let lastLevel = 0;
   if (isHtml) checkHeadOrder(file, lines);
-  // Every public page must load analytics with the window-load loader (STYLE_GUIDE.md, "Analytics")
-  if (isHtml && !lines.some((l) => /g\.src\s*=\s*'https:\/\/www\.googletagmanager\.com\/gtag\/js/.test(l))) {
-    report(file, 1, "analytics-loader", "no window-load analytics loader in this page");
+  // Every public page must load Tag Manager with the window-load loader (STYLE_GUIDE.md, "Analytics")
+  if (isHtml && !lines.some((l) => /g\.src\s*=\s*'https:\/\/www\.googletagmanager\.com\/gtm\.js\?id=GTM-T8TJF7RQ'/.test(l))) {
+    report(file, 1, "analytics-loader", "no window-load Tag Manager loader in this page");
   }
   lines.forEach((line, i) => {
     const lineNo = i + 1;

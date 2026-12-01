@@ -160,35 +160,37 @@ other family, and no Google Fonts link.
 
 ## Analytics
 
-Every public page loads Google Analytics (property `G-JMGVGK09QX`) only
-after the window `load` event, so it never competes with the page's own
-content while it loads. Use exactly this block in the `<head>`:
+Every public page loads Google Tag Manager (container `GTM-T8TJF7RQ`)
+only after the window `load` event, so it never competes with the page's
+own content while it loads. Google Analytics (property `G-JMGVGK09QX`) is a
+tag inside that container, not code on the page. Use exactly this block in
+the `<head>`:
 
 ```html
-<!-- Global site tag (gtag.js) - Load Google Analytics until later -->
+<!-- Google Tag Manager - loaded after the page so it never slows it down -->
 <script>
   window.addEventListener('load', function() {
     var g = document.createElement('script');
-    g.src = 'https://www.googletagmanager.com/gtag/js?id=G-JMGVGK09QX';
+    g.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-T8TJF7RQ';
     g.async = true;
     document.head.appendChild(g);
   });
 </script>
 ```
 
-and, in the page's main inline script, the standard queue, which records
-the page view as soon as the library arrives:
+and, in the page's main inline script, the queue. Its `js` entry is what
+starts the container's page-load triggers when the library arrives:
 
 ```js
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', 'G-JMGVGK09QX');
 ```
 
 - No `<script async src="…googletagmanager…">` tag: it starts downloading
   during page load. The style check flags it (`analytics-loader`).
-- No other tracking or third-party tag without the owner's approval.
+- No other tracking or third-party tag, on a page or added in the Tag
+  Manager container, without the owner's approval.
 - `/cms` pages carry no analytics.
 
 ## Known traps
