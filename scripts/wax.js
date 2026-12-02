@@ -141,10 +141,8 @@ function renderCardSetPage() {
     currentShelfSetID = pageItems[0].setID;
     const here = pageItems[0], decade = document.querySelector("#set-picker [data-decade][aria-current]");
     // A decade's shelf shows its seasons; a season's sets appear only on hover or tap (showSeasonSets()).
-    shelf.innerHTML = decade
-      ? yearShelfHtml(Number(decade.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year))
-      : setShelfHtml(allCardSets, currentShelfSetID, reviewHref);
-    if (decade) applyReviewLinks(); // helper.js
+    if (decade) showCurrentDecade(decade);
+    else shelf.innerHTML = setShelfHtml(allCardSets, currentShelfSetID, reviewHref);
     initSetShelf();
     positionSetShelf();
   }
@@ -243,7 +241,8 @@ function positionSetShelf() {
   shelf.style.maxWidth = `${review.width}px`;
   const width = shelf.getBoundingClientRect().width;
   const left = Math.min(Math.max(rowCentre - width / 2, review.left), review.right - width) - box.left;
-  if (matchMedia("(hover: hover)").matches) {
+  // A decade's seasons shelf is pinned open in the page flow (styles.css), so it's placed like the touch one.
+  if (matchMedia("(hover: hover)").matches && !shelf.querySelector(".set-shelf-list [data-year]")) {
     shelf.style.left = `${left}px`;
     shelf.style.top = `${bottom - box.top}px`;
     return;
@@ -267,11 +266,28 @@ async function openSetShelf(cell) {
   shelf.classList.add("open");
 }
 
+// The page's own decade of seasons in the shelf, marked as its open cell so hovering that decade is a no-op.
+function showCurrentDecade(decade) {
+  const here = allCardSets[0], shelf = document.getElementById("set-shelf");
+  shelf.innerHTML = yearShelfHtml(Number(decade.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year));
+  shelf.dataset.cell = decade.dataset.decade;
+  applyReviewLinks(); // helper.js
+}
+
+// A decades page never closes its pinned shelf: it drops a season's sets and goes back to its own decade.
 function closeSetShelf() {
   clearTimeout(setShelfTimer);
   const shelf = document.getElementById("set-shelf");
-  shelf.classList.remove("open");
-  shelf.dataset.cell = "";
+  const decade = document.querySelector("#set-picker [data-decade][aria-current]");
+  shelf.dataset.season = "";
+  if (!decade) {
+    shelf.classList.remove("open");
+    shelf.dataset.cell = "";
+    return;
+  }
+  if (shelf.dataset.cell !== decade.dataset.decade) showCurrentDecade(decade);
+  else shelf.querySelectorAll(".set-shelf-list[data-season]").forEach((row) => row.remove());
+  positionSetShelf();
 }
 
 // The short delay lets the pointer cross from a year down into the shelf without it closing.

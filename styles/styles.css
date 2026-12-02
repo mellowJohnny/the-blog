@@ -960,6 +960,47 @@ h1 {
   #set-shelf .set-shelf-list > :nth-child(2) { transition-delay: 0.03s, 0.03s, 0s, 0s, 0s; }
   #set-shelf .set-shelf-list > :nth-child(3) { transition-delay: 0.06s, 0.06s, 0s, 0s, 0s; }
   #set-shelf .set-shelf-list > :nth-child(n+4) { transition-delay: 0.09s, 0.09s, 0s, 0s, 0s; }
+
+  /* A decade's seasons (McDonald's, the only shelf with [data-year] cells) stay open in the page flow,
+     like the touch shelf. CSS alone, so the pre-rendered page shows it before any script runs. */
+  #set-shelf:has(.set-shelf-list [data-year]) {
+    position: relative;
+    visibility: visible;
+    clip-path: none;
+    box-shadow: none;
+    background-color: var(--color-nav-shelf);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    /* Where positionSetShelf() puts it, so scripts loading don't move it: 4px under the year row, less
+       #set-picker's 15px bottom padding and 12px margin. */
+    width: fit-content;
+    max-width: 100%;
+    margin: -23px auto 16px;
+  }
+
+  #set-shelf:has(.set-shelf-list [data-year]) .set-shelf-list > * {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* A hovered season's sets (showSeasonSets() in wax.js): the frosted drop-down, floating over the review. */
+  #set-shelf .set-shelf-list[data-season] {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 8px 12px;
+    border-top: none;
+    border-radius: 6px;
+    background-color: color-mix(in srgb, var(--color-nav-shelf) 70%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 14px 22px -16px rgba(11, 62, 100, 0.45);
+  }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: reduce) {
