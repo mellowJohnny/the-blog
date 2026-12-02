@@ -32,9 +32,7 @@
 - OPC set increased to 330 bilingual cards; standout RCs include Joe Sakic and Brian Leetch
 - Topps’ 198-card set was rumoured to have a lower print run than OPC (unverifiable urban legend)
 - No Minis set
-- Upper Deck releases its first baseball set 
-    - Premium card stock, anti-counterfeit holograms, and foil packs to stop tampering
-    - Even at twice the price of Topps, Fleer & Donruss, they sold out in days
+- Upper Deck releases its first baseball set
 
 
 #### 1990-91 Upper Deck Arrives
