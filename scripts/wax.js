@@ -183,8 +183,8 @@ function renderCardSetPage() {
 }
 
 // The set shelf under the year picker: the year's sets, in page order, the current one as a pill. Under a
-// decade's seasons, season (a year) labels the row ("1999-00:"). DOM-free: tools/generateReviewPages runs
-// it too. Empty for a one-set year.
+// decade's seasons, season (a year) tags the row so showSeasonSets() can find it. DOM-free:
+// tools/generateReviewPages runs it too. Empty for a one-set year.
 function setShelfHtml(sets, currentSetID, hrefFor, season) {
   if (!sets || sets.length < 2) return "";
   const cells = sets.map((set) => {
@@ -193,9 +193,7 @@ function setShelfHtml(sets, currentSetID, hrefFor, season) {
       ? `<span aria-current="page">${name}</span>`
       : `<a href="${hrefFor(set)}#year-picker">${name}</a>`;
   }).join("");
-  if (!season) return `<div class="set-shelf-list">${cells}</div>`;
-  const label = `${season}-${String(Number(season) + 1).slice(-2)}:`;
-  return `<div class="set-shelf-list" data-season="${season}"><span class="set-shelf-label">${label}</span>${cells}</div>`;
+  return `<div class="set-shelf-list"${season ? ` data-season="${season}"` : ""}>${cells}</div>`;
 }
 
 let currentShelfSetID = null, setShelfReady = false, setShelfTimer = null;
