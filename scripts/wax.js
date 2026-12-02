@@ -143,7 +143,7 @@ function renderCardSetPage() {
     // A decade's shelf adds a second row with the season's sets (empty for a one-set season).
     shelf.innerHTML = decade
       ? yearShelfHtml(Number(decade.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year))
-        + setShelfHtml(allCardSets, currentShelfSetID, reviewHref)
+        + setShelfHtml(allCardSets, currentShelfSetID, reviewHref, here.year)
       : setShelfHtml(allCardSets, currentShelfSetID, reviewHref);
     if (decade) applyReviewLinks(); // helper.js
     initSetShelf();
@@ -185,9 +185,10 @@ function renderCardSetPage() {
   renderPaginationControls();
 }
 
-// The set shelf under the year picker: the year's sets, in page order, the current one as a pill.
-// DOM-free: tools/generateReviewPages runs it too. Empty for a one-set year.
-function setShelfHtml(sets, currentSetID, hrefFor) {
+// The set shelf under the year picker: the year's sets, in page order, the current one as a pill. Under a
+// decade's seasons, season (a year) labels the row ("1999-00:"). DOM-free: tools/generateReviewPages runs
+// it too. Empty for a one-set year.
+function setShelfHtml(sets, currentSetID, hrefFor, season) {
   if (!sets || sets.length < 2) return "";
   const cells = sets.map((set) => {
     const name = escapeHtml(stripYearFromSetName(set.setName));
@@ -195,7 +196,9 @@ function setShelfHtml(sets, currentSetID, hrefFor) {
       ? `<span aria-current="page">${name}</span>`
       : `<a href="${hrefFor(set)}#year-picker">${name}</a>`;
   }).join("");
-  return `<div class="set-shelf-list">${cells}</div>`;
+  if (!season) return `<div class="set-shelf-list">${cells}</div>`;
+  const label = `${season}-${String(Number(season) + 1).slice(-2)}:`;
+  return `<div class="set-shelf-list" data-season="${season}"><span class="set-shelf-label">${label}</span>${cells}</div>`;
 }
 
 let currentShelfSetID = null, setShelfReady = false, setShelfTimer = null;
@@ -214,7 +217,7 @@ async function shelfHtmlForCell(cell) {
   if (cell.dataset.decade) {
     const decade = Number(cell.dataset.decade);
     const seasons = yearShelfHtml(decade, here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year));
-    return Math.floor(here.year / 10) * 10 === decade ? seasons + setShelfHtml(allCardSets, currentShelfSetID, reviewHref) : seasons;
+    return Math.floor(here.year / 10) * 10 === decade ? seasons + setShelfHtml(allCardSets, currentShelfSetID, reviewHref, here.year) : seasons;
   }
   return setShelfHtml(await shelfSetsForYear(cell.dataset.year), currentShelfSetID, reviewHref);
 }
@@ -281,15 +284,54 @@ function closeSetShelfSoon() {
   setShelfTimer = setTimeout(closeSetShelf, 150);
 }
 
+// In a decade's shelf, swaps the second row for a season's sets. A one-set season changes nothing, so the
+// pointer can cross one on its way down to the set links. Resolves true when the season's row is showing.
+async function showSeasonSets(year) {
+  const shelf = document.getElementById("set-shelf");
+  const shown = () => shelf.querySelector(`.set-shelf-list[data-season="${year}"]`);
+  if (shown()) return true;
+  shelf.dataset.season = year;
+  const html = setShelfHtml(await shelfSetsForYear(year), currentShelfSetID, reviewHref, year);
+  if (!html || shelf.dataset.season !== String(year) || !shelf.querySelector(`[data-year="${year}"]`)) return false;
+  const lists = shelf.querySelectorAll(".set-shelf-list");
+  if (lists.length > 1) lists[1].remove();
+  lists[0].insertAdjacentHTML("afterend", html);
+  positionSetShelf();
+  return true;
+}
+
+// Seasons of this page's category with 2+ sets, from the manifest, so a tap can decide at once.
+let multiSetSeasons = new Set();
+
 // Hover or keyboard focus on a year opens its shelf; leaving the row and the shelf, or Escape, closes it.
-// Touch screens get no listeners: their shelf is the static current-year one.
+// In a decade's shelf, hover/focus on a season shows its sets; on touch a first tap does (static shelf).
 function initSetShelf() {
   if (setShelfReady) return;
   setShelfReady = true;
   window.addEventListener("resize", positionSetShelf);
   if (document.fonts) document.fonts.ready.then(positionSetShelf);
-  if (!matchMedia("(hover: hover)").matches) return;
   const picker = document.getElementById("set-picker"), shelf = document.getElementById("set-shelf");
+  const seasonCell = (event) => event.target.closest && shelf.contains(event.target) && event.target.closest("[data-year]");
+  if (!matchMedia("(hover: hover)").matches) {
+    loadReviewLinks().then((sets) => { // helper.js
+      const cat = allCardSets[0] && allCardSets[0].blogCat, counts = {};
+      sets.filter((s) => s.blogCat === cat).forEach((s) => { counts[s.year] = (counts[s.year] || 0) + 1; });
+      multiSetSeasons = new Set(Object.keys(counts).filter((y) => counts[y] > 1).map(String));
+    });
+    shelf.addEventListener("click", (event) => {
+      const cell = seasonCell(event), year = cell && cell.dataset.year;
+      if (!year || !multiSetSeasons.has(year) || shelf.querySelector(`.set-shelf-list[data-season="${year}"]`)) return;
+      event.preventDefault();
+      showSeasonSets(year);
+    });
+    return;
+  }
+  const onSeason = (event) => {
+    const cell = seasonCell(event);
+    if (cell) showSeasonSets(cell.dataset.year);
+  };
+  shelf.addEventListener("mouseover", onSeason);
+  shelf.addEventListener("focusin", onSeason);
   const onYear = (event) => {
     const cell = event.target.closest && event.target.closest(SHELF_CELL);
     if (cell) openSetShelf(cell);

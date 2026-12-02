@@ -998,7 +998,6 @@ h1 {
   padding-top: 6px;
   border-top: 1px solid var(--color-input-border);
 }
-
 /* A shelf link under the pointer or keyboard focus gets the pill's outline (no press fill: the shelf
    closes as the page changes). The inset shadow draws the ring inside the padding, so nothing moves. */
 .set-shelf-list a {
