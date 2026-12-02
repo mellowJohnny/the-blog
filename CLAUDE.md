@@ -4,8 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"the hella files" (junkwaxhockey.com; mellowjohnny.cc redirects to it) —
-a hockey card site: an extensive vintage/junk-wax set review section
+junkwaxhockey.com — a hockey card site: an extensive vintage/junk-wax set review section
 with checklists, a player search, The Wax Museum (a wax pack gallery),
 a Junk Wax timeline and a live NHL/PWHL scores ticker, plus a private
 CMS and a small SMS broadcast tool for a cycling club. The original
