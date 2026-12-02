@@ -13,7 +13,7 @@
                           ".checklist-row-delete", "#previewBody", ".close", "textarea", "label sup"],
   "cmsOwnedSelectors": ["h1", ".top-nav"],
   "approvedComponentPrefixes": [".nhl-", ".ticker-", "#nhlTicker", "#nhlGame"],
-  "fontSizeExemptSelectors": ["masthead", ".loud-char", ".hamburger", ".checklist-modal-close", ".nav-group-btn::after"],
+  "fontSizeExemptSelectors": ["masthead", ".loud-char", ".hamburger", ".checklist-modal-close", ".nav-group-btn::after", ".vote-thumb"],
   "fontSizesPx": [34, 26, 22, 20, 18, 16, 15, 14, 13, 12],
   "fontWeights": ["200", "400", "600", "700", "normal", "bold", "inherit"],
   "fontFamilies": ["Source Sans 3", "Nunito", "Bebas Neue", "Special Elite", "inherit"],

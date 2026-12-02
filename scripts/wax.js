@@ -468,7 +468,9 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg }, descript
               data-vote-type="up"
               onclick="castVote(this)"
               ${existingVote ? 'disabled' : ''}>
-                &#128077; Love this set! <span class="vote-count" id="upvotes-${voteKey}">${upCount}</span>
+                <span class="vote-thumb" aria-hidden="true">&#128077;</span>
+                <span class="vote-label">Love this set!</span>
+                <span class="vote-count" id="upvotes-${voteKey}">${upCount}</span>
             </button>
             <button
               class="vote-btn vote-down ${existingVote === 'down' ? 'voted' : ''}"
@@ -477,7 +479,9 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg }, descript
               data-vote-type="down"
               onclick="castVote(this)"
               ${existingVote ? 'disabled' : ''}>
-                &#128078; Not a fan... <span class="vote-count" id="downvotes-${voteKey}">${downCount}</span>
+                <span class="vote-thumb" aria-hidden="true">&#128078;</span>
+                <span class="vote-label">Not a fan...</span>
+                <span class="vote-count" id="downvotes-${voteKey}">${downCount}</span>
             </button>
         </div>
         <br><br>

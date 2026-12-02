@@ -92,7 +92,7 @@ other family, and no Google Fonts link.
 
 - **px only.** No `rem` or `em` sizes: they compound inside nested elements
   and drift off the scale.
-- **Icon glyphs** (the ☰ menu button, the × close, the ▾ dropdown arrow) are
+- **Icon glyphs** (the ☰ menu button, the × close, the ▾ dropdown arrow, the vote tiles' thumbs) are
   sized to fit their control, not to the text scale.
 - **A new heading joins a shared rule.** Add its selector to the h2 or h3
   rule; give it its own rule only for margins and alignment. Never give a
@@ -123,6 +123,7 @@ other family, and no Google Fonts link.
 | Image caption | Italic, `<em>` or a caption class | Bold italic |
 | Button | `.input-button` (the shared "Buttons" block) | A new button style or inline style |
 | Flip hint on a card | The shared Flip pill (`.timeline-hint`) | A new pill |
+| Vote control | `.vote-btn` scoreboard tiles: a white card with the thumb, label and count stacked, a blue outline on hover or focus, and after a vote the chosen tile tinted with a blue border while the other dims (owner-approved 2026-12-01) | A pill-shaped vote button, or a new vote style |
 | The current item in a picker (year, decade, set) | `aria-current="page"` on a non-link element, which the shared filled-pill rule (`--color-button`, white text, 6px corners) styles in the year picker and the set shelf | Bold or a darker colour alone, which is easy to miss in a picker that wraps |
 | Breadcrumbs | `#breadcrumbs` filled by `renderBreadcrumbs()`, with its `BreadcrumbList` structured data, on pages below a section only: the review pages and Lockout. Top-level pages have none on purpose (owner decision, 2026-11-07): a "Home › Page" trail adds nothing, and breadcrumbs aren't a ranking factor. | Breadcrumbs on a top-level page |
 | Back to top | `<a href="#top" class="back-to-top">` (inline SVG arrow, `aria-label="Back to top"`) before `</body>`, plus `<span id="top" class="back-to-top-sentinel">` first in `<body>`: a floating, semi-transparent navy circle in the bottom-right corner that shows once the page is scrolled (CSS scroll-state query, with `initBackToTop()` in helper.js as the fallback) and smooth-scrolls up unless the visitor reduces motion. `initBackToTop()` also handles the click, scrolling up without following the `#top` link: following it would add a history entry, so the browser's Back would return to the bottom of the same page instead of the previous page. The link stays as the no-script fallback. Long card pages only: The Wax Museum, the Timeline and McFarlane's Garage (owner-approved 2026-11-11). | A per-page scroll-to-top script, or a scroll listener |
