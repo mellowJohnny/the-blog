@@ -140,8 +140,10 @@ function renderCardSetPage() {
   if (shelf && pageItems.length) {
     currentShelfSetID = pageItems[0].setID;
     const here = pageItems[0], decade = document.querySelector("#set-picker [data-decade][aria-current]");
+    // A decade's shelf adds a second row with the season's sets (empty for a one-set season).
     shelf.innerHTML = decade
       ? yearShelfHtml(Number(decade.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year))
+        + setShelfHtml(allCardSets, currentShelfSetID, reviewHref)
       : setShelfHtml(allCardSets, currentShelfSetID, reviewHref);
     if (decade) applyReviewLinks(); // helper.js
     initSetShelf();
@@ -204,12 +206,15 @@ function shelfCellKey(cell) {
   return cell.dataset.year || cell.dataset.decade;
 }
 
-// The shelf for a picker cell: a decade's seasons (links upgraded by applyReviewLinks()), or a year's sets.
+// The shelf for a picker cell: a decade's seasons (links upgraded by applyReviewLinks()), plus the current
+// season's sets when it's that decade; or a year's sets.
 async function shelfHtmlForCell(cell) {
   const here = allCardSets[0];
   if (!here) return "";
   if (cell.dataset.decade) {
-    return yearShelfHtml(Number(cell.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year));
+    const decade = Number(cell.dataset.decade);
+    const seasons = yearShelfHtml(decade, here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year));
+    return Math.floor(here.year / 10) * 10 === decade ? seasons + setShelfHtml(allCardSets, currentShelfSetID, reviewHref) : seasons;
   }
   return setShelfHtml(await shelfSetsForYear(cell.dataset.year), currentShelfSetID, reviewHref);
 }

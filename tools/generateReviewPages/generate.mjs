@@ -613,12 +613,13 @@ try {
     const pageName = pageNameFor(set, categoryRanges);
     const pickerHref = pickerHrefFor(set, sets, compareSetsForDefault);
     const pickerHtml = setPickerHtml(set.year, set.blogCat, pageName, pickerHref);
-    // A decades range (McDonald's) shelves the current decade's seasons; others the year's sets, in the
-    // order the page's pagination uses (wax.js sorts with compareSetsForDefault).
+    // A decades range (McDonald's) shelves the current decade's seasons, then the season's sets; others the
+    // year's sets, in the order the page's pagination uses (wax.js sorts with compareSetsForDefault).
     const yearSets = sets.filter((s) => s.blogCat === set.blogCat && s.year === set.year).sort(compareSetsForDefault);
+    const setRow = setShelfHtml(yearSets, set.setID, (s) => `/reviews/${s.seoURLSlug}/`);
     const shelfHtml = categoryRanges[set.blogCat][pageName].decades
-      ? yearShelfHtml(Math.floor(set.year / 10) * 10, set.year, set.blogCat, pageName, pickerHref)
-      : setShelfHtml(yearSets, set.setID, (s) => `/reviews/${s.seoURLSlug}/`);
+      ? yearShelfHtml(Math.floor(set.year / 10) * 10, set.year, set.blogCat, pageName, pickerHref) + setRow
+      : setRow;
     const record = records.get(set.setID);
     if (record) prerendered++;
     else if (!warnings.some((w) => w.startsWith(`${set.year} ${set.blogCat}:`))) warnings.push(`"${set.setName}": review text not pre-rendered (not in its year's reply)`);

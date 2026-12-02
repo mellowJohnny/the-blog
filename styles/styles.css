@@ -992,6 +992,13 @@ h1 {
   padding: 4px 10px;
 }
 
+/* A decade shelf's second row, the season's sets (McDonald's), set off by the result divider. */
+.set-shelf-list + .set-shelf-list {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-input-border);
+}
+
 /* A shelf link under the pointer or keyboard focus gets the pill's outline (no press fill: the shelf
    closes as the page changes). The inset shadow draws the ring inside the padding, so nothing moves. */
 .set-shelf-list a {
