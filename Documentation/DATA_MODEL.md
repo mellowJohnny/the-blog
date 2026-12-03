@@ -285,18 +285,20 @@ Optional fields are omitted rather than stored empty. A create that
 would reuse an existing year and key (same series, player and variant)
 is refused with a 409.
 
-## `BlogIntro` / `CardIntro` tables — dead, backing orphaned Lambdas
+## `BlogIntro` table — dead, backing an orphaned Lambda
 
 Discovered 2026-08-15 while briefly pulling the full Lambda inventory
-into the repo (see `LAMBDA_FUNCTIONS.md`). Both are simple lookup
-tables (`pageName`/`blogType` → `introText`) that predate the current
-approach of hardcoding intro copy client-side in `renderBlogIntro()`
-(`scripts/blogs.js`) and `renderCardIntro()` (`scripts/wax.js`). Their
-backing Lambdas (`getBlogIntro`, `getCardIntro`) were confirmed dead —
-nothing in this repo's frontend called either one — and were removed
-from the repo the same day (still live in AWS unless separately
-deleted there too). The two DynamoDB tables themselves weren't
-touched. Not otherwise documented here since nothing reads from them.
+into the repo (see `LAMBDA_FUNCTIONS.md`). A simple lookup table
+(`blogType` → `introText`) that predates the current approach of
+hardcoding intro copy client-side in `renderBlogIntro()`
+(`scripts/blogs.js`). Its backing Lambda, `getBlogIntro`, was
+confirmed dead (nothing in this repo's frontend calls it) and removed
+from the repo the same day, but both it and the table are still live
+in AWS. Not otherwise documented here since nothing reads from it.
+
+Its card equivalent, the `CardIntro` table (`pageName` → `introText`,
+superseded by `cardIntroHtml()` in `scripts/wax.js`), was deleted from
+AWS on 2026-12-03, together with its `getCardIntro` Lambda and API.
 
 ## S3 bucket: `mellowjohnny.cc.files`
 

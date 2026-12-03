@@ -31,7 +31,7 @@ function cardIntroHtml(pageName) {
   } else if (pageName === "junkWax") {
     introHTML = `
       <h2>Junk Wax Sets</h2>
-      <p>The late '80s and early '90s...Miami Vice, acid wash jeans, teal San Jose Sharks jerseys...and a hockey card explosion. Consider this: the 1989-90 season had just two licensed hockey sets - Topps in the US and O-Pee-Chee in Canada. But just a few years later there were thirteen licensed sets and legendary over-production, ushering in the <em><a href="/theJunkWaxYears.html">Junk Wax</a></em> era. But don't let that deter you, there are some hidden gems if you are willing to dig around...</p>
+      <p>Reviews, checklists and wax packs for just about every Junk Wax era card set, from classic late '80s O-Pee-Chee and Topps to the early '90s newcomers like Pro Set, Score, Parkhurst and Upper Deck, plus every McDonald's Canada Hockey set ever produced.</p>
     `;
   } else if (pageName === "timmies") {
     introHTML = `
@@ -41,7 +41,8 @@ function cardIntroHtml(pageName) {
     `;
   } else if (pageName === "mcd") {
     introHTML = `
-      <h2>McDonald's Canada Hockey</h2><p>McDonald's Canada launched the very first "All Star" set for the 1991-92 NHL season, and continued the tradition (minus the '04-'05 lockout) until the last Upper Deck set was produced for the 2009-10 season.
+      <h2>McDonald's Canada Hockey</h2>
+      <p>McDonald's Canada launched the very first "All Star" set for the 1991-92 NHL season, and continued the tradition (minus the '04-'05 lockout) until the last Upper Deck set was produced for the 2009-10 season.
       Early sets were small All-Star game retrospectives, but slowly grew in size and dropped the All-Star focus, eventually becoming "regular" hockey sets, pushing over 100 cards. A sign of things to come for the Tim Hortons sets which ultimately replaced them. </p>
     `;
   }

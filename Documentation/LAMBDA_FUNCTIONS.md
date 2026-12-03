@@ -1358,7 +1358,8 @@ here for history even though the source itself is gone:
   `scripts/wax.js`, which has hardcoded the same copy client-side
   since before this session — its own comment says "moved to a static
   design because it's faster than calling an API for such a small
-  piece of content which never changes."
+  piece of content which never changes." Deleted from AWS on
+  2026-12-03, along with its API and the `CardIntro` table.
 - **`getBlogIntro`** — the blog equivalent of the above, read from a
   `BlogIntro` table via PartiQL. Already known-dead before the
   Lambda-inventory pull: this is the Lambda behind "Get blog intro

@@ -89,21 +89,12 @@
     <script src="/scripts/ticker.js" defer></script>
     <script src="/scripts/helper.js" defer></script>
 
-    <!-- Wait for the DOM to load, then run the Intro script 
-    <script>
-      document.addEventListener("DOMContentLoaded", () => {
-      renderCardIntro(pageName);
-        });
-    </script> -->
-
     <script>
       // Let's do a bunch of stuff on page load...
       window.addEventListener('load', (event) => {
         // First: fetch Global Nav from helper.js
         fetchNav(pageName);
         fetchFooterLinks();
-        // Next render the page intro section - in helper.js
-        // fetchCardIntro(pageName);
         // Call the Set-O-Matic Set Picker
         renderSetPicker(year,blogCat,pageName);
         renderBreadcrumbs("mcd", "2004-05: The Lockout Season", "https://www.junkwaxhockey.com/lockout.html");
