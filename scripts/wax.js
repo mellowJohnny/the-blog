@@ -26,12 +26,12 @@ function cardIntroHtml(pageName) {
   if (pageName === "classicWax") {
     introHTML = `
        <h2>Classic '80s Sets</h2>
-      <p>The O-Pee-Chee sets from Gretzky's debut in the 1979-80 set right up to the Roy and Lemieux years defined a classic period of card collecting. The 8 sets from the pre-boom era include not only Gretzky, Roy, and Lemieux but also Messier, Bourque, Coffey, Savard, Fuhr, Hawerchuck, Carbonneau, Yzerman, Gilmour, and MacInnis. Quite a Hall of Fame class.</p>
+      <p>The O-Pee-Chee sets from the early 1980s set right up to the Roy and Lemieux years defined a classic period of card collecting. The sets from the pre-boom era include not only Roy and Lemieux but also Messier, Bourque, Coffey, Kuri, Savard, Fuhr, Hawerchuck, Carbonneau, Yzerman, Gilmour, and MacInnis. Quite a Hall of Fame class.</p>
     `;
   } else if (pageName === "junkWax") {
     introHTML = `
       <h2>Junk Wax Sets</h2>
-      <p>Reviews, checklists and wax packs for just about every Junk Wax era card set, from classic late '80s O-Pee-Chee and Topps to the early '90s newcomers like Pro Set, Score, Parkhurst and Upper Deck, plus every McDonald's Canada Hockey set ever produced.</p>
+      <p>Reviews, checklists and wax packs for just about every Junk Wax era card set, from classic late '80s O-Pee-Chee and Topps to the early '90s newcomers like Pro Set, Score, Pinnacle, Parkhurst and Upper Deck.</p>
     `;
   } else if (pageName === "timmies") {
     introHTML = `
