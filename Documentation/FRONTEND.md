@@ -24,7 +24,8 @@ inline in the `<head>`.
 | `lockout.html` | Static essay about the 2004-05 NHL lockout. Special-cased redirect target — see below. Its title, description, H1 and social tags are static in the HTML (nothing sets them from JavaScript any more); the breadcrumb is filled by `renderBreadcrumbs()`. Its `year`/`pageName`/`blogCat` globals are fixed (`"2004"`, `"mcd"`, `"mcd"`), not read from the URL, since the nav, footer and sitemap link to the bare `/lockout.html` (2026-11-06); the old per-year hero-image preload went with them (there is no 2004 hero). It loads no set, so it has no loading spinner. | — | `wax.js`, `ticker.js`, `helper.js` |
 | `theJunkWaxYears.html` | Static essay on hockey's "Junk Wax" era (the late-80s/early-90s overproduction boom this site's card reviews mostly cover). Linked from `waxReviews.html`'s junkWax intro copy (`renderCardIntro()`, `wax.js`). Since 2026-11-05 it has no set-o-matic year picker (an essay isn't one of the review pages), and its "Junk Wax Curious?" heading sits inside the essay's `.intro` block, the way the Home page places its heading, so the two line up. Was briefly moved into `Old HTML Pages/` by mistake and missed the site-wide HTML/CSS-conformity and SEO passes as a result — since restored and brought in line with the other pages (masthead/fonts/script-loading now match `lockout.html`'s pattern; a `<meta description="...">` typo, which meant this page never actually had a working meta description, and a broken `class="flex-container, intro"` — a stray comma silently prevented that layout class from ever applying — were also fixed). | — | `ticker.js`, `helper.js` |
 | `timeline.html` | Interactive timeline of the Junk Wax era — one flip card per season, built in the browser from a markdown file. See "Junk Wax timeline" below. | — | `timeline.js`, `ticker.js`, `helper.js` |
-| `browseBySet.html` | Every live set in two columns (Major Releases; Fast Food Sets), grouped by season, each with Review and Checklist links (the Checklist link opens the set's checklist page), plus an `ItemList` JSON-LD block of the same links. Since 2026-11-05 the build pre-renders both columns into the HTML, so it is the one page whose raw HTML links to every `/reviews/<slug>/` page. Carries the scores ticker. Linked from the nav (last item under Major Releases) and footer as "All Sets". See "Browse By Set" below. | — | `browseBySet.js`, `wax.js`, `ticker.js`, `helper.js` |
+| `browseBySet.html` | Every live set in two columns (Major Releases; McDs and Timmies), grouped by season, each with Review and Checklist links (the Checklist link opens the set's checklist page), plus an `ItemList` JSON-LD block of the same links. Since 2026-11-05 the build pre-renders both columns into the HTML, so it is the one page whose raw HTML links to every `/reviews/<slug>/` page. Carries the scores ticker. Linked from the nav (a top-level link after Player Search, since 2026-12-06) and footer as "All Sets". See "Browse By Set" below. | — | `browseBySet.js`, `wax.js`, `ticker.js`, `helper.js` |
+| `checklists.html` | The Checklists hub (2026-12-06): every set with a checklist page, in the same two columns and season groups as All Sets, each set's name (without the year) linking to its `/reviews/<slug>/checklist/` page, plus an `ItemList` JSON-LD block of those links. Pre-rendered by the build like All Sets. Carries the scores ticker. Linked from the nav (last item) and footer as "Checklists". See "Checklists hub" below. | — | `browseBySet.js`, `wax.js`, `ticker.js`, `helper.js` |
 | `waxMuseum.html` | The Wax Museum: a gallery of wax packs, one flip card per pack (front: pack image, set, details; back: the pack's back image and notes). Data comes from the `WaxPacks` table via `getWaxPacks`, entered in the CMS's wax pack pages. Masthead, nav and footer like the other pages; no scores ticker. See "The Wax Museum" below. | — | `waxMuseum.js`, `helper.js` |
 | `mcfarlanesGarage.html` | McFarlane's Garage: a gallery of McFarlane Sportspicks hockey figures, one card per figure, with a full-size photo pop-up. Data comes from the `Sportspicks` table via `getSportspicks`, entered in the CMS's Sports Picks pages. Masthead, nav and footer like the other pages; no scores ticker. See "McFarlane's Garage" below. | — | `mcfarlanesGarage.js`, `helper.js` |
 | `about.html` | The About page: the shared masthead (random team colours, like the other inner pages, since 2026-11-19), and its single `blogType` 98 post is fetched, so it stays editable in the CMS. Its H1 is static in the HTML, as are its social tags and an `AboutPage`/`Person` JSON-LD block (the reviews' author). Footer link only. See "About page" below. | — | `blogs.js`, `helper.js` |
@@ -140,7 +141,7 @@ are open, which load the source map and show the real file and line.
 | `wax.js` | Card set intro copy (`renderCardIntro()`, which draws the pure `cardIntroHtml(pageName)` only when the intro isn't already pre-rendered), `fetchCardSetsByYear()`/pagination/rendering for card set reviews (the fetch goes through `fetchJsonWithRetry()` and `waxReviews.html` starts it on `DOMContentLoaded` — see "SEO and social tags"; on a generated page, whose review is pre-rendered, it shows no spinner and a failed or empty reply leaves the pre-rendered review in place), `fetchPageTitle()` (sets each shown set's title, description, social tags, JSON-LD and breadcrumb; the Product/Review object comes from the pure `cardSetJsonLd()`, which the build generator also runs), `initChecklistPage()` (a checklist page's data load, which turns on its filters and Download PDF — see "Checklist display"), `reviewPath(item)` and `buildReviewCanonicalUrl(item)` (a set's `/reviews/<slug>/` address and the canonical built from it; the query form only for a set with no slug), `syncSetIdInUrl()` (replaces the address bar with the shown set's slug page — for every set, so an old query-string URL, and each set reached by pagination, ends up on its own clean address), the sort of a year's sets by `compareSetsForDefault()` from `helper.js`, the thumbs up/down vote widget (`castVote()` — see "Voting feature" below), and the checklist modal (`openChecklistModal()`/`closeChecklistModal()`/`renderChecklistGroups()`, plus PDF export via `exportChecklistPdf()`/`buildChecklistPdfDocument()` — see "Checklist display" below; the rendering functions and `checklistFilterAvailability()` sit between `// checklist-block:start`/`:end` comments, which the build generator runs to pre-render the checklist pages, so keep that slice DOM-free; its HTML-escaping now uses the shared `escapeHtml()` in `helper.js`, moved there 2026-08-24 when `playerSearch.js` needed it too). Pagination controls (`renderPaginationControls()`) only render when there's more than one set for a given year/category — most years have exactly one, only 1989-90 onward have multiple; they render inside `displayCardSet()`'s own template, directly above the vote widget, not as a separate element elsewhere on the page. The previous and next entries are real `<a href>` links to the neighbouring set's page (`reviewHref(item)`: the `/reviews/<slug>/` path, or the query form for a set with no slug), not click handlers (`nextPage()`/`prevPage()` were removed), so crawlers follow them and Back works; at either end the missing direction is a disabled `<span>`. The prev/next set name in that label always drops its leading release year (`stripYearFromSetName()` — e.g. "1991-92 Pinnacle" → "Pinnacle"), since the year picker above already shows the year and the shorter label fits a phone. It used to show the full name on desktop and the short one on phones, via a `.pagination-setname-full`/`.pagination-setname-short` pair of spans that a mobile breakpoint swapped between; that pair and its CSS were removed so one rendering path serves every width. The name goes through `escapeHtml()` before it is inserted. The NHL scores ticker and its game modal used to live here and moved to `ticker.js` — see below. Also the year picker's set shelf (`setShelfHtml()`, pure and run by the build too, plus `initSetShelf()`/`positionSetShelf()` — see "The set shelf" below) and the Wax Pack modal (`openWaxPackModal()`, `renderWaxPackCarousel()`, `showWaxPack()` — see "Wax Pack modal" below). |
 | `ticker.js` | The NHL/PWHL scores ticker under the masthead (`initNhlTicker()` and its helpers — see "NHL scores ticker" below) and the game modal opened from it (`openNhlGameModal()` and its render helpers — see "NHL game modal" below). Moved verbatim out of `wax.js` so pages that have nothing else to do with card sets (Player Search, the essays) can show the ticker. Starts itself on `DOMContentLoaded`. |
 | `timeline.js` | `timeline.html` only: fetches `/timeline/timeline.md`, parses it (`parseTimelineMarkdown()`) and builds the flip cards (`renderTimeline()`, `buildTimelineCard()`). Entry point is `initTimeline()`. See "Junk Wax timeline" below. |
-| `browseBySet.js` | `browseBySet.html` only: fetches the live set list once from `getPublicCardSets` (`BROWSE_SETS_URL`), splits it into the two columns, groups by season and builds the Review/Checklist links (`initBrowseBySet()`; `browseReviewUrl()` builds a set's review URL for both the links and the `ItemList` JSON-LD from `setBrowseItemListJsonLd()`: its `/reviews/<slug>/` page when the set has a slug, else the old query-string form). Checklist links go to the set's checklist page, `/reviews/<slug>/checklist/` (since 2026-11-19; they used to open the modal). The column markup comes from `browseColumnHtml(sets)`, a pure function the build generator also runs (in a Node sandbox) to pre-render the columns into the page, so the two can't drift. See "Browse By Set" below. |
+| `browseBySet.js` | `browseBySet.html` and `checklists.html` (`initBrowseBySet("checklists")` picks the hub's column builder, link and empty message from `BROWSE_MODES`; see "Checklists hub"): fetches the live set list once from `getPublicCardSets` (`BROWSE_SETS_URL`), splits it into the two columns, groups by season and builds the Review/Checklist links (`initBrowseBySet()`; `browseReviewUrl()` builds a set's review URL for both the links and the `ItemList` JSON-LD from `setBrowseItemListJsonLd()`: its `/reviews/<slug>/` page when the set has a slug, else the old query-string form). Checklist links go to the set's checklist page, `/reviews/<slug>/checklist/` (since 2026-11-19; they used to open the modal). The column markup comes from `browseColumnHtml(sets)`, a pure function the build generator also runs (in a Node sandbox) to pre-render the columns into the page, so the two can't drift. See "Browse By Set" below. |
 | `waxMuseum.js` | `waxMuseum.html`, plus `waxReviews.html`, which loads it only for `buildWaxPackCard()` and `WAX_PACK_GET_URL` (the Wax Pack modal; only `waxMuseum.html` calls `initWaxMuseum()`). On the museum it fetches every pack once from `getWaxPacks`, sorts them (`sortWaxPacks()`: oldest year first, then one set at a time A to Z, then series order, then "Low" before "High" packs, then name) and renders the flip cards in batches of six as the visitor scrolls (`renderWaxMuseum()`, `buildWaxPackCard()`). Entry point is `initWaxMuseum()`. See "The Wax Museum" below. |
 | `mcfarlanesGarage.js` | `mcfarlanesGarage.html` only: fetches every figure once from `getSportspicks`, sorts them (`sortFigures()`: oldest year first, then series, then A to Z by last name) and renders the cards in batches of six as the visitor scrolls (`buildFigureCard()`), plus the full-size photo pop-up (`openFigureModal()`). Entry point is `initMcfarlanesGarage()`. See "McFarlane's Garage" below. |
 | `cmsWaxPack.js` | The three CMS wax pack pages (`newWaxPack.html`, `pickWaxPack.html`, `waxPackEdit.html`): the shared form, its fixed manufacturer/packaging/type dropdowns, the front/back image pickers (S3 `img/wax-packs/`), the review-link dropdown (from `getPublicCardSets`), and the save and delete calls, which send the Cognito token. See `CMS_GUIDE.md`. |
@@ -171,7 +172,7 @@ JavaScript runs therefore works for search but gives a bare link when
 the page is shared. The rules below follow from that.
 
 **Static pages** (`index.html`, `about.html`, `browseBySet.html`,
-`playerSearch.html`, `theJunkWaxYears.html`, `timeline.html`,
+`checklists.html`, `playerSearch.html`, `theJunkWaxYears.html`, `timeline.html`,
 `waxMuseum.html`, `mcfarlanesGarage.html`, `lockout.html`) hold their `<title>`, meta description, `canonical`, the
 `og:` tags (type, title, description, url, image) and the `twitter:`
 tags (card, title, description, image) directly in the `<head>`. The
@@ -249,7 +250,7 @@ changes content replaces its block rather than stacking copies):
 | `Product` with a `Review` and rating | each review on `waxReviews.html` | `cardSetJsonLd()`, written into each generated page by the build and again by `fetchPageTitle()` per set. The Product has a `brand` (the manufacturer); the Review has `datePublished` (`now`), `dateModified` (`updatedAt`, else `now`), a `publisher` (Junk Wax Hockey) and an author with a `url`, the About page. |
 | `AboutPage` with a `Person` | `about.html` | Static. The reviews' author, so each Review's author `url` points at a page that describes the same person; matches the byline shown on the page. |
 | `BreadcrumbList` | `waxReviews.html`, `lockout.html`, checklist pages | `breadcrumbJsonLd()` (`helper.js`), from `renderBreadcrumbs()` in the browser and from the build in generated pages. |
-| `ItemList` | `browseBySet.html` | `setBrowseItemListJsonLd()`: one entry per set that has a review link, in the order the page lists them. |
+| `ItemList` | `browseBySet.html`, `checklists.html` | `setBrowseItemListJsonLd()`: one entry per set that has a review link (on the hub, a checklist page), in the order the page lists them. |
 | `Article` | `theJunkWaxYears.html`, `timeline.html` | Built from the page's own text. |
 
 **Breadcrumbs.** `waxReviews.html` and `lockout.html` have a
@@ -290,20 +291,25 @@ nothing flickers from old to new links.
 
 ## Navigation system (`helper.js`)
 
-The top nav is entirely data-driven. Since 2026-11-03 it has two
-dropdown groups, so the bar holds six items instead of eight links in a
-row:
+The top nav is entirely data-driven. It has one dropdown group, Set
+Reviews, and since 2026-12-06 the bar reads:
 
-**Home** · **Major Releases ▾** (Classic 80s Sets, 90s Junk Wax, All
-Sets) · **Fast Food Releases ▾** (McDonald's Hockey, Tim Hortons Hockey)
-· **The Wax Museum** · **Junk Wax Timeline** · **Player Search**
+**Home** · **Set Reviews ▾** (Classic 80s Sets, 90s Junk Wax Sets,
+McDonald's Sets, Tim Hortons Sets) · **The Wax Museum** · **McFarlane's
+Garage** · **Junk Wax Timeline** · **Player Search** · **All Sets** ·
+**Checklists**
+
+All Sets moved out of the Set Reviews dropdown to a top-level link on
+2026-12-06, the same day the Checklists hub was added after it. The eight
+links fit on one row at 1300px; below the 1221px breakpoint the
+hamburger menu takes over.
 
 The data lives in four objects in `helper.js`:
 
 - `NAV_ITEMS` — every link (label + href). The footer reads the same labels, so renaming a link renames it in both places. `"about"` is defined here but in no nav list: the About page is reached from the footer only.
-- `NAV_GROUPS` — the three dropdowns (`major`, `fastfood`, and `galleries`: The Wax Museum and McFarlane's Garage): a label and the `NAV_ITEMS` ids inside, in order. A group id sits in a page's list like an item id. The galleries share one dropdown because seven top-level items didn't fit on one line at laptop widths (about 1221 to 1400px): every label wrapped and the bar grew from 64px to 88px.
-- `NAV_SELF` — the grouped item a page leaves out of its own dropdown (for example `browseBySet` → `browse`, `waxMuseum` → `museum`); a group left with no links isn't drawn.
-- `NAV_MAP` — per-page key (`"index"`, `"junkWax"`, `"waxMuseum"`, ...) → ordered list of top-level ids. Player Search is always last, with the Junk Wax Timeline just before it, and each of those two is left out of its own page's list. The Home page leaves out "Home" (the masthead links there). Adding a page to the nav means adding one `NAV_MAP` entry (and a `NAV_SELF` entry if it is a grouped item); a new destination means one `NAV_ITEMS` entry.
+- `NAV_GROUPS` — the dropdowns: a label and the `NAV_ITEMS` ids inside, in order (today only `sets`). A group id sits in a page's list like an item id.
+- `NAV_SELF` — the grouped item a page leaves out of its own dropdown (for example `junkWax` → `junk`); a group left with no links isn't drawn.
+- `NAV_MAP` — per-page key (`"index"`, `"junkWax"`, `"waxMuseum"`, ...) → ordered list of top-level ids. The bar ends Junk Wax Timeline, Player Search, All Sets, Checklists, and each standalone link is left out of its own page's list. The Home page leaves out "Home" (the masthead links there). Adding a page to the nav means adding one `NAV_MAP` entry (and a `NAV_SELF` entry if it is a grouped item); a new destination means one `NAV_ITEMS` entry.
 
 `navHtml(pageName, blogType, hrefFor)` builds the table as a string
 (`buildNavCell()`, `buildNavGroupCell()`) and `fetchNav()` writes it into
@@ -378,8 +384,9 @@ per decade instead (1990s, 2000s): the current decade is the pill, the
 other links to its first season (2000s → 2000-01). The decade's seasons
 appear in the set shelf, each cell built by the same `yearCellHtml()` as
 an ordinary picker (`yearShelfHtml(decade, year, ...)`, `helper.js`;
-`yearHref()` gives each its link). The few seasons with two McDonald's
-sets reach the second through the review's Back/Next.
+`yearHref()` gives each its link). A season with two McDonald's sets
+(1999-00, for example) shows both on hover or tap of that season: see
+"The set shelf".
 
 ### The set shelf (2026-11-25)
 
@@ -421,6 +428,16 @@ other years aren't previewed.
 on the picker row and keeps it inside the review's edges; it sits 4px
 under the row. It re-runs on resize and when the fonts load. Reduced
 motion turns the animations off.
+
+**McDonald's: seasons pinned open, a season's sets on hover
+(2026-12-03).** Some McDonald's seasons have two sets (1999-00: Gretzky
+Performance For The Record and Upper Deck Retro), so navigation there is
+three levels deep: decade → season → set.
+- **Desktop (`(hover: hover)`):** a decade's seasons shelf stays open on every McDonald's page. It is pinned in CSS alone: `#set-shelf:has(.set-shelf-list [data-year])` matches only a decade shelf, so the pre-rendered page shows it open with no shift. `positionSetShelf()` places it in the page flow, like the touch shelf.
+- **A season's sets:** hovering or focusing a season calls `showSeasonSets(year)`, which adds a second `.set-shelf-list[data-season]` row of that season's sets (`setShelfHtml(sets, currentSetID, hrefFor, season)`; sets from `shelfSetsForYear()`). It floats over the review as the frosted drop-down (`position: absolute` under the shelf), so nothing moves. The row is inside `#set-shelf`, so moving down into it never counts as leaving, and Tab goes from the season into its sets.
+- **Closing:** leaving the picker and shelf, or Escape, removes the row. `closeSetShelf()` also restores the page's own decade (`showCurrentDecade()`) if another decade was hovered; the seasons shelf itself never closes.
+- **Touch:** the seasons shelf is in the flow as before. Tapping a season with more than one set (`multiSetSeasons`, from the manifest) opens its sets row under the seasons, instead of navigating; a second tap on a season follows its link.
+- A one-set season shows no row. The build still pre-renders only the seasons (`yearShelfHtml()`).
 
 ## Mobile / responsive design
 
@@ -728,7 +745,7 @@ issues in the mobile section above — don't hand-tune spacing to
 "assist" a centering mechanism that's already doing the job; the two
 values drift out of sync differently at each screen size.
 
-**Random team colors + cheer label + pop-in animation**: `applyRandomMastheadStyling()` (`helper.js`) runs on load on all 8 pages using this masthead (`waxReviews.html`, `lockout.html`, `playerSearch.html`, `theJunkWaxYears.html`, `timeline.html`, `browseBySet.html`, `waxMuseum.html`, `mcfarlanesGarage.html`) — picks one of 32 NHL teams at random from `NHL_TEAM_COLORS`, sets `--team-primary`/`--team-tertiary` CSS custom properties that drive `.wax-reviews-mast-table`'s gradient (a simpler solid+stripe design via `.masthead-two-color` for genuinely two-color teams), and creates/reuses a `.masthead-team-label` span in the bottom-right corner showing that team's cheer text (e.g. "Go Canucks Go!") so the random pick is visually verifiable. That label's text is rendered via `renderLoudText()`, which wraps each character in its own `.loud-char` span with a staggered `animation-delay` — `styles.css`'s `loudPopIn` keyframes then pop/rotate each letter in on a delay, purely because a CSS `animation` on an element plays automatically the moment that element exists in the DOM (no JS trigger needed, since the label is fully torn down and rebuilt on every load rather than reused in place). `prefers-reduced-motion: reduce` skips the animation and shows the finished text immediately.
+**Random team colors + cheer label + pop-in animation**: `applyRandomMastheadStyling()` (`helper.js`) runs on load on all 9 pages using this masthead (`waxReviews.html`, `lockout.html`, `playerSearch.html`, `theJunkWaxYears.html`, `timeline.html`, `browseBySet.html`, `checklists.html`, `waxMuseum.html`, `mcfarlanesGarage.html`) — picks one of 32 NHL teams at random from `NHL_TEAM_COLORS`, sets `--team-primary`/`--team-tertiary` CSS custom properties that drive `.wax-reviews-mast-table`'s gradient (a simpler solid+stripe design via `.masthead-two-color` for genuinely two-color teams), and creates/reuses a `.masthead-team-label` span in the bottom-right corner showing that team's cheer text (e.g. "Go Canucks Go!") so the random pick is visually verifiable. That label's text is rendered via `renderLoudText()`, which wraps each character in its own `.loud-char` span with a staggered `animation-delay` — `styles.css`'s `loudPopIn` keyframes then pop/rotate each letter in on a delay, purely because a CSS `animation` on an element plays automatically the moment that element exists in the DOM (no JS trigger needed, since the label is fully torn down and rebuilt on every load rather than reused in place). `prefers-reduced-motion: reduce` skips the animation and shows the finished text immediately.
 
 Home (`index.html`) also has this masthead since 2026-11-10 but doesn't call `applyRandomMastheadStyling()`; see "Home page masthead and the About banner".
 
@@ -1221,18 +1238,19 @@ flip state. A missing pack (deleted or re-keyed in the museum) shows
 try again. The modal closes with its × button, Escape or a click outside
 (`enableDialogLightDismiss()`).
 
-## NHL scores ticker (Wax Reviews, Player Search, Browse By Set, Lockout, The Junk Wax Years, Timeline)
+## NHL scores ticker (Wax Reviews, Player Search, Browse By Set, Checklists, Lockout, The Junk Wax Years, Timeline)
 
 A dark strip between the masthead and the nav, scrolling NHL and PWHL
-scores right to left — each league introduced by its logo: last
-night's finals (under their date, e.g. "Oct 10") until today's first
-puck drop, then today's games (under "Today") — start time, live period and clock, or
-final. Fed by `getNhlScores` and `getPwhlScores` (`Lambdas/`, see
+scores right to left, grouped by day and then league (since 2026-12-06):
+NHL last night, PWHL last night, NHL today, PWHL today. Each block is
+introduced by its league's logo and its own label: last night's finals
+under their date (e.g. "Oct 10"), today's games under "Today", with
+start time, live period and clock, or final. Fed by `getNhlScores` and `getPwhlScores` (`Lambdas/`, see
 `LAMBDA_FUNCTIONS.md`), which proxy the NHL's undocumented API and the
 PWHL's HockeyTech feed — see `NHL_API.md` and `PWHL_API.md`. Code is in
 `scripts/ticker.js` (`initNhlTicker()` and helpers; the `nhl-*` names predate the
 PWHL and cover both leagues), loaded by `waxReviews.html`,
-`playerSearch.html`, `browseBySet.html`, `lockout.html`,
+`playerSearch.html`, `browseBySet.html`, `checklists.html`, `lockout.html`,
 `theJunkWaxYears.html` and `timeline.html`. **The Home page deliberately has no ticker.** The script starts itself on
 `DOMContentLoaded` (not `window load`, which waits for every image), so
 pages don't call it. A page needs only `<script src="/scripts/ticker.js"
@@ -1260,31 +1278,37 @@ is not in the pages: `initNhlGameModal()` injects it if it isn't there.
   `refreshTickerLeague()`): each league has its own endpoint, poll
   timer and game key, and both are requested in parallel on load — the
   NHL never waits on the PWHL, and a league that fails or is empty just
-  has no section. Each copy of the marquee holds one
-  `.ticker-league[data-league]` section per league, in config order
-  (NHL first): the league's logo, then last night's games after their
-  date and today's after "Today" (`.nhl-ticker-label`; the date is
-  the group's earliest start in the visitor's time zone, so it agrees
-  with the start times beside it — a Tokyo visitor sees "Oct 11" for
-  Oct 10 evening games), all built by the same chip code — both Lambdas
-  return the same shape. NHL and PWHL game IDs can collide, so in-place
-  updates are scoped to the league's section.
+  has no sections. Each league's reply makes two sections, its previous
+  games and its today games, and each copy of the marquee holds them in
+  `TICKER_SLOTS` order: `nhl:prev`, `pwhl:prev`, `nhl:today`,
+  `pwhl:today`. A section is a `.ticker-league` with `data-league` (which
+  the CSS, the click handler and in-place updates key on) and
+  `data-slot` (which the swaps key on). Each holds the league's logo,
+  then its label (`.nhl-ticker-label`: the date for previous games,
+  "Today" for today's) and games. The date is the group's earliest start
+  in the visitor's time zone, so it agrees with the start times beside
+  it (a Tokyo visitor sees "Oct 11" for Oct 10 evening games). A league
+  with no previous games has no previous section. All chips are built by
+  the same code, since both Lambdas return the same shape. NHL and PWHL
+  game IDs can collide, so in-place updates are scoped to the league's
+  sections.
 - **"Season starts" / "Next game"**: on any day with no games today,
-  each league's Lambda sends an `upcoming` notice, shown after the
-  previous game day's results (if any) as "Next game Dec 26" or, before
+  each league's Lambda sends an `upcoming` notice, shown in that league's
+  today section as "Next game Dec 26" or, before
   a season, "Season starts Dec 5" (`.ticker-league-note`) — dated in
   the visitor's own time zone and followed by **every game that day**,
   team logos and local start times, as ordinary disabled chips. So a
-  section always reads logo → results → what's next, and a league's
-  logo is on the strip whenever it has anything recent or scheduled —
+  league's logo is on the strip whenever it has anything recent or scheduled —
   the PWHL plays a few nights a week, the NHL has breaks (Christmas,
   All-Star, the Olympics). In summer, before the next schedule is
   published, there's nothing to show and the league has no section.
-- **Changing a league's section without a jump**
-  (`replaceTickerLeagueSection()`): when a league's set of games
-  changes — the second league arriving, "Last night" dropping off, a
-  notice turning into games — the swap waits for a moment it can't be
-  seen. With `x` the scroll position and `w` the strip width, it's
+- **Changing a section without a jump**
+  (`replaceTickerLeagueSection()`): on each reply, scores update in
+  place, and only a section whose set of games changed is rebuilt (each
+  slot keeps its own key and swap timer). When one changes — the second
+  league arriving (its previous section lands between the NHL's two), last
+  night dropping off, a notice turning into games — the swap waits for a
+  moment it can't be seen. With `x` the scroll position and `w` the strip width, it's
   safe when the section (in copy A) is entirely right of the view —
   nothing visible moves — or entirely left of it while its copy-B twin
   is entirely right — then everything visible shifts by the section's
@@ -1333,8 +1357,8 @@ is not in the pages: `initNhlGameModal()` injects it if it isn't there.
   the strip is rebuilt, but in a way meant to look continuous. Two
   `sessionStorage` entries, per tab: `tickerPos` (the scroll offset in
   pixels, saved on `pagehide` and when the tab is hidden — pixels, not a
-  fraction, because later leagues are inserted to the right of the
-  NHL so the offset holds while the strip's width doesn't — and not
+  fraction, because the strip's width changes as sections arrive, and a
+  section inserted mid-strip waits for an off-screen moment — and not
   saved mid-entrance) and `tickerData:<league>` (that league's last
   response). On the next page `initNhlTicker()` renders the cached
   responses straight away (priming, with no swap maths), then sets the
@@ -1806,8 +1830,9 @@ once from `BROWSE_SETS_URL` and fails soft with a short message (no
 sets live, endpoint down, or no URL configured) instead of an empty
 page.
 
-**Layout.** Two columns: **Major Releases** (`blogCat` `reg`) and **Fast
-Food Sets** (`mcd` and `tims` together). Each column groups its sets
+**Layout.** Two columns: **Major Releases** (`blogCat` `reg`) and **McDs
+and Timmies** (`mcd` and `tims` together; "Fast Food Sets" until
+2026-12-06). Each column groups its sets
 under a season heading derived from the stored year (1990 shows as
 "1990-91"), oldest first and A to Z within a season; the columns stack
 on phones with Major Releases first. The columns are plain divs
@@ -1846,6 +1871,18 @@ page, the main way a crawler finds them. In the browser,
 silently: it shows the loading spinner only when the columns start
 empty (see "Loading spinner"). Its old "Loading the sets..." line sat
 above a list that was already complete.
+
+## Checklists hub (`checklists.html`)
+
+Added 2026-12-06: one page listing every set with a checklist, so the
+generated `/reviews/<slug>/checklist/` pages can be reached without going
+through each review. It is All Sets with a different entry, so it shares
+that page's data, grouping, styling and build step.
+
+- **Layout:** the same two columns (Major Releases; McDs and Timmies) and season headings as All Sets. Each set is one link, its name without the year (`stripYearFromSetName()`), to its checklist page (`buildChecklistHubEntry()`, reusing `.browse-set` / `.browse-set-name`). No new CSS.
+- **Which sets:** those with `hasChecklist` and a slug (`browseChecklistUrl()`), the same rule as All Sets' Checklist link. A checklist with no cards still gets a link; its page exists but is `noindex`.
+- **Code:** `browseBySet.js`. `checklistColumnHtml(sets)` filters to those sets and calls `browseColumnHtml(sets, buildChecklistHubEntry)`; the per-set builder is a parameter. `initBrowseBySet("checklists")` takes the hub's column builder, link function and empty message from `BROWSE_MODES`, and the `ItemList` JSON-LD lists the checklist URLs.
+- **Build:** `checklists.html` uses the same `browse-major` / `browse-fastfood` markers, filled by `checklistColumnHtml()`, plus `nav` / `footer` markers (`data-nav-page="checklists"`). It is in the sitemap's static pages. See `REVIEW_PAGES.md`.
 
 ## The Wax Museum (`waxMuseum.html`)
 

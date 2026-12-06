@@ -299,10 +299,10 @@ above the review and pushed everything down (a layout shift).
 everything else the visitor can see or navigate to on this page.
 - `fetchNav(pageName)` (`helper.js`) — builds the top nav bar.
   `waxReviews.html`'s `pageName` values (`junkWax`, `classicWax`,
-  `timmies`, `mcd`) each map to a `NAV_MAP` entry: Home, the Major
-  Releases, Fast Food Releases and Galleries dropdowns, the Junk Wax
-  Timeline and Player Search (always last). The page's own category
-  is left out of its dropdown through `NAV_SELF`.
+  `timmies`, `mcd`) each map to a `NAV_MAP` entry: Home, the Set
+  Reviews dropdown, The Wax Museum, McFarlane's Garage, the Junk Wax
+  Timeline, Player Search, All Sets and Checklists. The page's own
+  category is left out of the dropdown through `NAV_SELF`.
 - `renderSetPicker(year, blogCat, pageName)` (`helper.js`, run on
   `DOMContentLoaded` — see above) — builds the
   "set-o-matic" year picker: the row letting a visitor jump directly to
@@ -331,8 +331,10 @@ everything else the visitor can see or navigate to on this page.
   year: the current year from the page's own data, another year from the
   `/reviews/index.json` manifest that `helper.js` already loads for
   links, so a preview never calls the API. On touch screens the current
-  year's shelf stays open in the page. See `FRONTEND.md`, "The set
-  shelf".
+  year's shelf stays open in the page. On the McDonald's pages the
+  decade's seasons stay open on desktop too, and hovering a season with
+  two sets drops its sets down over the review; on touch, tapping such a
+  season opens its sets row. See `FRONTEND.md`, "The set shelf".
 - `fetchCardSetsByYear(year, sortOrder, blogCat, setID)` (`wax.js`,
   started on `DOMContentLoaded`, listed here with the other page pieces)
   is the call that actually loads the review itself. Its request goes
@@ -446,10 +448,12 @@ everything else the visitor can see or navigate to on this page.
   **Get PWHL scores**, fronted by the `getPwhlScores` Lambda
   (`Lambdas/getPwhlScores/`), which proxies the PWHL's HockeyTech feed
   (see `PWHL_API.md`) and returns the same shape — plus a "Season
-  starts" / "Next game" notice on days with no PWHL games. The NHL
+  starts" / "Next game" notice on days with no PWHL games. The strip is
+  grouped by day, then league: NHL last night, PWHL last night, NHL
+  today, PWHL today, each block with its own logo and label. The NHL
   goes first: the PWHL's first render waits for it (up to 2.5s), so the
-  strip opens on the NHL section; a league that arrives later is added
-  without a visible jump. Independent of the review: it runs in
+  strip opens on the NHL; a league that arrives later has its blocks
+  slotted in without a visible jump. Independent of the review: it runs in
   parallel with `fetchCardSetsByYear()`, and a league that errors or
   has nothing to show is simply left out. The empty rail is on the page
   from first paint (with a faint shimmer) so nothing pops in, and it
@@ -459,8 +463,9 @@ everything else the visitor can see or navigate to on this page.
   from the scroll position the previous page had, so a click doesn't
   look like a restart. While a game is live each league re-polls every
   60s and updates scores in place — see `FRONTEND.md`'s "NHL scores
-  ticker". The same ticker runs on Player Search, Browse By Set,
-  Lockout, The Junk Wax Years and the Timeline, not on the Home page.
+  ticker". The same ticker runs on Player Search, Browse By Set, the
+  Checklists hub, Lockout, The Junk Wax Years and the Timeline, not on
+  the Home page.
 
 **User interactions**:
 - Hovering over (or tabbing to) the NHL scores ticker pauses its
@@ -815,7 +820,7 @@ starts the scores ticker by itself.
   ignores and the review-page generator uses; the CMS's equivalent returns
   every review's body behind a login, so it can't serve a public page).
   The sets are split by `blogCat` into
-  the Major Releases column (`reg`) and the Fast Food Sets column (`mcd`
+  the Major Releases column (`reg`) and the McDs and Timmies column (`mcd`
   and `tims`), grouped under season headings and sorted, then rendered.
   Each entry's **Review** link goes to the set's `/reviews/<slug>/` page
   (built from `seoURLSlug`; the old `getPageNameForYear()` + `setID`
@@ -845,6 +850,28 @@ redraws the same markup, which also keeps the Checklist links and the
 JSON-LD current between builds. That refresh is silent: the loading
 spinner shows only when the columns start empty (a local checkout that
 hasn't been through a build).
+
+## Checklists hub - `checklists.html`
+
+Every set with a checklist page, on one page. It runs the Browse By Set
+flow above with one difference: each entry is a single link, the set's
+name without the year, to its `/reviews/<slug>/checklist/` page. It is
+reached from the nav and footer as "Checklists".
+
+**What loads**: the same scripts as Browse By Set (`wax.js`,
+`browseBySet.js`, `ticker.js`, `helper.js`).
+
+**On `window load`**: `fetchNav("checklists")`, `fetchFooterLinks()`,
+`fetchCopyrightYear()` and `applyRandomMastheadStyling()` as elsewhere,
+and `initBrowseBySet("checklists")`. That makes the same single call to
+**Get all live sets (public)** (`getPublicCardSets`) and keeps only the
+sets with `hasChecklist` and a slug. It builds the two columns with
+`checklistColumnHtml()` and writes an `ItemList` JSON-LD block of the
+checklist URLs. With no such sets it says "No checklists are up yet".
+
+**Already in the HTML**: the build pre-renders both columns with
+`checklistColumnHtml()`, so the raw HTML links to every checklist page;
+the browser's refresh is silent, as on Browse By Set.
 
 ## The Wax Museum - `waxMuseum.html`
 

@@ -33,7 +33,9 @@ records how it got here.
   whose links point at review pages: the nav and footer (every public
   page and review page), the year picker and its set shelf (every review
   page) and the Browse By Set columns, with final `/reviews/<slug>/`
-  links in the HTML (see "Links" below).
+  links in the HTML (see "Links" below). Since 2026-12-06 it also fills
+  the Checklists hub's columns (`checklists.html`) with links to every
+  checklist page.
 - The same build then minifies the public scripts and `styles.css` in
   place (see "The rest of the build: minified assets"); the repo keeps the
   readable source.
@@ -61,8 +63,8 @@ Amplify build (amplify.yml)
                 reviews/<slug>/checklist/index.html (one per set with a checklist)
                 reviews/index.json                  (link manifest)
                 sitemap.xml
-        fills in place: the nav and footer of 9 static pages,
-                        browseBySet.html's two columns,
+        fills in place: the nav and footer of 10 static pages,
+                        browseBySet.html's and checklists.html's two columns,
                         waxMuseum.html's first-pack image preload
    node tools/minifyAssets/minify.mjs        (public JS + styles.css, in place)
    rm -rf node_modules                       (keep it out of the artifact)
@@ -107,8 +109,8 @@ content changes share one path.
    then writes the page, and writes the set's checklist page from
    `checklistTemplate.html`. It also writes the manifest and the sitemap,
    and fills the nav and footer markers of the static pages, the Browse
-   By Set columns and The Wax Museum's image preload (see below) in the
-   build's copy.
+   By Set and Checklists hub columns and The Wax Museum's image preload
+   (see below) in the build's copy.
 5. **Deploy and notify.** Amplify deploys the artifact. The existing
    `amplifyBuildNotifier` emails the result, including the failing
    step's log link if the build failed.
@@ -125,13 +127,14 @@ Nothing is written unless every live set passes:
   and `footer` (plus its `__TOKEN__` placeholders) in
   `checklistTemplate.html`; `nav` and `footer` in each static page, which
   must also name a known `NAV_MAP` key in `data-nav-page`;
-  `browse-major` and `browse-fastfood` in `browseBySet.html`;
+  `browse-major` and `browse-fastfood` in `browseBySet.html` and
+  `checklists.html`;
 - the browser functions it runs (below) found and loadable: the
   `nav-block` and `footer-block` slices of `helper.js` and the
   `checklist-block` slice of `wax.js`, `setPickerHtml`, `setShelfHtml`,
   `yearShelfHtml`,
   `buildCardSetMarkup`, `cardSetJsonLd`, `cardIntroHtml` and friends, and
-  `browseColumnHtml` in `browseBySet.js`;
+  `browseColumnHtml` and `checklistColumnHtml` in `browseBySet.js`;
 - every checklist loaded (`CHECKLIST_API_URL`, read from `wax.js`): the
   review pages and Browse By Set link to every checklist page, so a
   checklist that still fails after three tries fails the build rather
@@ -255,11 +258,12 @@ reading the raw HTML only ever found the old URLs (which all share one
 raw HTML with no canonical), and a rendered snapshot could catch them
 before the upgrade.
 
-**How.** The nav, footer, year picker, set shelf and Browse By Set
-columns are each built by one pure function in the browser code
-(`navHtml()`, `footerHtml()`, `setPickerHtml()` and `yearShelfHtml()` in
-`helper.js`; `setShelfHtml()` in `wax.js`; `browseColumnHtml()` in
-`browseBySet.js`). The generator runs those same functions at build time
+**How.** The nav, footer, year picker, set shelf and the Browse By Set
+and Checklists hub columns are each built by one pure function in the
+browser code (`navHtml()`, `footerHtml()`, `setPickerHtml()` and
+`yearShelfHtml()` in `helper.js`; `setShelfHtml()` in `wax.js`;
+`browseColumnHtml()` and `checklistColumnHtml()` in `browseBySet.js`;
+`buildBrowsePage(file, sets, columnHtml)` fills either page). The generator runs those same functions at build time
 in a `node:vm` sandbox: it lifts the `// nav-block:start`/`:end` and
 `// footer-block:start`/`:end` slices of `helper.js`, a few single
 functions by name (`escapeHtml`, `getPageNameForYear`, `yearHref`,
@@ -270,7 +274,8 @@ under "The review, pre-rendered"), and all of `browseBySet.js`. The set
 shelf (since 2026-11-25) is written between `set-shelf` markers: the
 year's other live sets, or, for the McDonald's range (`decades: true`
 in `categoryRanges`, since 2026-11-26), the seasons of the set's decade
-(`FRONTEND.md`, "The set shelf"). It passes each function an
+(`FRONTEND.md`, "The set shelf"). A McDonald's season's own sets are
+not pre-rendered: `wax.js` adds them on hover or tap. It passes each function an
 `hrefFor` resolver that returns a link's final `/reviews/<slug>/` URL
 (the year's default set, by `compareSetsForDefault()`, exactly what
 `applyReviewLinks()` would pick), and writes the result between marker

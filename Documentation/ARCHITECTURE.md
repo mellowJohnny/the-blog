@@ -208,7 +208,7 @@ elsewhere. Practically, that means:
 
 Plain multi-page HTML site, no bundler/framework (the deployed public scripts and stylesheet are minified copies made in the Amplify build; the repo holds the readable source — see `REVIEW_PAGES.md`):
 
-- Every page is a standalone `.html` file at the repo root (`index.html`, `about.html`, `waxReviews.html`, `browseBySet.html`, `playerSearch.html`, `lockout.html`, `theJunkWaxYears.html`, `timeline.html`, `waxMuseum.html`, `mcfarlanesGarage.html`) or under `/cms`. `cards.html` and `cardChecker.html` were archived to `Old HTML Pages/` on 2026-08-15, and `tech.html` and `example.html` on 2026-11-05; that folder isn't published — see `FRONTEND.md`.
+- Every page is a standalone `.html` file at the repo root (`index.html`, `about.html`, `waxReviews.html`, `browseBySet.html`, `checklists.html`, `playerSearch.html`, `lockout.html`, `theJunkWaxYears.html`, `timeline.html`, `waxMuseum.html`, `mcfarlanesGarage.html`) or under `/cms`. `cards.html` and `cardChecker.html` were archived to `Old HTML Pages/` on 2026-08-15, and `tech.html` and `example.html` on 2026-11-05; that folder isn't published — see `FRONTEND.md`.
 - Shared behaviour lives in `/scripts/*.js`, included per-page via `<script src>` tags — see `FRONTEND.md` for which script does what.
 - Styling is a single `styles/styles.css`.
 - Pages read query-string parameters (`?year=`, `?blogType=`, `?pageName=`, `?blogCat=`) to decide what content to fetch and how to render the nav — see `FRONTEND.md`. The exception is the card set reviews: each has a generated page at `/reviews/<slug>/` with those values fixed in the HTML, while the old query-string URLs still work (`REVIEW_PAGES.md`).
