@@ -1605,8 +1605,8 @@ main:has(+ .cms-home-nav) {
   align-items: center;
 }
 
-/* One block per league (buildTickerLeagueSection(), wax.js): the league's
-   logo, then its games. Logo sizes match the width/height set in JS. */
+/* One block per league per day (buildTickerLeagueSection(), ticker.js): the
+   league's logo, then its games. Logo sizes match the width/height set in JS. */
 .ticker-league {
   display: flex;
   align-items: center;

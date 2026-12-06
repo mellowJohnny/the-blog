@@ -24,15 +24,14 @@ const NHL_LIVE_STATES = ["PRE", "LIVE", "CRIT"];
 const NHL_FINAL_STATES = ["FINAL", "OFF"];
 const NHL_PERIOD_LABELS = { 1: "1st", 2: "2nd", 3: "3rd" };
 
-// Leagues in strip order, each fetched on its own so neither waits on the
-// other. gameKey (comma-joined IDs rendered), timer and swapTimer are the
-// league's own state. Logo sizes are set up front so widths never shift;
-// logoColor repaints a one-colour logo (see buildTickerLeagueLogo()).
+// Leagues, each fetched on its own so neither waits on the other. gameKey (comma-joined
+// IDs rendered) and timer are the league's own state. Logo sizes are set up front so
+// widths never shift; logoColor repaints a one-colour logo (see buildTickerLeagueLogo()).
 const TICKER_LEAGUES = [
   {
     id: "nhl", name: "NHL", url: NHL_SCORES_API_URL, clickable: true,
     logo: "https://assets.nhle.com/logos/nhl/svg/NHL_dark.svg", logoSize: [48, 32], teamLogoSize: [42, 28],
-    gameKey: "", timer: null, swapTimer: null
+    gameKey: "", timer: null
   },
   {
     id: "pwhl", name: "PWHL", url: PWHL_SCORES_API_URL, clickable: false,
@@ -40,9 +39,14 @@ const TICKER_LEAGUES = [
     // The wordmark's own violet (#33058d) is 1.27:1 on the dark strip;
     // the same hue at 65% lightness is 3.86:1, above the 3:1 guideline.
     logoColor: "#8b53f9",
-    gameKey: "", timer: null, swapTimer: null
+    gameKey: "", timer: null
   }
 ];
+
+// The strip's sections in order: every league's previous games, then every league's today.
+// key (that section's rendered IDs) and swapTimer are each section's own state.
+const TICKER_SLOTS = ["prev", "today"].flatMap((part) => TICKER_LEAGUES.map((league) => (
+  { id: `${league.id}:${part}`, league, part, key: "", swapTimer: null })));
 
 function initNhlTicker() {
   const ticker = document.getElementById("nhlTicker");
@@ -138,21 +142,24 @@ function renderTickerLeagueData(league, data) {
   const ticker = document.getElementById("nhlTicker");
   const previous = data.previous || [];
   const today = data.games || [];
-  const all = [...previous, ...today];
-  // No games today: show the "Season starts" / "Next game" notice and its
-  // games after any results, keyed so a change still swaps in hidden.
+  const ids = (games) => games.map((g) => g.id).join(",");
+  // No games today: the today section shows the "Season starts" / "Next game" notice and its
+  // games instead, keyed so a change still swaps in hidden.
   const upcoming = today.length ? null : data.upcoming;
-  const key = all.map((g) => g.id).join(",") + (upcoming
-    ? `|upcoming:${upcoming.kind}:${upcoming.startTimeUTC}:${(upcoming.games || []).map((g) => g.id).join(",")}`
-    : "");
+  const parts = {
+    prev: { games: previous, key: ids(previous) },
+    today: { games: today, upcoming, key: ids(today) + (upcoming ? `|upcoming:${upcoming.kind}:${upcoming.startTimeUTC}:${ids(upcoming.games || [])}` : "") }
+  };
+  league.gameKey = parts.prev.key || parts.today.key ? `${parts.prev.key}/${parts.today.key}` : "";
 
-  if (key === league.gameKey) {
-    all.forEach((game) => updateNhlGameChips(ticker, league, game));
-  } else {
-    league.gameKey = key;
-    const section = all.length || upcoming ? buildTickerLeagueSection(league, previous, today, upcoming) : null;
-    replaceTickerLeagueSection(ticker, league, section);
-  }
+  // Scores update in place; only a section whose games changed is rebuilt.
+  [...previous, ...today].forEach((game) => updateNhlGameChips(ticker, league, game));
+  TICKER_SLOTS.filter((slot) => slot.league === league).forEach((slot) => {
+    const part = parts[slot.part];
+    if (part.key === slot.key) return;
+    slot.key = part.key;
+    replaceTickerLeagueSection(ticker, slot, part.key ? buildTickerLeagueSection(slot, part.games, part.upcoming) : null);
+  });
   scheduleNhlTickerRefresh(league, today, previous);
 }
 
@@ -182,23 +189,21 @@ function msUntilEasternMidnight() {
   return (86400 - (parts.hour * 3600 + parts.minute * 60 + parts.second)) * 1000;
 }
 
-// One league's block: its logo, yesterday's games after their date, then
-// today's after "Today" - or, with no games today, the upcoming notice
-// followed by that day's games. Dates are in the visitor's time zone.
-function buildTickerLeagueSection(league, previous, today, upcoming) {
+// One league's block for one day (a TICKER_SLOTS slot): its logo, then the games after their date
+// ("prev") or "Today" - or, with no games today, the upcoming notice and that day's games.
+// Dates are in the visitor's time zone.
+function buildTickerLeagueSection(slot, games, upcoming) {
+  const { league } = slot;
   const section = document.createElement("div");
   section.className = "ticker-league";
   section.dataset.league = league.id;
+  section.dataset.slot = slot.id;
 
   section.appendChild(buildTickerLeagueLogo(league));
 
-  if (previous.length) {
-    section.appendChild(buildNhlTickerLabel(formatTickerGroupDate(previous)));
-    previous.forEach((game) => section.appendChild(buildNhlGameChip(game, league)));
-  }
-  if (today.length) {
-    section.appendChild(buildNhlTickerLabel("Today"));
-    today.forEach((game) => section.appendChild(buildNhlGameChip(game, league)));
+  if (games.length) {
+    section.appendChild(buildNhlTickerLabel(slot.part === "prev" ? formatTickerGroupDate(games) : "Today"));
+    games.forEach((game) => section.appendChild(buildNhlGameChip(game, league)));
   } else if (upcoming) {
     const note = document.createElement("span");
     note.className = "ticker-league-note";
@@ -249,10 +254,10 @@ function copyTickerSection(section) {
   return copy;
 }
 
-function insertTickerSection(track, league, section) {
-  const order = TICKER_LEAGUES.map((l) => l.id);
+function insertTickerSection(track, slot, section) {
+  const order = TICKER_SLOTS.map((s) => s.id);
   const next = [...track.querySelectorAll(".ticker-league")]
-    .find((s) => order.indexOf(s.dataset.league) > order.indexOf(league.id));
+    .find((s) => order.indexOf(s.dataset.slot) > order.indexOf(slot.id));
   track.insertBefore(section, next || null);
 }
 
@@ -294,11 +299,11 @@ function buildTickerPauseButton(ticker) {
   return button;
 }
 
-// Swaps a league's section in both copies without a visible jump: waits
+// Swaps a slot's section in both copies without a visible jump: waits
 // for a moment it's off-screen when one exists this pass, otherwise
 // swaps now and fades it in. See FRONTEND.md "NHL scores ticker".
-function replaceTickerLeagueSection(ticker, league, section) {
-  clearTimeout(league.swapTimer);
+function replaceTickerLeagueSection(ticker, slot, section) {
+  clearTimeout(slot.swapTimer);
   const scroller = ticker.querySelector(".nhl-ticker-scroller");
   if (!scroller || !scroller.querySelector(".ticker-league")) {
     if (!section) return;
@@ -318,7 +323,7 @@ function replaceTickerLeagueSection(ticker, league, section) {
   // While priming from the cache, and during the entrance (the loop is held
   // at its start), the position maths below doesn't apply: swap in now.
   if (tickerPriming || scroller.closest(".nhl-ticker-entering")) {
-    applyTickerSectionSwap(ticker, league, section, null);
+    applyTickerSectionSwap(ticker, slot, section, null);
     return;
   }
 
@@ -326,20 +331,20 @@ function replaceTickerLeagueSection(ticker, league, section) {
   const anim = scroller.getAnimations()[0];
   const deadline = Date.now() + (anim ? anim.effect.getComputedTiming().duration : 0);
   const attempt = () => {
-    const safe = findHiddenSwap(ticker, league);
+    const safe = findHiddenSwap(ticker, slot);
     if (safe === "wait" && Date.now() < deadline) {
-      league.swapTimer = setTimeout(attempt, TICKER_SWAP_CHECK_MS);
+      slot.swapTimer = setTimeout(attempt, TICKER_SWAP_CHECK_MS);
     } else {
-      applyTickerSectionSwap(ticker, league, section, safe === "wait" ? null : safe);
+      applyTickerSectionSwap(ticker, slot, section, safe === "wait" ? null : safe);
     }
   };
   attempt();
 }
 
 // Where things sit, in track coordinates: x = scroll offset, w = strip
-// width, W = one copy's width, and the league's section span in copy A
-// (or its insertion point, if the league has no section yet).
-function tickerGeometry(ticker, league) {
+// width, W = one copy's width, and the slot's section span in copy A
+// (or its insertion point, if the slot has no section yet).
+function tickerGeometry(ticker, slot) {
   const scroller = ticker.querySelector(".nhl-ticker-scroller");
   const [track] = scroller.querySelectorAll(".nhl-ticker-track");
   const origin = track.getBoundingClientRect().left;
@@ -348,15 +353,15 @@ function tickerGeometry(ticker, league) {
   const W = track.getBoundingClientRect().width;
 
   const sections = [...track.querySelectorAll(".ticker-league")];
-  const own = sections.find((s) => s.dataset.league === league.id);
+  const own = sections.find((s) => s.dataset.slot === slot.id);
   let start;
   let end;
   if (own) {
     const r = own.getBoundingClientRect();
     [start, end] = [r.left - origin, r.right - origin];
   } else {
-    const order = TICKER_LEAGUES.map((l) => l.id);
-    const next = sections.find((s) => order.indexOf(s.dataset.league) > order.indexOf(league.id));
+    const order = TICKER_SLOTS.map((s) => s.id);
+    const next = sections.find((s) => order.indexOf(s.dataset.slot) > order.indexOf(slot.id));
     const last = sections[sections.length - 1];
     start = next ? next.getBoundingClientRect().left - origin : last.getBoundingClientRect().right - origin;
     end = start;
@@ -368,11 +373,11 @@ function tickerGeometry(ticker, league) {
 // "b" (left of the view in copy A and right of it in copy B: visible
 // content shifts by the size change, which the scroll then offsets),
 // "wait" (a safe moment comes later this pass) or null (none will).
-function findHiddenSwap(ticker, league) {
+function findHiddenSwap(ticker, slot) {
   const scroller = ticker.querySelector(".nhl-ticker-scroller");
   const anim = scroller.getAnimations()[0];
   if (!anim) return null;
-  const { x, w, W, start, end } = tickerGeometry(ticker, league);
+  const { x, w, W, start, end } = tickerGeometry(ticker, slot);
 
   const aUntil = start - w;
   const bFrom = end;
@@ -387,16 +392,16 @@ function findHiddenSwap(ticker, league) {
   return aPossible || bPossible ? "wait" : null;
 }
 
-function applyTickerSectionSwap(ticker, league, section, safe) {
-  const before = tickerGeometry(ticker, league);
+function applyTickerSectionSwap(ticker, slot, section, safe) {
+  const before = tickerGeometry(ticker, slot);
   const anim = before.scroller.getAnimations()[0];
   const [track, copy] = before.scroller.querySelectorAll(".nhl-ticker-track");
 
   [[track, section], [copy, section && copyTickerSection(section)]].forEach(([t, next]) => {
-    const old = t.querySelector(`.ticker-league[data-league="${league.id}"]`);
+    const old = t.querySelector(`.ticker-league[data-slot="${slot.id}"]`);
     if (old && next) old.replaceWith(next);
     else if (old) old.remove();
-    else if (next) insertTickerSection(t, league, next);
+    else if (next) insertTickerSection(t, slot, next);
   });
 
   if (!track.querySelector(".ticker-league")) {
@@ -406,21 +411,21 @@ function applyTickerSectionSwap(ticker, league, section, safe) {
   applyNhlTickerMotion(ticker);
 
   if ((safe === "a" || safe === "b") && anim) {
-    const after = tickerGeometry(ticker, league);
+    const after = tickerGeometry(ticker, slot);
     const delta = after.width - before.width;
     const x = ((safe === "b" ? before.x + delta : before.x) % after.W + after.W) % after.W;
     // -50% of the scroller is one copy, so progress = x / W.
     anim.currentTime = (x / after.W) * anim.effect.getComputedTiming().duration;
   } else if (section && !tickerPriming) {
-    ticker.querySelectorAll(`.ticker-league[data-league="${league.id}"]`).forEach((s) => {
+    ticker.querySelectorAll(`.ticker-league[data-slot="${slot.id}"]`).forEach((s) => {
       s.classList.add("ticker-league-entering");
       s.addEventListener("animationend", () => s.classList.remove("ticker-league-entering"), { once: true });
     });
   }
 }
 
-// Saved in px, not as a fraction: later leagues are inserted to the right
-// of the NHL, so the offset holds while the strip's width doesn't.
+// Saved in px, not as a fraction: the strip's width changes as sections arrive,
+// and a section inserted mid-strip waits for an off-screen moment (findHiddenSwap()).
 // Mid-entrance there's nothing worth saving: the next page replays it.
 function saveTickerPosition(ticker) {
   const scroller = ticker.querySelector(".nhl-ticker-scroller");
