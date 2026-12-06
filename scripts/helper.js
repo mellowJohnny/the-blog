@@ -578,7 +578,7 @@ if (!window.location.pathname.startsWith("/cms/")) {
 // that NAV_ITEMS page (label optional); one without is not built yet, so it
 // shows dimmed and unlinked. A section with no heading stands on its own.
 const FOOTER_SECTIONS = [
-  { heading: "Set Reviews", links: [{ id: "classic" }, { id: "junk" }, { id: "mcd" }, { id: "timmies" }, { id: "browse" }] },
+  { heading: "Set Reviews", links: [{ id: "classic" }, { id: "junk" }, { id: "mcd" }, { id: "timmies" }, { id: "browse" }, { id: "checklists" }] },
   { heading: "Explore", links: [{ id: "museum" }, { id: "garage" }, { id: "timeline" }, { id: "search" }] },
   { links: [{ id: "home" }, { id: "about" }] }
 ];
@@ -920,6 +920,7 @@ const NAV_ITEMS = {
   search: { label: "Player Search", href: "/playerSearch.html" },
   // The footer shares this label. "about" is linked from the footer only.
   browse: { label: "All Sets", href: "/browseBySet.html" },
+  checklists: { label: "Checklists", href: "/checklists.html" },
   museum: { label: "The Wax Museum", href: "/waxMuseum.html" },
   garage: { label: "McFarlane's Garage", href: "/mcfarlanesGarage.html" },
   about:{ label: "About", href: "/about.html" }
@@ -937,24 +938,25 @@ const NAV_SELF = { classicWax: "classic", junkWax: "junk", mcd: "mcd", timmies: 
 // Step 3: Define which pages show which top-level items
 // The key is the page name, the values are the links to display, in the order they appear
 const NAV_MAP = {
-  // The nav ends "timeline", "search" (Player Search), "browse" (All Sets). Standalone links
-  // are left out of their own page here; the set links under "sets" self-exclude through NAV_SELF.
+  // The nav ends "timeline", "search" (Player Search), "browse" (All Sets), "checklists". Standalone
+  // links are left out of their own page here; the set links under "sets" self-exclude through NAV_SELF.
   // index.html is Home, so it leaves out its own "Home" link as redundant.
-  index: ["sets", "museum", "garage", "timeline", "search", "browse"],
-  junkWax: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
-  classicWax: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
-  timmies: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
-  mcd: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
-  playerSearch: ["home", "sets", "museum", "garage", "timeline", "browse"],
+  index: ["sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  junkWax: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  classicWax: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  timmies: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  mcd: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  playerSearch: ["home", "sets", "museum", "garage", "timeline", "browse", "checklists"],
   // theJunkWaxYears.html is a static essay, not one of the junkWax/
   // classicWax/mcd/timmies review pages itself, so nothing self-excludes.
-  junkWaxYears: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
-  timeline: ["home", "sets", "museum", "garage", "search", "browse"],
-  browseBySet: ["home", "sets", "museum", "garage", "timeline", "search"],
-  waxMuseum: ["home", "sets", "garage", "timeline", "search", "browse"],
-  mcfarlanesGarage: ["home", "sets", "museum", "timeline", "search", "browse"],
+  junkWaxYears: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  timeline: ["home", "sets", "museum", "garage", "search", "browse", "checklists"],
+  browseBySet: ["home", "sets", "museum", "garage", "timeline", "search", "checklists"],
+  checklists: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
+  waxMuseum: ["home", "sets", "garage", "timeline", "search", "browse", "checklists"],
+  mcfarlanesGarage: ["home", "sets", "museum", "timeline", "search", "browse", "checklists"],
   // about.html is footer-only, so nothing self-excludes.
-  about: ["home", "sets", "museum", "garage", "timeline", "search", "browse"]
+  about: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns

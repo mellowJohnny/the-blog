@@ -1,0 +1,169 @@
+<!doctype html>
+
+<html lang="en-ca">
+  <head>
+    <meta charset="utf-8">
+    <!-- For mobile -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link
+      rel="icon"
+      href="/favicon.ico"
+      sizes="16x16 32x32 48x48">
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/images/icons/icon-192.png">
+    <link
+      rel="apple-touch-icon"
+      href="/images/icons/apple-touch-icon.png">
+
+    <title>Hockey Card Checklists | Junk Wax Hockey</title>
+
+    <meta
+      name="description"
+      content="Complete card-by-card checklists for classic, junk wax, McDonald's and Tim Hortons hockey card sets, by season. Print any checklist or download it as a PDF.">
+    <link rel="canonical" href="https://www.junkwaxhockey.com/checklists.html">
+    <!-- Social preview tags - static because Facebook, Discord, Reddit and X don't run JavaScript -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Hockey Card Checklists | Junk Wax Hockey">
+    <meta property="og:description" content="Complete card-by-card checklists for classic, junk wax, McDonald's and Tim Hortons hockey card sets, by season. Print any checklist or download it as a PDF.">
+    <meta property="og:url" content="https://www.junkwaxhockey.com/checklists.html">
+    <meta property="og:image" content="https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/blog/waxPacks_Home.webp">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Hockey Card Checklists | Junk Wax Hockey">
+    <meta name="twitter:description" content="Complete card-by-card checklists for classic, junk wax, McDonald's and Tim Hortons hockey card sets, by season. Print any checklist or download it as a PDF.">
+    <meta name="twitter:image" content="https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/blog/waxPacks_Home.webp">
+    <!-- Fonts are self-hosted (@font-face in styles.css); the nav and footer use Nunito -->
+    <link rel="preload" href="/fonts/nunito-latin-v32.woff2" as="font" type="font/woff2" crossorigin>
+
+    <!-- Google Tag Manager - loaded after the page so it never slows it down -->
+    <script>
+      window.addEventListener('load', function() {
+        var g = document.createElement('script');
+        g.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-T8TJF7RQ';
+        g.async = true;
+        document.head.appendChild(g);
+      });
+    </script>
+
+    <!-- The masthead uses Bebas Neue -->
+    <link rel="preload" href="/fonts/bebas-neue-latin-v16.woff2" as="font" type="font/woff2" crossorigin>
+
+    <!-- Load the stylesheet -->
+    <link rel="stylesheet" type="text/css" href="/styles/styles.css">
+
+    <!-- Chrome/Edge fetch a same-site page's HTML when a link is hovered or pressed, so the click opens faster -->
+    <script type="speculationrules">
+      {
+        "prefetch": [{
+          "where": { "and": [
+            { "href_matches": "/*" },
+            { "not": { "href_matches": "/cms/*" } }
+          ] },
+          "eagerness": "moderate"
+        }]
+      }
+    </script>
+
+    <noscript>
+      <style>.nhl-ticker { display: none; }</style>
+    </noscript>
+
+    <!-- Load the Hella Scripts (wax.js is here for stripYearFromSetName()) -->
+    <script src="/scripts/wax.js" defer></script>
+    <script src="/scripts/browseBySet.js" defer></script>
+    <script src="/scripts/ticker.js" defer></script>
+    <script src="/scripts/helper.js" defer></script>
+
+    <script>
+      // Let's do a bunch of stuff on page load...
+      window.addEventListener('load', (event) => {
+        fetchNav("checklists");
+        fetchFooterLinks();
+        fetchCopyrightYear();
+
+        // Fetch the live sets and build the two columns of checklists - browseBySet.js
+        initBrowseBySet("checklists");
+
+        // Masthead: random NHL team colors on every load - helper.js
+        applyRandomMastheadStyling();
+      });
+
+      // Google Tag Manager queue
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+  </head>
+
+  <body>
+    <a class="skip-link input-button" href="#main">Skip to content</a>
+    <section>
+      <table class="wax-reviews-mast-table">
+        <tr>
+          <td>
+            <header class="wax-reviews-masthead">
+              <a href="/">Junk Wax Hockey</a>
+            </header>
+          </td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- NHL scores ticker - filled by initNhlTicker() in ticker.js. Visible (empty)
+         from first paint so it doesn't pop in; hidden again if there's nothing to show. -->
+    <div
+      id="nhlTicker"
+      class="nhl-ticker"
+      role="region"
+      aria-label="NHL scores"
+      aria-busy="true"
+      tabindex="0"
+    ></div>
+
+    <nav aria-label="Main">
+      <!-- Hamberger menu for mobile in helper.js -->
+      <div class="nav-container" id="global-nav-placeholder">
+        <button type="button" class="hamburger" aria-label="Menu" aria-expanded="false" aria-controls="global-nav" onclick="toggleMenu()"><span aria-hidden="true">☰</span></button>
+        <div id="global-nav" class="nav-links" data-nav-page="checklists"><!-- nav:start --><!-- nav:end --></div>
+      </div>
+    </nav>
+    <main id="main">
+      <section>
+        <div class="header-style">
+          <h1>Checklists</h1>
+        </div>
+
+        <div class="flex-container">
+          <div class="intro">
+            <p>Every card-by-card checklist on the site, by season. Each one prints, or saves as a PDF.</p>
+          </div>
+        </div>
+
+        <p class="browse-status" id="browseStatus" role="status">
+          <noscript>The list of checklists needs JavaScript to load. Please turn it on, or use the links above to browse by category.</noscript>
+        </p>
+
+        <!-- Not inside .flex-container: its "div" rule would force every nested div to 1000px -->
+        <div class="browse-columns" id="browseColumns">
+          <section class="browse-col">
+            <h2 class="browse-col-heading">Major Releases</h2>
+            <div id="browseMajor"><!-- browse-major:start --><!-- browse-major:end --></div>
+          </section>
+          <section class="browse-col">
+            <h2 class="browse-col-heading">Fast Food Sets</h2>
+            <div id="browseFastFood"><!-- browse-fastfood:start --><!-- browse-fastfood:end --></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <!-- Populated by fetchFooterLinks() in helper.js -->
+      <nav id="footer-links" aria-label="Footer"><!-- footer:start --><!-- footer:end --></nav>
+      <div id="copy"></div>
+      <!-- Populated by fetchCopyrightYear() in helper.js -->
+    </footer>
+  </body>
+</html>

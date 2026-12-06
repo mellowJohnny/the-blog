@@ -34,10 +34,15 @@ function browseReviewUrl(set) {
   return `/waxReviews.html?year=${set.year}&pageName=${pageName}&blogCat=${encodeURIComponent(set.blogCat)}${setParam}`;
 }
 
+// A set's own checklist page (tools/generateReviewPages builds one per set with a slug and a checklist).
+function browseChecklistUrl(set) {
+  return set.hasChecklist && set.seoURLSlug ? `/reviews/${set.seoURLSlug}/checklist/` : null;
+}
+
 // ItemList schema for the whole list, in the order the page shows it (season, then name).
-function setBrowseItemListJsonLd(sets) {
+function setBrowseItemListJsonLd(sets, urlFor = browseReviewUrl) {
   const listed = groupBrowseSetsBySeason(sets).flatMap((group) => group.sets)
-    .filter((set) => browseReviewUrl(set));
+    .filter((set) => urlFor(set));
   setJsonLd("jsonld-itemlist", {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -45,20 +50,18 @@ function setBrowseItemListJsonLd(sets) {
       "@type": "ListItem",
       "position": i + 1,
       "name": set.setName,
-      "url": `${SITE_ORIGIN}${browseReviewUrl(set)}`
+      "url": `${SITE_ORIGIN}${urlFor(set)}`
     }))
   }); // setJsonLd / SITE_ORIGIN: helper.js
 }
 
 function buildBrowseSetEntry(set) {
   const url = browseReviewUrl(set);
-  // The season heading above already shows the year, so the title drops it. Checklist: the set's
-  // own checklist page (tools/generateReviewPages builds one per set with a slug and a checklist).
+  const checklist = browseChecklistUrl(set);
+  // The season heading above already shows the year, so the title drops it.
   const links = [];
   if (url) links.push(`<a href="${url}">Review</a>`);
-  if (set.hasChecklist && set.seoURLSlug) {
-    links.push(`<a href="/reviews/${set.seoURLSlug}/checklist/">Checklist</a>`);
-  }
+  if (checklist) links.push(`<a href="${checklist}">Checklist</a>`);
   return `
     <div class="browse-set">
       <div class="browse-set-name">${escapeHtml(stripYearFromSetName(set.setName))}</div>
@@ -66,20 +69,38 @@ function buildBrowseSetEntry(set) {
     </div>`;
 }
 
+// The Checklists hub (checklists.html): the set's name, without the year, links to its checklist page.
+function buildChecklistHubEntry(set) {
+  return `
+    <div class="browse-set">
+      <a class="browse-set-name" href="${browseChecklistUrl(set)}">${escapeHtml(stripYearFromSetName(set.setName))}</a>
+    </div>`;
+}
+
 // Also run by tools/generateReviewPages to pre-render the columns into the built page.
-function browseColumnHtml(sets) {
+function browseColumnHtml(sets, entryHtml = buildBrowseSetEntry) {
   return groupBrowseSetsBySeason(sets).map((group) => `
     <div class="browse-season">
       <h3 class="browse-season-heading">${browseSeasonLabel(group.year)}</h3>
-      ${group.sets.map(buildBrowseSetEntry).join("")}
+      ${group.sets.map((set) => entryHtml(set)).join("")}
     </div>`).join("");
 }
 
-function renderBrowseColumn(containerId, sets) {
-  document.getElementById(containerId).innerHTML = browseColumnHtml(sets);
+// The hub's column: only the sets with a checklist page. Pre-rendered by tools/generateReviewPages too.
+function checklistColumnHtml(sets) {
+  return browseColumnHtml(sets.filter((set) => browseChecklistUrl(set)), buildChecklistHubEntry);
 }
 
-async function initBrowseBySet() {
+// All Sets (browseBySet.html) or the Checklists hub (checklists.html), by initBrowseBySet()'s mode.
+const BROWSE_MODES = {
+  sets: { columnHtml: browseColumnHtml, urlFor: browseReviewUrl, keep: () => true,
+    empty: "No sets are live yet - please check back soon." },
+  checklists: { columnHtml: checklistColumnHtml, urlFor: browseChecklistUrl, keep: browseChecklistUrl,
+    empty: "No checklists are up yet - please check back soon." }
+};
+
+async function initBrowseBySet(modeName = "sets") {
+  const mode = BROWSE_MODES[modeName];
   const status = document.getElementById("browseStatus");
   if (!status) return;
 
@@ -93,14 +114,14 @@ async function initBrowseBySet() {
     const sets = await res.json();
     if (!Array.isArray(sets)) throw new Error("Unexpected sets response");
 
-    const live = sets.filter((s) => s.setName && Number.isFinite(s.year));
+    const live = sets.filter((s) => s.setName && Number.isFinite(s.year) && mode.keep(s));
     if (!live.length) {
-      status.textContent = "No sets are live yet - please check back soon.";
+      status.textContent = mode.empty;
       return;
     }
-    renderBrowseColumn("browseMajor", live.filter((s) => s.blogCat === "reg"));
-    renderBrowseColumn("browseFastFood", live.filter((s) => s.blogCat === "mcd" || s.blogCat === "tims"));
-    setBrowseItemListJsonLd(live);
+    document.getElementById("browseMajor").innerHTML = mode.columnHtml(live.filter((s) => s.blogCat === "reg"));
+    document.getElementById("browseFastFood").innerHTML = mode.columnHtml(live.filter((s) => s.blogCat === "mcd" || s.blogCat === "tims"));
+    setBrowseItemListJsonLd(live, mode.urlFor);
     status.hidden = true;
   } catch (err) {
     console.log("Browse By Set:", err);

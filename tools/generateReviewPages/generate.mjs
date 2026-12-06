@@ -44,7 +44,6 @@ const TEMPLATE_PATH = path.join(REPO_ROOT, "waxReviews.html");
 const CHECKLIST_TEMPLATE_PATH = path.join(REPO_ROOT, "tools", "generateReviewPages", "checklistTemplate.html");
 const HELPER_PATH = path.join(REPO_ROOT, "scripts", "helper.js");
 const WAX_PATH = path.join(REPO_ROOT, "scripts", "wax.js");
-const BROWSE_PAGE_PATH = path.join(REPO_ROOT, "browseBySet.html");
 const BROWSE_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "browseBySet.js");
 const WAX_MUSEUM_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "waxMuseum.js");
 // The set-data endpoint fetchCardSetsByYear() calls in scripts/wax.js; the preload below must use
@@ -65,6 +64,7 @@ const STATIC_PAGES = [
   "/theJunkWaxYears.html",
   "/timeline.html",
   "/browseBySet.html",
+  "/checklists.html",
   "/waxMuseum.html",
   "/mcfarlanesGarage.html",
   "/about.html"
@@ -291,7 +291,7 @@ function loadBrowserFunctions(categoryRanges) {
     liftBlock(waxSource, "checklist-block", "scripts/wax.js"),
     fs.readFileSync(BROWSE_SCRIPT_PATH, "utf8")
   ].join("\n"), context);
-  for (const name of ["browseColumnHtml", "setPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
+  for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
     "renderChecklistGroups", "checklistFilterAvailability"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
@@ -321,7 +321,7 @@ function navHrefFor(sets, compareSetsForDefault) {
 // names its NAV_MAP key in data-nav-page on #global-nav.
 const NAV_PAGE_FILES = [
   "index.html", "about.html", "playerSearch.html", "timeline.html", "theJunkWaxYears.html",
-  "browseBySet.html", "waxMuseum.html", "mcfarlanesGarage.html", "lockout.html"
+  "browseBySet.html", "checklists.html", "waxMuseum.html", "mcfarlanesGarage.html", "lockout.html"
 ];
 
 // html with its nav and footer markers filled (navHtml(pageName, ...), footerHtml(...)).
@@ -330,14 +330,15 @@ function fillNav(html, pageName, navMarkup, footerMarkup, file) {
   return replaceBetween(replaceBetween(html, "nav", navMarkup, file, true), "footer", footerMarkup, file, true);
 }
 
-// browseBySet.html with both columns filled in. The same filters as initBrowseBySet().
-function buildBrowsePage(sets, browseColumnHtml) {
+// browseBySet.html or checklists.html with both columns filled in by columnHtml (browseColumnHtml() or
+// checklistColumnHtml()). The same filters as initBrowseBySet().
+function buildBrowsePage(file, sets, columnHtml) {
   const live = sets.filter((set) => set.setName && Number.isFinite(set.year));
-  const page = fs.readFileSync(BROWSE_PAGE_PATH, "utf8");
-  const major = browseColumnHtml(live.filter((set) => set.blogCat === "reg"));
-  const fastFood = browseColumnHtml(live.filter((set) => set.blogCat === "mcd" || set.blogCat === "tims"));
-  const withMajor = replaceBetween(page, "browse-major", major, "browseBySet.html", true);
-  return replaceBetween(withMajor, "browse-fastfood", fastFood, "browseBySet.html", true);
+  const page = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+  const major = columnHtml(live.filter((set) => set.blogCat === "reg"));
+  const fastFood = columnHtml(live.filter((set) => set.blogCat === "mcd" || set.blogCat === "tims"));
+  const withMajor = replaceBetween(page, "browse-major", major, file, true);
+  return replaceBetween(withMajor, "browse-fastfood", fastFood, file, true);
 }
 
 // phoneImageUrl() from scripts/helper.js, set once the browser functions load (loadBrowserFunctions()).
@@ -634,7 +635,8 @@ try {
   });
   const indexedChecklists = new Set(checklistPages.filter((page) => page.items.length).map((page) => page.set.setID));
   const navPages = await Promise.all(NAV_PAGE_FILES.map(async (file) => {
-    let source = file === "browseBySet.html" ? buildBrowsePage(liveSets, browseColumnHtml) : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+    const columnHtml = { "browseBySet.html": browseColumnHtml, "checklists.html": browser.checklistColumnHtml }[file];
+    let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml) : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
     if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", await waxLcpPreload(source, warnings), file, true);
     const match = source.match(/id="global-nav"[^>]*data-nav-page="([^"]+)"/);
     if (!match) throw new Error(`${file} needs data-nav-page on #global-nav`);
