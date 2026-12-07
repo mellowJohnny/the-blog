@@ -3485,6 +3485,25 @@ body:has(.site-footer) {
   overflow: visible;
   width: min(1030px, calc(100% - 32px));
   margin: 16px auto 32px auto;
+  /* No floating shadow: it sits in the page like the review box, so it doesn't read as a pop-up */
+  box-shadow: none;
+}
+
+/* Left end of the Print / Download PDF row; the auto margin pushes the buttons right */
+.checklist-page-back {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+/* Phones: no room beside the buttons, so the link takes its own row above them */
+@media (max-width: 600px) {
+  .checklist-page-panel .checklist-modal-controls {
+    flex-wrap: wrap;
+  }
+
+  .checklist-page-back {
+    flex-basis: 100%;
+  }
 }
 
 /* The site masthead is right above it on screen; this one is for the printout */
