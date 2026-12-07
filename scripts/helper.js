@@ -852,6 +852,11 @@ function renderSetPicker(year, blogCat, pageName) {
   if (setPicker.querySelector(".card-set-nav")) return;
 
   setPicker.innerHTML = setPickerHtml(year, blogCat, pageName);
+  // A decades range: its seasons go in the set shelf now, so a page with no sets (lockout.html) still has them.
+  const shelf = document.getElementById("set-shelf"), decade = setPicker.querySelector("[data-decade][aria-current]");
+  if (shelf && decade && !shelf.querySelector(".set-shelf-list")) {
+    shelf.innerHTML = yearShelfHtml(Number(decade.dataset.decade), year, blogCat, pageName);
+  }
   applyReviewLinks();
 }
 
