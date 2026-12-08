@@ -185,6 +185,13 @@ done, run its pre-flight checklist and `node tools/styleCheck/check.mjs`
 `--all` lists the whole backlog). The check is a local tool, never a
 build step. `/cms` pages are out of scope.
 
+**Modern web guidance: always.** Every CSS or HTML change, new or edited,
+however small (markup built in JS and the generator templates included,
+public pages and `/cms` alike), must be checked against the
+`modern-web-guidance` skill: search, retrieve the relevant guides and
+cross-check the change before calling it done (in Plan Mode, while
+planning). Reusing an existing pattern is no exemption.
+
 ## Planning workflow
 
 Before making any multi-file change, non-trivial refactor, or anything 
