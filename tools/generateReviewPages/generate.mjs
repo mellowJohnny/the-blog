@@ -6,7 +6,8 @@
 // canonical/social tags (between its review-head markers) and the globals
 // script (between its review-params markers) are swapped for that set's own
 // values, so crawlers that don't run JavaScript get a per-set preview. The year
-// picker (set-picker markers) is pre-rendered with /reviews/<slug>/ links too.
+// picker and its set shelf (year-picker markers, yearPickerHtml() in helper.js) are pre-rendered with
+// /reviews/<slug>/ links too, here and in lockout.html, so every page draws the same block.
 // So are the review itself (review-body markers, buildCardSetMarkup() in helper.js),
 // the breadcrumbs and both JSON-LD blocks, from each set's full record (fetchFullSets());
 // the page's JS still fetches the set and redraws the same markup, adding pagination and votes.
@@ -278,6 +279,7 @@ function loadBrowserFunctions(categoryRanges) {
     liftFunction(helperSource, "yearCellHtml", "scripts/helper.js"),
     liftFunction(helperSource, "yearShelfHtml", "scripts/helper.js"),
     liftFunction(helperSource, "setPickerHtml", "scripts/helper.js"),
+    liftFunction(helperSource, "yearPickerHtml", "scripts/helper.js"),
     liftFunction(helperSource, "compareSetsForDefault", "scripts/helper.js"),
     liftFunction(helperSource, "reviewLinkAttrs", "scripts/helper.js"),
     liftFunction(helperSource, "phoneImageUrl", "scripts/helper.js"),
@@ -291,7 +293,7 @@ function loadBrowserFunctions(categoryRanges) {
     liftBlock(waxSource, "checklist-block", "scripts/wax.js"),
     fs.readFileSync(BROWSE_SCRIPT_PATH, "utf8")
   ].join("\n"), context);
-  for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
+  for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "yearPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
     "renderChecklistGroups", "checklistFilterAvailability"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
@@ -447,13 +449,12 @@ function jsonLdTag([id, data]) {
   return `<script type="application/ld+json" id="${id}">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 }
 
-function buildPage(template, set, categoryRanges, warnings, pickerHtml, shelfHtml, navMarkup, footerMarkup, review) {
+function buildPage(template, set, categoryRanges, warnings, pickerBlock, navMarkup, footerMarkup, review) {
   const url = reviewUrl(set);
   const head = [headBlock(set, url, warnings, review.title), ...review.jsonLd.map(jsonLdTag)].join("\n    ");
   let html = replaceBetween(template, "review-head", head);
   html = replaceBetween(html, "review-params", paramsBlock(set, categoryRanges));
-  html = replaceBetween(html, "set-picker", pickerHtml, "waxReviews.html", true);
-  html = replaceBetween(html, "set-shelf", shelfHtml, "waxReviews.html", true);
+  html = replaceBetween(html, "year-picker", pickerBlock, "waxReviews.html", true);
   html = replaceBetween(html, "breadcrumbs", review.crumbs);
   html = replaceBetween(html, "card-intro", review.intro.trim());
   html = replaceBetween(html, "review-body", review.body);
@@ -602,7 +603,7 @@ try {
   const categoryRanges = loadCategoryRanges();
   const warnings = [];
   const browser = loadBrowserFunctions(categoryRanges);
-  const { browseColumnHtml, setPickerHtml, setShelfHtml, yearShelfHtml, compareSetsForDefault, navHtml, footerHtml } = browser;
+  const { browseColumnHtml, yearPickerHtml, setShelfHtml, compareSetsForDefault, navHtml, footerHtml } = browser;
   phoneImageUrl = browser.phoneImageUrl;
   const navLinkFor = navHrefFor(sets, compareSetsForDefault);
   const footerMarkup = footerHtml(navLinkFor);
@@ -613,19 +614,25 @@ try {
   const pages = sets.map((set) => {
     const pageName = pageNameFor(set, categoryRanges);
     const pickerHref = pickerHrefFor(set, sets, compareSetsForDefault);
-    const pickerHtml = setPickerHtml(set.year, set.blogCat, pageName, pickerHref);
-    // A decades range (McDonald's) shelves the current decade's seasons (wax.js adds a season's sets on hover);
-    // others the year's sets, in the order the page's pagination uses (wax.js sorts with compareSetsForDefault).
+    // A decades range (McDonald's) shelves the current decade's seasons, yearPickerHtml()'s default (wax.js adds
+    // a season's sets on hover); others the year's sets, in pagination order (wax.js sorts with compareSetsForDefault).
     const yearSets = sets.filter((s) => s.blogCat === set.blogCat && s.year === set.year).sort(compareSetsForDefault);
     const shelfHtml = categoryRanges[set.blogCat][pageName].decades
-      ? yearShelfHtml(Math.floor(set.year / 10) * 10, set.year, set.blogCat, pageName, pickerHref)
+      ? undefined
       : setShelfHtml(yearSets, set.setID, (s) => `/reviews/${s.seoURLSlug}/`);
+    const pickerBlock = yearPickerHtml(set.year, set.blogCat, pageName, pickerHref, shelfHtml);
     const record = records.get(set.setID);
     if (record) prerendered++;
     else if (!warnings.some((w) => w.startsWith(`${set.year} ${set.blogCat}:`))) warnings.push(`"${set.setName}": review text not pre-rendered (not in its year's reply)`);
     const review = prerenderReview(browser, set, record, pageName, navLinkFor, checklists.get(set.setID));
-    return { set, html: buildPage(template, set, categoryRanges, warnings, pickerHtml, shelfHtml, navHtml(pageName, undefined, navLinkFor), footerMarkup, review) };
+    return { set, html: buildPage(template, set, categoryRanges, warnings, pickerBlock, navHtml(pageName, undefined, navLinkFor), footerMarkup, review) };
   });
+  // lockout.html stands in for the one redirected season, so its picker is that season's, with final links.
+  const lockoutPickerBlock = () => {
+    const [year, blogCat] = [...REDIRECTED_COMBOS][0].split("|");
+    const season = { year: Number(year), blogCat, setName: "lockout.html" };
+    return yearPickerHtml(season.year, blogCat, pageNameFor(season, categoryRanges), pickerHrefFor(season, sets, compareSetsForDefault));
+  };
   const checklistTemplate = fs.readFileSync(CHECKLIST_TEMPLATE_PATH, "utf8");
   const checklistPages = [...checklists].map(([setID, items]) => {
     const set = sets.find((s) => s.setID === setID);
@@ -638,6 +645,7 @@ try {
     const columnHtml = { "browseBySet.html": browseColumnHtml, "checklists.html": browser.checklistColumnHtml }[file];
     let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml) : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
     if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", await waxLcpPreload(source, warnings), file, true);
+    if (file === "lockout.html") source = replaceBetween(source, "year-picker", lockoutPickerBlock(), file, true);
     const match = source.match(/id="global-nav"[^>]*data-nav-page="([^"]+)"/);
     if (!match) throw new Error(`${file} needs data-nav-page on #global-nav`);
     return { file: path.join(REPO_ROOT, file), html: fillNav(source, match[1], navHtml(match[1], undefined, navLinkFor), footerMarkup, file) };

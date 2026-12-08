@@ -919,6 +919,15 @@ h1 {
   border-radius: 6px;
 }
 
+/* A decade's seasons (McDonald's), on every screen: where positionSetShelf() puts it, so it's right before
+   any script runs (lockout.html never runs it). 4px under the year row, less #set-picker's 15px bottom
+   padding and 12px margin. */
+#set-shelf:has(.set-shelf-list [data-year]) {
+  width: fit-content;
+  max-width: 100%;
+  margin: -23px auto 16px;
+}
+
 /* Mouse and trackpad: a drop-down over the review, revealed top-down like the nav's dropdowns.
    visibility keeps a closed shelf out of the tab order. */
 @media (hover: hover) {
@@ -971,11 +980,6 @@ h1 {
     background-color: var(--color-nav-shelf);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    /* Where positionSetShelf() puts it, so scripts loading don't move it: 4px under the year row, less
-       #set-picker's 15px bottom padding and 12px margin. */
-    width: fit-content;
-    max-width: 100%;
-    margin: -23px auto 16px;
   }
 
   #set-shelf:has(.set-shelf-list [data-year]) .set-shelf-list > * {
@@ -4339,6 +4343,11 @@ body:has(.site-footer) {
   .set-shelf-list {
     font-size: 16px;
     gap: 4px;
+  }
+
+  /* A decade's seasons: still 4px under the year row, with #set-picker's phone padding (10px, not 15px) */
+  #set-shelf:has(.set-shelf-list [data-year]) {
+    margin-top: -18px;
   }
 
   /* Fixed basis so every row lines up into the same 3 columns, and the

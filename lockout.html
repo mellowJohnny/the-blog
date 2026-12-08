@@ -158,16 +158,9 @@
           </div>
         </div>
 
-        <div class="set-o-matic-picker">the set-o-matic year picker</div>
-
-        <div class="set-picker-wrap">
-          <div class="flex-container">
-            <!-- renderSetPicker() function in helper.js -->
-            <div id="set-picker"></div>
-          </div>
-          <!-- The 2000s seasons, filled by renderSetPicker() too -->
-          <div id="set-shelf"></div>
-        </div>
+        <!-- The year picker and its set shelf: yearPickerHtml() in helper.js, pre-rendered by the build,
+             else drawn by renderSetPicker(). Same block as waxReviews.html -->
+        <div id="set-o-matic"><!-- year-picker:start --><!-- year-picker:end --></div>
       </section>
 
       <!-- NEW pagination controls  -->

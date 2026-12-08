@@ -846,17 +846,28 @@ function setPickerHtml(year, blogCat, pageName, hrefFor) {
   `;
 }
 
-function renderSetPicker(year, blogCat, pageName) {
-  const setPicker = document.getElementById("set-picker");
-  // A generated review page already ships its picker with final links.
-  if (setPicker.querySelector(".card-set-nav")) return;
+// The whole Set-O-Matic block, the one source for every page with a year picker (#set-o-matic). Pagination
+// jumps to #year-picker; the wrapper positions the shelf (wax.js). shelfHtml defaults to a decades range's
+// seasons, else empty (wax.js fills a year's sets). DOM-free: tools/generateReviewPages pre-renders it.
+function yearPickerHtml(year, blogCat, pageName, hrefFor, shelfHtml) {
+  const range = categoryRanges[blogCat] && categoryRanges[blogCat][pageName];
+  const shelf = shelfHtml !== undefined ? shelfHtml
+    : range && range.decades ? yearShelfHtml(Math.floor(parseInt(year) / 10) * 10, year, blogCat, pageName, hrefFor) : "";
+  return `<div class="set-o-matic-picker" id="year-picker">the set-o-matic year picker</div>
+        <div class="set-picker-wrap">
+          <div class="flex-container">
+            <div id="set-picker">${setPickerHtml(year, blogCat, pageName, hrefFor)}</div>
+          </div>
+          <div id="set-shelf">${shelf}</div>
+        </div>`;
+}
 
-  setPicker.innerHTML = setPickerHtml(year, blogCat, pageName);
-  // A decades range: its seasons go in the set shelf now, so a page with no sets (lockout.html) still has them.
-  const shelf = document.getElementById("set-shelf"), decade = setPicker.querySelector("[data-decade][aria-current]");
-  if (shelf && decade && !shelf.querySelector(".set-shelf-list")) {
-    shelf.innerHTML = yearShelfHtml(Number(decade.dataset.decade), year, blogCat, pageName);
-  }
+function renderSetPicker(year, blogCat, pageName) {
+  const block = document.getElementById("set-o-matic");
+  // A generated page already ships its picker with final links.
+  if (block.querySelector(".card-set-nav")) return;
+
+  block.innerHTML = yearPickerHtml(year, blogCat, pageName);
   applyReviewLinks();
 }
 
