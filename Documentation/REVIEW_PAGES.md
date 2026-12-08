@@ -65,6 +65,7 @@ Amplify build (amplify.yml)
                 sitemap.xml
         fills in place: the nav and footer of 10 static pages,
                         browseBySet.html's and checklists.html's two columns,
+                        lockout.html's year picker,
                         waxMuseum.html's first-pack image preload
    node tools/minifyAssets/minify.mjs        (public JS + styles.css, in place)
    rm -rf node_modules                       (keep it out of the artifact)
@@ -122,17 +123,18 @@ Nothing is written unless every live set passes:
 - a `seoURLSlug` that is present, lowercase letters, numbers and single
   hyphens, and unique among live sets;
 - every marker pair found exactly once: `review-head`, `review-params`,
-  `set-picker`, `set-shelf`, `breadcrumbs`, `card-intro`, `review-body`,
+  `year-picker`, `breadcrumbs`, `card-intro`, `review-body`,
   `nav` and `footer` in `waxReviews.html`; `checklist-head`, `breadcrumbs`, `nav`
   and `footer` (plus its `__TOKEN__` placeholders) in
   `checklistTemplate.html`; `nav` and `footer` in each static page, which
-  must also name a known `NAV_MAP` key in `data-nav-page`;
+  must also name a known `NAV_MAP` key in `data-nav-page`; `year-picker`
+  in `lockout.html`;
   `browse-major` and `browse-fastfood` in `browseBySet.html` and
   `checklists.html`;
 - the browser functions it runs (below) found and loadable: the
   `nav-block` and `footer-block` slices of `helper.js` and the
-  `checklist-block` slice of `wax.js`, `setPickerHtml`, `setShelfHtml`,
-  `yearShelfHtml`,
+  `checklist-block` slice of `wax.js`, `yearPickerHtml`, `setPickerHtml`,
+  `setShelfHtml`, `yearShelfHtml`,
   `buildCardSetMarkup`, `cardSetJsonLd`, `cardIntroHtml` and friends, and
   `browseColumnHtml` and `checklistColumnHtml` in `browseBySet.js`;
 - every checklist loaded (`CHECKLIST_API_URL`, read from `wax.js`): the
@@ -260,22 +262,33 @@ before the upgrade.
 
 **How.** The nav, footer, year picker, set shelf and the Browse By Set
 and Checklists hub columns are each built by one pure function in the
-browser code (`navHtml()`, `footerHtml()`, `setPickerHtml()` and
-`yearShelfHtml()` in `helper.js`; `setShelfHtml()` in `wax.js`;
+browser code (`navHtml()`, `footerHtml()`, `yearPickerHtml()` with its
+parts `setPickerHtml()` and `yearShelfHtml()` in `helper.js`; `setShelfHtml()` in `wax.js`;
 `browseColumnHtml()` and `checklistColumnHtml()` in `browseBySet.js`;
 `buildBrowsePage(file, sets, columnHtml)` fills either page). The generator runs those same functions at build time
 in a `node:vm` sandbox: it lifts the `// nav-block:start`/`:end` and
 `// footer-block:start`/`:end` slices of `helper.js`, a few single
 functions by name (`escapeHtml`, `getPageNameForYear`, `yearHref`,
-`yearCellHtml`, `yearShelfHtml`, `setPickerHtml`,
+`yearCellHtml`, `yearShelfHtml`, `setPickerHtml`, `yearPickerHtml`,
 `compareSetsForDefault`, `reviewLinkAttrs`, and `stripYearFromSetName`
 and `setShelfHtml` from `wax.js`; the review's own functions are listed
-under "The review, pre-rendered"), and all of `browseBySet.js`. The set
-shelf (since 2026-11-25) is written between `set-shelf` markers: the
-year's other live sets, or, for the McDonald's range (`decades: true`
-in `categoryRanges`, since 2026-11-26), the seasons of the set's decade
-(`FRONTEND.md`, "The set shelf"). A McDonald's season's own sets are
-not pre-rendered: `wax.js` adds them on hover or tap. It passes each function an
+under "The review, pre-rendered"), and all of `browseBySet.js`.
+
+**The year picker block.** The heading, the year (or decade) row and the
+set shelf are one block, `yearPickerHtml(year, blogCat, pageName, hrefFor,
+shelfHtml)`, written between `year-picker` markers in a `#set-o-matic`
+placeholder. The shelf holds the year's other live sets (the build passes
+them as `shelfHtml`), or, for the McDonald's range (`decades: true` in
+`categoryRanges`), the seasons of the set's decade, which is the
+function's default (`FRONTEND.md`, "The set shelf"). A McDonald's
+season's own sets are not pre-rendered: `wax.js` adds them on hover or
+tap. `lockout.html` gets the same block: its season comes from
+`REDIRECTED_COMBOS` (`2004|mcd`), so it ships with final links and works
+without JavaScript. The two pages used to hold separate copies of the
+markup, and `lockout.html`'s copy missed the set shelf and the decades
+change until 2026-12-07; neither page holds any picker markup now.
+
+It passes each function an
 `hrefFor` resolver that returns a link's final `/reviews/<slug>/` URL
 (the year's default set, by `compareSetsForDefault()`, exactly what
 `applyReviewLinks()` would pick), and writes the result between marker
@@ -380,7 +393,10 @@ rest of the modal's rendering code from the `// checklist-block` slice
 of `wax.js`, and `checklistFilterAvailability()` decides which filter
 checkboxes show. The page is the modal's own parts laid out as a page
 (`.checklist-page-panel`): Print, Download PDF, the Inserts / Rookies
-filters, the list and the print-only masthead and footer. The filters
+filters, the list and the print-only masthead and footer. A "← Back to
+Checklists" link (`.checklist-page-back`) heads the Print / Download PDF
+row, and the panel has no shadow, so it reads as part of the page rather
+than a pop-up waiting to be closed (both 2026-12-07). The filters
 and Download PDF start disabled; `initChecklistPage()` (`wax.js`) loads
 the cards they work from, redraws the identical list and turns them on.
 Printing a checklist page prints only the list, as the modal does.

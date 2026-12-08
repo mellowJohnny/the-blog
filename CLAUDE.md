@@ -110,12 +110,14 @@ committed, and never run by hand**: each Amplify build runs
 the live `getPublicCardSets` endpoint and writes `reviews/<slug>/index.html`
 for every live set (using `waxReviews.html` as the template, between its
 `review-head` and `review-params` marker comments — keep those markers
-intact; it also fills `set-picker`, `set-shelf`, `nav` and `footer`
+intact; it also fills `year-picker`, `nav` and `footer`
 markers there, the `nav`/`footer` markers of 10 static pages named by their
-`data-nav-page`, the `browse-*` markers in `browseBySet.html` and
+`data-nav-page`, the `year-picker` marker in `lockout.html` (the year
+picker is one block, `yearPickerHtml()`, on both pages: never hand-copy its
+markup), the `browse-*` markers in `browseBySet.html` and
 `checklists.html` (the Checklists hub) and the
 `wax-lcp` marker in `waxMuseum.html` (optional, a warning if it fails), by
-running the browser's own `navHtml()`/`footerHtml()`/`setPickerHtml()`/
+running the browser's own `navHtml()`/`footerHtml()`/`yearPickerHtml()`/
 `yearShelfHtml()`/`setShelfHtml()`/`browseColumnHtml()`/`checklistColumnHtml()` in a
 sandbox, so keep the `// nav-block`/`// footer-block` sentinels in
 `helper.js` and those functions DOM-free; a local run also rewrites those

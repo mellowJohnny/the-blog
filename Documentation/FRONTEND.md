@@ -362,20 +362,36 @@ The "set-o-matic" year picker works the same way: `categoryRanges` maps
 `setPickerHtml(year, blogCat, pageName, hrefFor)` builds one flat list of
 `<div>` year cells (no `<table>`) into a single `.card-set-nav` flex-wrap
 container — see "Mobile / responsive design" below for why it's
-`<div>`-based. In the browser `renderSetPicker()` writes it with
-query-string links that `applyReviewLinks()` upgrades; each generated
-review page has it pre-rendered between `set-picker` markers with the
-final `/reviews/<slug>/` links (the year's default set, the same one
-`applyReviewLinks()` would pick), and `renderSetPicker()` then leaves it
-alone. A year with no live set (2004 McDonald's, the lockout) keeps its
-query link, which redirects to `lockout.html`.
+`<div>`-based.
+
+**One block, every page (2026-12-07).** The picker's heading, its row
+and the set shelf under it are one block, `yearPickerHtml(year, blogCat,
+pageName, hrefFor, shelfHtml)` (`helper.js`), and the only picker markup
+in any page is an empty `<div id="set-o-matic">` holding `year-picker`
+markers, in `waxReviews.html` and `lockout.html` alike. The block keeps
+the ids other code uses (`#year-picker`, `#set-picker`, `#set-shelf`).
+The build pre-renders it into every review page and into `lockout.html`,
+with the final `/reviews/<slug>/` links (the year's default set, the
+same one `applyReviewLinks()` would pick). In the browser
+`renderSetPicker()` leaves a pre-rendered block alone; otherwise (the
+query-string `waxReviews.html` form, or a local checkout) it writes
+`yearPickerHtml()` with query-string links, which `applyReviewLinks()`
+upgrades. A year with no live set (2004 McDonald's, the lockout) keeps
+its query link, which redirects to `lockout.html`. Before this, the
+lockout page held its own copy of the picker markup, which missed the set
+shelf and the decades change and showed only "1990s / 2000s".
 
 Each cell carries `data-year` (or `data-decade`, below), and the year
 being viewed is a `<div>` with `aria-current="page"` instead of a link.
 Since 2026-11-25 that cell is a **filled pill** (`--color-button`
 background, white text, 6px corners), because the darker text it had
 before was easy to miss once the picker wrapped onto two or three rows.
-The current set in the set shelf (below) shares the same rule.
+The current set in the set shelf (below) shares the same rule. The
+current decade cell (below) is marked `aria-current="true"`, not
+`"page"`, since the page is a season, not the decade; the CSS matches
+either. In forced-colors (high contrast) mode the browser drops the
+pill's fill, so `@media (forced-colors: active)` gives the current cells
+a 2px outline in the system text colour instead.
 
 **McDonald's decades (2026-11-26).** The McDonald's range (1991 to 2007,
 nearly one set a season) used to wrap onto three rows. Its range in
@@ -399,9 +415,10 @@ first), names without the year (`stripYearFromSetName()`), the current
 set as a pill `<span aria-current="page">`, the others as links to their
 review that end in `#year-picker`, so the next page opens scrolled to the
 picker. A year with one set gets no shelf. The build pre-renders the
-current year's (or decade's) shelf between `set-shelf` markers in each
-review page, so those links are in the raw HTML for crawlers
-(`REVIEW_PAGES.md`); `renderCardSetPage()` fills it again in the browser.
+current year's (or decade's) shelf as part of the year picker block in
+each review page (and the 2000s seasons in `lockout.html`), so those
+links are in the raw HTML for crawlers (`REVIEW_PAGES.md`);
+`renderCardSetPage()` fills it again in the browser.
 
 **Mouse and trackpad (`(hover: hover)`).** The shelf is hidden until the
 pointer rests on (or keyboard focus reaches) a year or decade cell, then
@@ -434,6 +451,7 @@ motion turns the animations off.
 Performance For The Record and Upper Deck Retro), so navigation there is
 three levels deep: decade → season → set.
 - **Desktop (`(hover: hover)`):** a decade's seasons shelf stays open on every McDonald's page. It is pinned in CSS alone: `#set-shelf:has(.set-shelf-list [data-year])` matches only a decade shelf, so the pre-rendered page shows it open with no shift. `positionSetShelf()` places it in the page flow, like the touch shelf.
+- **Placement, every screen:** CSS puts a decade shelf where `positionSetShelf()` would, 4px under the row, so it is right before any script runs, and on `lockout.html`, which never runs that script. The picker drops its own bottom padding when a decade shelf follows it (`.set-picker-wrap:has(.set-shelf-list [data-year]) #set-picker`: `padding-block-end: 0; margin-block-end: 4px`), and the shelf is `inline-size: fit-content`, centred with `margin-inline: auto`. Nothing pulls the shelf up with a negative margin, so changing the picker's padding can't misplace it (an earlier `-23px`/`-18px` pair had to track that padding per breakpoint).
 - **A season's sets:** hovering or focusing a season calls `showSeasonSets(year)`, which adds a second `.set-shelf-list[data-season]` row of that season's sets (`setShelfHtml(sets, currentSetID, hrefFor, season)`; sets from `shelfSetsForYear()`). It floats over the review as the frosted drop-down (`position: absolute` under the shelf), so nothing moves. The row is inside `#set-shelf`, so moving down into it never counts as leaving, and Tab goes from the season into its sets.
 - **Closing:** leaving the picker and shelf, or Escape, removes the row. `closeSetShelf()` also restores the page's own decade (`showCurrentDecade()`) if another decade was hovered; the seasons shelf itself never closes.
 - **Touch:** the seasons shelf is in the flow as before. Tapping a season with more than one set (`multiSetSeasons`, from the manifest) opens its sets row under the seasons, instead of navigating; a second tap on a season follows its link.
@@ -1012,7 +1030,11 @@ from `getChecklistBySetName` — see `LAMBDA_FUNCTIONS.md` and
   with no height cap or inner scroll, at the review box's width): the
   same Print and Download PDF buttons, the filters, the list, and the
   print-only masthead, which is hidden on screen there because the site
-  masthead sits just above. The title is an H1 reading "<set>
+  masthead sits just above. A "← Back to Checklists" link
+  (`.checklist-page-back`, to `/checklists.html`) heads the Print /
+  Download PDF row (its own row at 600px and below), and the panel has
+  no shadow (`box-shadow: none`): with the modal's shadow it read as a
+  pop-up that wouldn't close. The title is an H1 reading "<set>
   Checklist": its `data-label=" Checklist"` is added after the set name
   by `applyChecklistFilters()`, while the PDF file name still uses the
   plain `data-set-name`. The filters and Download PDF start disabled;

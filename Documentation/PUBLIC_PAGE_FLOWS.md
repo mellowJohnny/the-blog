@@ -13,8 +13,11 @@ serves it and the DynamoDB table/index it actually reads or writes.
 `lockout.html` isn't covered here — it's a static essay page (the
 2004-05 NHL lockout, themed to match `waxReviews.html`) with no
 meaningful JS of its own, beyond the scores ticker it shares with the
-other hockey pages (see the Card Set Reviews flow below) and the
-breadcrumb that `renderBreadcrumbs()` fills. Its title, description, H1
+other hockey pages (see the Card Set Reviews flow below), the
+breadcrumb that `renderBreadcrumbs()` fills, and the same year picker
+block as the review pages (`yearPickerHtml()`, pre-rendered by the build
+with the 2000s seasons and 2004-05 as the current pill, so
+`renderSetPicker()` finds it and returns). Its title, description, H1
 and share tags are written in the HTML, and its `year`/`pageName`/`blogCat`
 globals are fixed to the 2004 McDonald's values rather than read from
 the URL, since every link to it is the bare `/lockout.html`.
@@ -307,7 +310,9 @@ everything else the visitor can see or navigate to on this page.
   `DOMContentLoaded` — see above) — builds the
   "set-o-matic" year picker: the row letting a visitor jump directly to
   another year's review within the same category, without going back
-  through the nav. It looks up `categoryRanges[blogCat][pageName]` for
+  through the nav. The whole block (heading, row and set shelf) is one
+  function, `yearPickerHtml()`, written into `#set-o-matic`; on a
+  generated page it is already there and this returns. It looks up `categoryRanges[blogCat][pageName]` for
   a hardcoded `{start, end}` year range, then builds one `<div>` per
   year into `#set-picker` — the current year renders as a filled pill
   (plain text with `aria-current="page"`), every other year as a link,
@@ -320,7 +325,8 @@ everything else the visitor can see or navigate to on this page.
   per category is a hardcoded map, not something that needs a backend
   round-trip to determine. The McDonald's pages, with nearly one set a
   season, get one cell per decade instead (`decades: true` in
-  `categoryRanges`); the decade's seasons are listed in the set shelf.
+  `categoryRanges`), the current one marked `aria-current="true"`; the
+  decade's seasons are listed in the set shelf.
 - The **set shelf** (`#set-shelf`, under the picker) lists the year's
   sets (or the McDonald's decade's seasons) so a visitor can jump
   straight to one instead of paging through Back/Next. The build
