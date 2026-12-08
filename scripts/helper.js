@@ -829,7 +829,7 @@ function setPickerHtml(year, blogCat, pageName, hrefFor) {
     for (let d = Math.floor(range.start / 10) * 10; d <= range.end; d += 10) {
       const first = Math.max(d, range.start);
       cells += Math.floor(parseInt(year) / 10) * 10 === d
-        ? `<div class="${range.className}" data-decade="${d}" aria-current="page">${d}s</div>`
+        ? `<div class="${range.className}" data-decade="${d}" aria-current="true">${d}s</div>`
         : `<div class="${range.className}" data-decade="${d}">
              <a href="${yearHref(first, range, blogCat, hrefFor)}" data-review-cat="${blogCat}" data-review-year="${first}">${d}s</a>
            </div>`;
