@@ -166,8 +166,11 @@ function buildCardSetMarkup({
     ? `<div class="set-detail-row"><strong>Print Run:</strong> ${escapeHtml(printRunText)}</div>`
     : "";
 
-  // Optional free text, shown exactly as typed in the CMS (e.g. "Eric Lindros, Jaromir Jagr").
-  const keyRookiesText = String(keyRookies ?? "").trim();
+  // Full names from the CMS ("Eric Lindros, Jaromir Jagr"), shown as surnames ("Lindros, Jagr") so a long
+  // list stays short. Only the first word goes ("Mark Van Vliet" -> "Van Vliet"). The JSON-LD keeps the full names.
+  const keyRookiesText = String(keyRookies ?? "").split(",")
+    .map((name) => name.trim().split(/\s+/)).filter((words) => words[0])
+    .map((words) => words.slice(words.length > 1 ? 1 : 0).join(" ")).join(", ");
   const keyRookiesRow = keyRookiesText
     ? `<div class="set-detail-row"><strong>Key Rookies:</strong> ${escapeHtml(keyRookiesText)}</div>`
     : "";
