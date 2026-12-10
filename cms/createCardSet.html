@@ -228,6 +228,13 @@
                 </td>
               </tr>
               <tr>
+                <td colspan="2">
+                  <label for="keyRookies">Key Rookies</label><br>
+                  <input type="text" id="keyRookies" aria-describedby="keyRookiesNote">
+                  <p class="cms-field-note" id="keyRookiesNote">Comma-separated, shown exactly as typed. Leave blank to hide the row.</p>
+                </td>
+              </tr>
+              <tr>
                 <!-- Wax Pack link: a type-ahead over The Wax Museum's packs (cmsCardSet.js) -->
                 <td>
                   <label for="waxPackSearch">Wax Pack</label>
@@ -318,6 +325,7 @@
             document.getElementById('mfg').value,
             document.getElementById('blogCat').value,
             document.getElementById('printRun').value,
+            document.getElementById('keyRookies').value,
             document.getElementById('waxPack').value,
             document.getElementById('waxPack2').value
         )"

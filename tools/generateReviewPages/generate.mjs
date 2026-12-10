@@ -435,7 +435,7 @@ function prerenderReview(browser, set, record, pageName, linkFor, checklistItems
       headerImgUrl: image,
       footerImgUrl: `${record.footerImg}${record.footerImgName}`,
       author: record.author, date: record.now, postBody: record.postBody,
-      hasChecklist: record.hasChecklist, printRun: record.printRun,
+      hasChecklist: record.hasChecklist, printRun: record.printRun, keyRookies: record.keyRookies,
       checklistHref: checklistPath(set),
       waxPack: record.waxPack,
       waxPack2: record.waxPack2

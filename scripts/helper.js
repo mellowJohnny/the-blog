@@ -132,6 +132,7 @@ function buildCardSetMarkup({
   hasChecklist = false,
   interactive = true,
   printRun = "",
+  keyRookies = "",
   checklistHref = "#",
   waxPack = "",
   waxPack2 = ""
@@ -166,6 +167,12 @@ function buildCardSetMarkup({
     ? `<div class="set-detail-row"><strong>Print Run:</strong> ${escapeHtml(printRunText)}</div>`
     : "";
 
+  // Optional free text, shown exactly as typed in the CMS (e.g. "Eric Lindros, Jaromir Jagr").
+  const keyRookiesText = String(keyRookies ?? "").trim();
+  const keyRookiesRow = keyRookiesText
+    ? `<div class="set-detail-row"><strong>Key Rookies:</strong> ${escapeHtml(keyRookiesText)}</div>`
+    : "";
+
   // Images in the review text all sit below the header image (the page's LCP), so lazy-load any without a loading attribute.
   const bodyHtml = withWrapSizes(String(postBody ?? "").replace(/<img(?![^>]*\bloading=)/gi, '<img loading="lazy"'));
 
@@ -188,6 +195,7 @@ function buildCardSetMarkup({
                 <div class="set-detail-row"><strong>Set Size:</strong> ${size}</div>
                 ${printRunRow}
                 <div class="set-detail-row"><strong>Inserts:</strong> ${subsets}</div>
+                ${keyRookiesRow}
                 <div class="set-detail-row"><strong>Release Year:</strong> ${year}</div>
                 <div class="set-detail-row"><strong>Formats:</strong> ${formats}</div>
                 <div class="set-detail-row"><strong>Manufacturer:</strong> ${mfg}</div>

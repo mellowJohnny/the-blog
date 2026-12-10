@@ -83,6 +83,7 @@ export const handler = async (event) => {
     let blogCat = payload.blogCat;
     // Optional (only some sets have one) - stored only when non-blank.
     const printRun = typeof payload.printRun === "string" ? payload.printRun.trim() : "";
+    const keyRookies = typeof payload.keyRookies === "string" ? payload.keyRookies.trim() : "";
     // Optional links to the set's packs in The Wax Museum (a second for Series 1/2 or low/high series):
     // "<year>-<packKey>", each stored only when set.
     const waxPack = typeof payload.waxPack === "string" ? payload.waxPack.trim() : "";
@@ -183,6 +184,7 @@ export const handler = async (event) => {
             postBody,
             blogCat,
             ...(printRun && { printRun }),
+            ...(keyRookies && { keyRookies }),
             ...(waxPack && { waxPack }),
             ...(waxPack2 && { waxPack2 })
         },

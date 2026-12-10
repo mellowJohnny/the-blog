@@ -27,7 +27,8 @@ const STATIC_OUTPUT_FIELDS = [
   "blogStatus", "setName", "year", "blogCat", "setID", "stars",
   "seoURLSlug", "seoPageTitle", "seoMetaDesc", "seoTags",
   "headerImg", "headerImgName", "now", "updatedAt",
-  "postBody", "size", "subsets", "formats", "mfg", "author", "footerImg", "footerImgName", "printRun",
+  "postBody", "size", "subsets", "formats", "mfg", "author", "footerImg", "footerImgName", "printRun", "keyRookies",
+  "waxPack", "waxPack2",
   "hasChecklist", "checklistUpdatedAt"
 ];
 

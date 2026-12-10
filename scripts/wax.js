@@ -169,6 +169,7 @@ function renderCardSetPage() {
       item.downvotes,
       item.hasChecklist,
       item.printRun,
+      item.keyRookies,
       item.seoURLSlug ? `${reviewPath(item)}checklist/` : "#",
       item.waxPack,
       item.waxPack2
@@ -460,7 +461,8 @@ function fetchPageTitle(item)
 
 // A set's Product/Review structured data. DOM-free: tools/generateReviewPages writes it into each page's HTML too.
 // The author links to the About page (which describes the same Person); SITE_ORIGIN: helper.js.
-function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg }, description, image, keywords) {
+function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg, keyRookies }, description, image, keywords) {
+  const rookies = String(keyRookies ?? "").trim();
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -468,6 +470,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg }, descript
     "image": image,
     ...(mfg ? { "brand": { "@type": "Brand", "name": mfg } } : {}),
     ...(keywords ? { "keywords": keywords } : {}),
+    ...(rookies ? { "additionalProperty": [{ "@type": "PropertyValue", "name": "Key Rookies", "value": rookies }] } : {}),
     "review": {
       "@type": "Review",
       "author": { "@type": "Person", "name": author, "url": `${SITE_ORIGIN}/about.html` },
@@ -488,7 +491,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg }, descript
  * Function to FORMAT & DISPLAY card sets
  */
 
-   function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,checklistHref,waxPack,waxPack2)
+   function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,keyRookies,checklistHref,waxPack,waxPack2)
    {
 
     // Voting - keyed by setName+year (Cards table's key). voteKey
@@ -509,7 +512,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg }, descript
         setName, year, mfg, size, subsets, stars, formats,
         headerImgUrl: `${headerImg}${headerImgName}`,
         footerImgUrl: `${footerImg}${footerImgName}`,
-        author, date, postBody, hasChecklist, printRun, checklistHref, waxPack, waxPack2
+        author, date, postBody, hasChecklist, printRun, keyRookies, checklistHref, waxPack, waxPack2
     }) + `
         <br>
         <hr/>

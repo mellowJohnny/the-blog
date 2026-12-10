@@ -9,7 +9,7 @@ const docClient = DynamoDBDocumentClient.from(client);
 // A Wax Museum pack: its 4-digit year, a hyphen, then its packKey slug (saveWaxPack's SLUG_PATTERN).
 const WAX_PACK_PATTERN = /^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// Optional fields (printRun, waxPack, waxPack2): a value SETs it, blank REMOVEs it, and a payload without the key
+// Optional fields (printRun, keyRookies, waxPack, waxPack2): a value SETs it, blank REMOVEs it, and a payload without the key
 // (an older cached CMS script) leaves it alone, so a stale browser can't wipe a value it never showed.
 // Returns the SET part, the REMOVE part (REMOVE may appear only once) and the values.
 function optionalFieldClauses(payload, fields) {
@@ -167,7 +167,7 @@ if (payload.postBody) {
       };
     }
 
-    const optional = optionalFieldClauses(payload, [["printRun", ":pr"], ["waxPack", ":wp"], ["waxPack2", ":wp2"]]);
+    const optional = optionalFieldClauses(payload, [["printRun", ":pr"], ["keyRookies", ":kr"], ["waxPack", ":wp"], ["waxPack2", ":wp2"]]);
 
     const command = new UpdateCommand({
       TableName: "Cards",
