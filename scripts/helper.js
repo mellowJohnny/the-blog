@@ -144,11 +144,10 @@ function buildCardSetMarkup({
 
   const readingStats = estimateReadingTime(postBody);
 
-  // set-detail-row-checklist lets mobile CSS reorder it. setName goes via data-set-name, not inline
-  // onclick, since it can contain apostrophes. The href is the set's checklist page, for crawlers
-  // and new tabs; a plain click opens the modal instead.
+  // setName goes via data-set-name, not inline onclick, since it can contain apostrophes.
+  // The href is the set's checklist page, for crawlers and new tabs; a plain click opens the modal instead.
   const checklistRow = hasChecklist
-    ? `<div class="set-detail-row set-detail-row-checklist"><a href="${escapeHtml(checklistHref)}" class="checklist-view-link" data-set-name="${escapeHtml(setName)}"${interactive ? ' onclick="openChecklistModal(this); return false;"' : ''}>Checklist</a></div>`
+    ? `<div class="set-detail-row"><a href="${escapeHtml(checklistHref)}" class="checklist-view-link" data-set-name="${escapeHtml(setName)}"${interactive ? ' onclick="openChecklistModal(this); return false;"' : ''}>Checklist</a></div>`
     : "";
 
   // Optional links to the set's one or two packs ("<year>-<packKey>"): open them in a modal
@@ -157,7 +156,7 @@ function buildCardSetMarkup({
   const waxPackKeys = [waxPack, waxPack2].map((key) => String(key ?? "").trim()).filter(Boolean);
   const waxPackData = waxPackKeys.map((key, i) => ` data-wax-pack${i ? i + 1 : ""}="${escapeHtml(key)}"`).join("");
   const waxPackRow = waxPackKeys.length
-    ? `<div class="set-detail-row set-detail-row-checklist"><a href="/waxMuseum.html" class="checklist-view-link"${waxPackData}${interactive ? ' onclick="openWaxPackModal(this); return false;"' : ''}>${waxPackKeys.length > 1 ? "Wax Packs" : "Wax Pack"}</a></div>`
+    ? `<div class="set-detail-row"><a href="/waxMuseum.html" class="checklist-view-link"${waxPackData}${interactive ? ' onclick="openWaxPackModal(this); return false;"' : ''}>${waxPackKeys.length > 1 ? "Wax Packs" : "Wax Pack"}</a></div>`
     : "";
 
   // Optional - only some sets (the Tim Hortons ones) have a print run,
@@ -192,16 +191,16 @@ function buildCardSetMarkup({
                 height="294">`)}
             </div>
             <div class="set-details-list">
+                <div class="set-detail-row"><strong>Release Year:</strong> ${year}</div>
                 <div class="set-detail-row"><strong>Set Size:</strong> ${size}</div>
                 ${printRunRow}
-                <div class="set-detail-row"><strong>Inserts:</strong> ${subsets}</div>
                 ${keyRookiesRow}
-                <div class="set-detail-row"><strong>Release Year:</strong> ${year}</div>
-                <div class="set-detail-row"><strong>Formats:</strong> ${formats}</div>
+                <div class="set-detail-row"><strong>Inserts:</strong> ${subsets}</div>
                 <div class="set-detail-row"><strong>Manufacturer:</strong> ${mfg}</div>
+                <div class="set-detail-row"><strong>Formats:</strong> ${formats}</div>
+                <div class="set-detail-row"><strong>Rating:</strong> ${cleanStars}</div>
                 ${checklistRow}
                 ${waxPackRow}
-                <div class="set-detail-row"><strong>Rating:</strong> ${cleanStars}</div>
             </div>
         </div>
         <br>
