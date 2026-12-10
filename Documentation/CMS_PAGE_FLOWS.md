@@ -327,7 +327,7 @@ submitted unchanged.
 - "Submit Post" button → `createCardSet(blogStatus,
   seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets,
   stars, formats, year, headerImgName, footerImgName, mfg, blogCat,
-  printRun, waxPack, waxPack2)`
+  printRun, keyRookies, waxPack, waxPack2)`
   (`cmsCardSet.js`) — four separate validation checks, each its own
   `await cmsAlert(...)` + refocus + early return: `setName` non-blank,
   `year` non-blank, the SEO Friendly URL present and URL-safe
@@ -530,8 +530,9 @@ marked `selected`, and fills every other field directly (`setName` and
 `year` are populated but `disabled`/`readonly` in the HTML, since
 they're the table's actual key and changing them here would mean
 editing the wrong item or orphaning the current one), including the
-optional Print Run field (`printRun || ""`, so a set without one shows
-an empty box rather than "undefined") and the two Wax Pack fields
+optional Print Run and Key Rookies fields (`printRun || ""` and
+`keyRookies || ""`, so a set without one shows an empty box rather than
+"undefined") and the two Wax Pack fields
 (`setWaxPackField()`, which shows the stored key at once and swaps in
 the pack's name when the pack list arrives from **Get wax packs**); it
 also calls
@@ -586,7 +587,7 @@ guided flow.
 - "Update Post" button → `updateCardSet(blogStatus,
   seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets,
   stars, formats, year, headerImgName, footerImgName, mfg, printRun,
-  waxPack, waxPack2)`
+  keyRookies, waxPack, waxPack2)`
   (`cmsCardSet.js`) — an `async` function whose only client-side check,
   since 2026-10-30, is the SEO Friendly URL (`seoSlugProblem()`: present
   and URL-safe, else `cmsAlert()` and refocus, nothing sent); the rest

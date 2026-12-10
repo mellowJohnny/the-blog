@@ -368,11 +368,11 @@ everything else the visitor can see or navigate to on this page.
   `renderCardSetPage()`, which slices out
   one set (`pageSize` is `1` — most years have exactly one set anyway;
   see "Notable" below) and calls the big `displayCardSet(...)` render
-  function (19 positional params — `postBody`, `year`, `mfg`, `size`,
+  function (22 positional params — `postBody`, `year`, `mfg`, `size`,
   `subsets`, `stars`, `formats`, `headerImg`/`headerImgName`,
   `footerImg`/`footerImgName`, `setName`, `author`, `date`, `upvotes`,
-  `downvotes`, `hasChecklist`, `printRun`, and the Checklist link's
-  `checklistHref`) plus `fetchPageTitle(item)` for each —
+  `downvotes`, `hasChecklist`, `printRun`, `keyRookies`, the Checklist link's
+  `checklistHref`, and `waxPack`/`waxPack2`) plus `fetchPageTitle(item)` for each —
   despite the name, this now does all of this page's per-set SEO work
   in one place, not just the title. On an old query-string URL it sets
   `document.title` to the set's CMS SEO title (`seoPageTitle`), or the
@@ -394,7 +394,8 @@ everything else the visitor can see or navigate to on this page.
   `buildReviewCanonicalUrl()` (the set's `/reviews/<slug>/` page, so stray
   query parameters can't create duplicate canonicals; the query form with
   `year`, `pageName`, `blogCat` and `setID` only for a set with no slug) — and writes a `Product`+`Review` JSON-LD block, built by
-  `cardSetJsonLd()` (`name`/`image`/`brand` on the `Product`;
+  `cardSetJsonLd()` (`name`/`image`/`brand` on the `Product`, plus a
+  "Key Rookies" `additionalProperty` when the set has `keyRookies`;
   `author` with a `url` to the About page, `publisher`,
   `datePublished`/`dateModified`, `reviewRating` — out of 5, from
   `stars` — and the description as `reviewBody` on the nested `Review`) via

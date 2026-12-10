@@ -759,6 +759,12 @@ Tim Hortons sets, so a blank field simply means no "Print Run" row on
 the live page; clearing it on `setEdit.html` removes the stored value.
 See `DATA_MODEL.md`'s `Cards.printRun`.
 
+A full-width optional **Key Rookies** field sits under them (free text,
+comma-separated names, shown exactly as typed). Filled in, it adds a "Key
+Rookies" row to the set details and a "Key Rookies" property to the set's
+structured data; blank means no row, and clearing it on `setEdit.html`
+removes the stored value. See `DATA_MODEL.md`'s `Cards.keyRookies`.
+
 ### Wax pack links
 
 Both card set forms have two optional fields, **Wax Pack** and **Second

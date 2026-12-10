@@ -247,7 +247,7 @@ changes content replaces its block rather than stacking copies):
 
 | Block | Where | Notes |
 |---|---|---|
-| `Product` with a `Review` and rating | each review on `waxReviews.html` | `cardSetJsonLd()`, written into each generated page by the build and again by `fetchPageTitle()` per set. The Product has a `brand` (the manufacturer); the Review has `datePublished` (`now`), `dateModified` (`updatedAt`, else `now`), a `publisher` (Junk Wax Hockey) and an author with a `url`, the About page. |
+| `Product` with a `Review` and rating | each review on `waxReviews.html` | `cardSetJsonLd()`, written into each generated page by the build and again by `fetchPageTitle()` per set. The Product has a `brand` (the manufacturer) and, when the set has `keyRookies`, an `additionalProperty` `PropertyValue` named "Key Rookies"; the Review has `datePublished` (`now`), `dateModified` (`updatedAt`, else `now`), a `publisher` (Junk Wax Hockey) and an author with a `url`, the About page. |
 | `AboutPage` with a `Person` | `about.html` | Static. The reviews' author, so each Review's author `url` points at a page that describes the same person; matches the byline shown on the page. |
 | `BreadcrumbList` | `waxReviews.html`, `lockout.html`, checklist pages | `breadcrumbJsonLd()` (`helper.js`), from `renderBreadcrumbs()` in the browser and from the build in generated pages. |
 | `ItemList` | `browseBySet.html`, `checklists.html` | `setBrowseItemListJsonLd()`: one entry per set that has a review link (on the hub, a checklist page), in the order the page lists them. |
@@ -918,9 +918,16 @@ what would go live.
 
 Worth knowing when changing either side:
 
-- Optional rows (Checklist, Print Run, Wax Pack) are left out entirely when their
-  value is absent — `printRun` is also treated as absent when blank or
-  whitespace, and is escaped via `escapeHtml()` since it's free text.
+- Optional rows (Checklist, Print Run, Key Rookies, Wax Pack) are left out entirely when their
+  value is absent — `printRun` and `keyRookies` are also treated as absent when blank or
+  whitespace, and are escaped via `escapeHtml()` since they're free text.
+- **Row order is the DOM order** (since 2026-12-09): Release Year, Set Size,
+  Print Run, Key Rookies, Inserts, Manufacturer, Formats, Rating, then the
+  Checklist and Wax Pack links. The Checklist link used to come before Rating
+  in the markup and be moved after it with CSS `order: 1`; that made keyboard
+  tab order differ from what's on screen, so the builder now writes the rows in
+  display order and `.set-details-list` is a plain block. Reorder rows in the
+  builder, never with `order`.
 - The builder covers the set-details grid, the author/body table and
   the footer block only. Pagination controls and the vote widget stay
   in `displayCardSet()` — they're live-site interactions, not part of
@@ -1259,6 +1266,14 @@ flip state. A missing pack (deleted or re-keyed in the museum) shows
 "This wax pack couldn't be found."; a failed fetch asks the visitor to
 try again. The modal closes with its × button, Escape or a click outside
 (`enableDialogLightDismiss()`).
+
+**Spacing** (2026-12-09): two rules scoped to `.wax-pack-modal` keep the box
+tight. The museum caption's `min-height: 198px` (which lines cards up in the
+museum grid) is reset to `0`, since a lone card has nothing to match, so the
+card ends after its notes; and the × row's bottom margin drops to 4px. A
+card is still as tall as its taller face, so a back face without notes can
+show space under its photo after a flip: that's what keeps the pack still
+during the flip.
 
 ## NHL scores ticker (Wax Reviews, Player Search, Browse By Set, Checklists, Lockout, The Junk Wax Years, Timeline)
 

@@ -904,7 +904,7 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   added around every body on load (fixed 2026-10-01, see
   `CMS_PAGE_FLOWS.md`). Kept as a safety net, at the cost of also
   stripping any deliberately empty paragraph. The optional fields
-  `printRun`, `waxPack` and `waxPack2` are three-way: a non-blank value
+  `printRun`, `keyRookies`, `waxPack` and `waxPack2` are three-way: a non-blank value
   is `SET`, a blank one is `REMOVE`d, and a payload without the key
   leaves it untouched — so a browser still running an older cached
   `cmsCardSet.js` can't wipe a value it never displayed.
@@ -1250,10 +1250,11 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   headerImgName, now, updatedAt` differ, or, since 2026-11-19 (when the
   generator began pre-rendering the review and the checklist pages),
   any of `postBody, size, subsets, formats, mfg, author, footerImg,
-  footerImgName, printRun, hasChecklist, checklistUpdatedAt`.
+  footerImgName, printRun, hasChecklist, checklistUpdatedAt`, and since
+  2026-12-09 `keyRookies, waxPack, waxPack2` (the wax pack links had
+  relied on the `updatedAt` a CMS save also moves).
   Staged-only changes and vote counts (`upvotes`/`downvotes`) start
-  nothing. `waxPack`/`waxPack2` aren't listed, but only a CMS save
-  writes them and that also moves `updatedAt`. Every `updateCardSet`
+  nothing. Every `updateCardSet`
   save moves `updatedAt`, so every CMS save of a live set does start a
   build; that is deliberate, it keeps the sitemap's `<lastmod>` accurate.
   Values are compared in DynamoDB's typed shape, so no unmarshalling.
