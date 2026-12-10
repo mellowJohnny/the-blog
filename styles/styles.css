@@ -5565,6 +5565,16 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   color: var(--color-text-dark);
 }
 
+/* Only a close button in this modal's controls row, so less space under it. */
+.wax-pack-modal .checklist-modal-controls {
+  margin-block-end: 4px;
+}
+
+/* The museum's caption floor lines its cards up in the grid; a card on its own doesn't need it. */
+.wax-pack-modal .wax-museum-front > .wax-museum-caption {
+  min-height: 0;
+}
+
 .wax-pack-modal-message {
   margin: 8px 0 16px;
   text-align: center;
