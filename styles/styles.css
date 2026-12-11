@@ -5232,8 +5232,10 @@ body:has(.site-footer) {
 
 /************************************* Wax Pack Museum *************************************/
 
+/* 1030px, the box width of the other public pages (.flex-container div, .blog-entry), so the
+   gallery lines up with the title and intro above it, as on every other page. */
 .wax-museum {
-  max-width: 1200px;
+  max-inline-size: 1030px;
   margin: 0 auto;
   padding: 0 16px 40px;
   box-sizing: border-box;
