@@ -168,6 +168,9 @@ messing up the layout with white borders and scoll bars
   /* Breathing room above a card set review's details block. Shared so
      the live site and the CMS preview can't drift apart on it. */
   --set-details-top-pad: 24px;
+  /* Gap between the header image and the review's right edge. It's taken out of the image's own column, so the image
+     shrinks by this much and the set details beside it keep all their width. */
+  --set-details-image-inset: 12px;
   --color-link: #176693; /* 5:1 or better on the light backgrounds */
   --color-link-light: #3FA7D6; /* the old link blue: highlights on dark backgrounds and the nav's hover lift */
   --color-text-dark: rgb(11, 62, 100);
@@ -2486,6 +2489,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   display: flex;
   align-items: center;
   justify-content: end;
+  padding-inline-end: var(--set-details-image-inset);
   /* min-height, not height: this cell spans both grid rows, so letting
      it stretch keeps the image centred against the whole left column
      even when a Checklist row makes that column taller than 285px. */
@@ -2558,6 +2562,9 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   max-width: none;
   margin: 0;
   padding: 0;
+}
+#cardSetDiv .set-details-image {
+  padding-inline-end: var(--set-details-image-inset);
 }
 
 /*************************************** Image Styles ****************************************/
@@ -4540,6 +4547,7 @@ body:has(.site-footer) {
      see the base rule (near .table-header-img) for why this replaced
      the old table markup. */
   .set-details-grid {
+    --set-details-image-inset: 0; /* stacked and centred, so no right-hand gap */
     grid-template-columns: 1fr;
     grid-template-areas:
       "name"
