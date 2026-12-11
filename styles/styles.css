@@ -2453,7 +2453,10 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
    buildCardSetMarkup() in helper.js. */
 .set-details-grid {
   display: grid;
-  grid-template-columns: 25% 75%;
+  /* The image column is only as wide as the image (620px at most) and the list takes the rest,
+     never under 240px: on a narrower box the image shrinks instead of the details squeezing. */
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 620px);
+  column-gap: 24px;
   grid-template-areas:
     "name image"
     "list image";
@@ -2482,7 +2485,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   grid-area: image;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: end;
   /* min-height, not height: this cell spans both grid rows, so letting
      it stretch keeps the image centred against the whole left column
      even when a Checklist row makes that column taller than 285px. */
@@ -4548,6 +4551,7 @@ body:has(.site-footer) {
      left-hand column for the image to be centred against. */
   .set-details-image {
     min-height: 0;
+    justify-content: center; /* stacked, the image centres again rather than sitting right */
   }
 
   /* Breathing room between the set name and the header image below it -
