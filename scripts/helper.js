@@ -179,7 +179,7 @@ function buildCardSetMarkup({
   // Free text from the CMS ("35¢ a pack"), filled in set by set, so the row is left out until a set has one.
   const retailPriceText = String(retailPrice ?? "").trim();
   const retailPriceRow = retailPriceText
-    ? `<div class="set-detail-row"><strong>Original Pack Price:</strong> ${escapeHtml(retailPriceText)}</div>`
+    ? `<div class="set-detail-row"><strong>Retail Pack Price:</strong> ${escapeHtml(retailPriceText)}</div>`
     : "";
 
   // Images in the review text all sit below the header image (the page's LCP), so lazy-load any without a loading attribute.
