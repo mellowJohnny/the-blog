@@ -28,7 +28,7 @@ const STATIC_OUTPUT_FIELDS = [
   "seoURLSlug", "seoPageTitle", "seoMetaDesc", "seoTags",
   "headerImg", "headerImgName", "now", "updatedAt",
   "postBody", "size", "subsets", "formats", "mfg", "author", "footerImg", "footerImgName", "printRun", "keyRookies",
-  "waxPack", "waxPack2",
+  "waxPack", "waxPack2", "retailPrice",
   "hasChecklist", "checklistUpdatedAt"
 ];
 

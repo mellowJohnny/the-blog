@@ -215,7 +215,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
    */
 
   // NOTE: We don't pass in the textarea content from the form anymore, we call the TinyMCE API to get it
-  async function createCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, blogCat, printRun, keyRookies, waxPack, waxPack2) {
+  async function createCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, blogCat, printRun, keyRookies, retailPrice, waxPack, waxPack2) {
 
   // Basic client-side validation - setName and year are marked required in
   // the HTML, but the Submit button is type="button" (not type="submit"),
@@ -283,6 +283,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
     blogCat,
     printRun,
     keyRookies,
+    retailPrice,
     waxPack,
     waxPack2
   };
@@ -330,7 +331,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
  * Updates an existing card set review via the updateCardSet API.
  */
 
-async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, printRun, keyRookies, waxPack, waxPack2)
+async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, printRun, keyRookies, retailPrice, waxPack, waxPack2)
 {
   const slugProblem = seoSlugProblem(seoURLSlug); // cmsFormUI.js
   if (slugProblem) {
@@ -363,6 +364,7 @@ async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, autho
     mfg,
     printRun,
     keyRookies,
+    retailPrice,
     waxPack,
     waxPack2
   };
@@ -720,6 +722,7 @@ async function deleteCardSet(setID, setName, year) {
         set.footerImgName,
         set.printRun,
         set.keyRookies,
+        set.retailPrice,
         set.waxPack,
         set.waxPack2
       );
@@ -793,6 +796,7 @@ function initStarRatingWidget(containerId = "starRatingWidget", hiddenInputId = 
   footerImgName,
   printRun,
   keyRookies,
+  retailPrice,
   waxPack,
   waxPack2
 ) {
@@ -834,6 +838,7 @@ function initStarRatingWidget(containerId = "starRatingWidget", hiddenInputId = 
   // Optional attribute - most sets don't have one, so avoid "undefined".
   document.getElementById("printRun").value = printRun || "";
   document.getElementById("keyRookies").value = keyRookies || "";
+  document.getElementById("retailPrice").value = retailPrice || "";
   setWaxPackField(waxPack || "", "waxPack");
   setWaxPackField(waxPack2 || "", "waxPack2");
 
@@ -868,13 +873,14 @@ function openPreview() {
   const footerImg = document.getElementById("footerImgName").value;
   const printRun = document.getElementById("printRun").value;
   const keyRookies = document.getElementById("keyRookies").value;
+  const retailPrice = document.getElementById("retailPrice").value;
   const waxPack = document.getElementById("waxPack").value;
   const waxPack2 = document.getElementById("waxPack2").value;
   // Get TinyMCE content
   const cardBody = stripEditorOnlyMarkup(tinymce.get("postBody").getContent());
 
   // Call the render function
-  renderPreview(year,author,mfg,size,subsets,stars,formats,setName,headerImg,footerImg,cardBody,printRun,keyRookies,waxPack,waxPack2);
+  renderPreview(year,author,mfg,size,subsets,stars,formats,setName,headerImg,footerImg,cardBody,printRun,keyRookies,retailPrice,waxPack,waxPack2);
 
   document.getElementById("previewModal").style.display = "block";
   startPreviewEditor();
@@ -910,7 +916,7 @@ function startPreviewEditor() {
 }
 
 
-function renderPreview(year,author,mfg,size,subsets,stars,formats,setName,headerImg,footerImg,body,printRun,keyRookies,waxPack,waxPack2) {
+function renderPreview(year,author,mfg,size,subsets,stars,formats,setName,headerImg,footerImg,body,printRun,keyRookies,retailPrice,waxPack,waxPack2) {
 
   // Write into previewContainer instead of cardSetDiv
   const container = document.getElementById("previewContainer");
@@ -928,6 +934,7 @@ function renderPreview(year,author,mfg,size,subsets,stars,formats,setName,header
     hasChecklist: _loadedSetHasChecklist,
     printRun,
     keyRookies,
+    retailPrice,
     waxPack,
     waxPack2,
     interactive: false

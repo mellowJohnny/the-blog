@@ -213,6 +213,13 @@
                     </td>
                   </tr>
                   <tr>
+                    <td colspan="2">
+                      <label for="retailPrice">Retail Price</label><br>
+                      <input type="text" id="retailPrice" aria-describedby="retailPriceNote">
+                      <p class="cms-field-note" id="retailPriceNote">Free text, e.g. 35¢ a pack. Leave blank to hide the row.</p>
+                    </td>
+                  </tr>
+                  <tr>
                     <td>
                       <label for="waxPackSearch">Wax Pack</label>
                       <button type="button" class="seo-generate-btn" id="waxPackClear">Clear</button><br>
@@ -325,6 +332,7 @@
                                                   document.getElementById('mfg').value,
                                                   document.getElementById('printRun').value,
                                                   document.getElementById('keyRookies').value,
+                                                  document.getElementById('retailPrice').value,
                                                   document.getElementById('waxPack').value,
                                                   document.getElementById('waxPack2').value)"
                           >

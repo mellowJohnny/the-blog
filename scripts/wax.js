@@ -170,6 +170,7 @@ function renderCardSetPage() {
       item.hasChecklist,
       item.printRun,
       item.keyRookies,
+      item.retailPrice,
       item.seoURLSlug ? `${reviewPath(item)}checklist/` : "#",
       item.waxPack,
       item.waxPack2
@@ -491,7 +492,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg, keyRookies
  * Function to FORMAT & DISPLAY card sets
  */
 
-   function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,keyRookies,checklistHref,waxPack,waxPack2)
+   function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,keyRookies,retailPrice,checklistHref,waxPack,waxPack2)
    {
 
     // Voting - keyed by setName+year (Cards table's key). voteKey
@@ -512,7 +513,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg, keyRookies
         setName, year, mfg, size, subsets, stars, formats,
         headerImgUrl: `${headerImg}${headerImgName}`,
         footerImgUrl: `${footerImg}${footerImgName}`,
-        author, date, postBody, hasChecklist, printRun, keyRookies, checklistHref, waxPack, waxPack2
+        author, date, postBody, hasChecklist, printRun, keyRookies, retailPrice, checklistHref, waxPack, waxPack2
     }) + `
         <br>
         <hr/>

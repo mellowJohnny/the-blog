@@ -133,6 +133,7 @@ function buildCardSetMarkup({
   interactive = true,
   printRun = "",
   keyRookies = "",
+  retailPrice = "",
   checklistHref = "#",
   waxPack = "",
   waxPack2 = ""
@@ -175,6 +176,12 @@ function buildCardSetMarkup({
     ? `<div class="set-detail-row"><strong>Key Rookies:</strong> ${escapeHtml(keyRookiesText)}</div>`
     : "";
 
+  // Free text from the CMS ("35¢ a pack"), filled in set by set, so the row is left out until a set has one.
+  const retailPriceText = String(retailPrice ?? "").trim();
+  const retailPriceRow = retailPriceText
+    ? `<div class="set-detail-row"><strong>Retail Price:</strong> ${escapeHtml(retailPriceText)}</div>`
+    : "";
+
   // Images in the review text all sit below the header image (the page's LCP), so lazy-load any without a loading attribute.
   const bodyHtml = withWrapSizes(String(postBody ?? "").replace(/<img(?![^>]*\bloading=)/gi, '<img loading="lazy"'));
 
@@ -199,7 +206,7 @@ function buildCardSetMarkup({
                 ${printRunRow}
                 ${keyRookiesRow}
                 <div class="set-detail-row"><strong>Inserts:</strong> ${subsets}</div>
-                <div class="set-detail-row"><strong>Manufacturer:</strong> ${mfg}</div>
+                ${retailPriceRow}
                 <div class="set-detail-row"><strong>Formats:</strong> ${formats}</div>
                 <div class="set-detail-row"><strong>Rating:</strong> ${cleanStars}</div>
                 ${checklistRow}
