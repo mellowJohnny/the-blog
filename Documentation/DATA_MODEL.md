@@ -50,17 +50,15 @@ GSI pattern is live" question this doc used to raise): partition key
 `setName` (String), sort key `year` (Number). `setID` below is a separate,
 non-key attribute used only by the `setID-index` GSI lookup path.
 
-**Global secondary indexes** (confirmed directly from the AWS Console
-2026-09-04 — this table has 5, only 3 of which any live Lambda actually
-queries):
+**Global secondary indexes** (three, all queried by live Lambdas. Two
+unused ones, `year-blogStatus-index` and `year-index`, were deleted on
+2026-12-11 after a check found nothing that queried them):
 
 | Index | Partition key | Sort key | Used by |
 |---|---|---|---|
 | `blogCat-year-index` | `blogCat` (String) | `year` (Number) | `Lambdas/getCardSetsByYear/` |
-| `blogStatus-year-index` | `blogStatus` (String) | `year` (Number) | `Lambdas/getCardSets/`, `Lambdas/getStagedCardSets/` |
+| `blogStatus-year-index` | `blogStatus` (String) | `year` (Number) | `Lambdas/getCardSets/`, `Lambdas/getStagedCardSets/`, `Lambdas/getPublicCardSets/`, plus `Lambdas/createCardPost/` and `Lambdas/updateCardSet/` (the duplicate-slug check) |
 | `setID-index` | `setID` (String) | *(none)* | `Lambdas/getCardSetByID/` — converted from a PartiQL scan to a direct `Query` against this index on 2026-09-04, see `LAMBDA_FUNCTIONS.md` |
-| `year-blogStatus-index` | `year` (Number) | `blogStatus` (String) | none currently — no access pattern needs "by year alone" as the primary filter |
-| `year-index` | `year` (Number) | *(none)* | none currently, same reason |
 
 **Billing mode**: On-Demand, with a maximum-throughput cap set — see
 `ARCHITECTURE.md`'s billing-mode note for why (both this table and

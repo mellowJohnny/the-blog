@@ -270,9 +270,11 @@ function renderPlayerSearchResults(query, results) {
     `;
   }).join("");
 
-  const summary = `Found ${results.length} set${results.length === 1 ? "" : "s"} matching "${query}"`;
+  const cardCount = results.reduce((total, result) => total + result.cards.length, 0);
+  const cardWord = cardCount === 1 ? "card" : "cards";
+  const summary = `Found ${cardCount} ${query} ${cardWord}`;
   container.innerHTML = `
-    <p class="player-search-summary">${escapeHtml(summary)}:</p>
+    <p class="player-search-summary">Found ${cardCount} <em>${escapeHtml(query)}</em> ${cardWord}:</p>
     ${groups}
   `;
   announcePlayerSearch(`${summary}.`);
