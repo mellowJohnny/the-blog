@@ -168,8 +168,16 @@ function renderMoneyWaxForm(mode) {
         </tr>
         <tr>
           <td colspan="2">
-            <label for="mwNotes">Notes</label> <small>optional, shown in the Notes column</small><br>
+            <label for="mwNotes">Notes</label> <small>optional, one short line</small><br>
             <input type="text" id="mwNotes" maxlength="200">
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <label for="mwImage">Image</label> <small>photo on a white backdrop; it's cropped and saved as WebP</small><br>
+            <input type="text" id="mwImage" readonly><br>
+            <button class="input-button" type="button" onclick="browseMoneyWaxImage()">Browse</button><br>
+            <img id="mwImagePreview" class="cms-worth-preview" alt="The chosen image" hidden>
           </td>
         </tr>
         <tr>
@@ -206,7 +214,27 @@ function populateMoneyWaxForm(item) {
   [["mwUngradedLow", item.ungradedLow], ["mwUngradedHigh", item.ungradedHigh], ["mwGradedLow", item.gradedLow], ["mwGradedHigh", item.gradedHigh]]
     .forEach(([id, value]) => { moneyWaxField(id).value = value ?? ""; });
   moneyWaxField("mwNotes").value = item.notes || "";
+  moneyWaxField("mwImage").value = item.image || "";
+  showMoneyWaxImage();
   if (item.updatedAt) moneyWaxField("mwUpdatedNote").textContent = `Last updated ${formatWorthDate(item.updatedAt)}. Saving sets it to today.`;
+}
+
+/************************************* Image *************************************/
+
+/** Opens the shared image browser (cmsImageBrowser.js) on the Money Wax folder; uploads are cropped like wax packs. */
+function browseMoneyWaxImage() {
+  openImageBrowser("mwImage", (fileName) => {
+    moneyWaxField("mwImage").value = fileName;
+    showMoneyWaxImage();
+  }, WORTH_IMAGE_DIR, processWaxPackImage);
+}
+
+function showMoneyWaxImage() {
+  const name = moneyWaxField("mwImage").value;
+  const img = moneyWaxField("mwImagePreview");
+  img.hidden = !name;
+  if (name) img.src = worthImageUrl(name);
+  else img.removeAttribute("src");
 }
 
 /************************************* Save and delete *************************************/
@@ -226,7 +254,8 @@ async function submitMoneyWax() {
     ungradedHigh: moneyWaxPriceValue("mwUngradedHigh"),
     gradedLow: moneyWaxPriceValue("mwGradedLow"),
     gradedHigh: moneyWaxPriceValue("mwGradedHigh"),
-    notes: moneyWaxField("mwNotes").value.trim()
+    notes: moneyWaxField("mwNotes").value.trim(),
+    image: moneyWaxField("mwImage").value.trim()
   };
   if (!payload.setID) {
     await cmsAlert("Choose a set.");

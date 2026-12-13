@@ -46,6 +46,7 @@ export function parseMoneyWax(body) {
   const title = text(body.title, 100);
   const cardNumber = body.cardNumber ? text(body.cardNumber, 20) : "";
   const notes = body.notes ? text(body.notes, 200) : "";
+  const image = body.image ? text(body.image, 200) : ""; // a file name under img/money-wax/
   const isEdit = body.itemKey !== undefined;
   const [ungradedLow, ungradedHigh, gradedLow, gradedHigh] =
     [body.ungradedLow, body.ungradedHigh, body.gradedLow, body.gradedHigh].map(price);
@@ -55,6 +56,7 @@ export function parseMoneyWax(body) {
     !title ? "title is required (up to 100 characters)" :
     cardNumber === null ? "cardNumber is too long" :
     notes === null ? "notes is too long" :
+    image === null ? "image is too long" :
     isEdit && (typeof body.itemKey !== "string" || !SLUG_PATTERN.test(body.itemKey)) ? "itemKey is invalid" :
     rangeProblem(ungradedLow, ungradedHigh, "Ungraded") ||
     rangeProblem(gradedLow, gradedHigh, "Graded 9+") ||
@@ -69,6 +71,7 @@ export function parseMoneyWax(body) {
   const item = { setID, itemKey, title };
   if (cardNumber) item.cardNumber = cardNumber;
   if (notes) item.notes = notes;
+  if (image) item.image = image;
   if (ungradedLow !== undefined) Object.assign(item, { ungradedLow, ungradedHigh });
   if (gradedLow !== undefined) Object.assign(item, { gradedLow, gradedHigh });
   return { item, isEdit };

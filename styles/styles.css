@@ -859,6 +859,18 @@ h1 {
   padding: 0 4px;
   font-weight: 700;
 }
+
+/* The chosen image, at the page's own 160px width. */
+.cms-worth-preview {
+  display: block;
+  inline-size: 160px;
+  block-size: auto;
+  margin-block-start: 8px;
+}
+
+.cms-worth-preview[hidden] {
+  display: none;
+}
 /* Plain divs (not a <table>), so flex-wrap/justify-content behave
    predictably everywhere - wraps onto as many lines as the current total
    needs, at any viewport width, with no JS split to maintain as ranges
@@ -4538,10 +4550,9 @@ body:has(.site-footer) {
 
   /* Undo the site-wide mobile "table { display: block }" - as a
      block, rows stop stretching to the full width. The line score
-     already scrolls inside .nhl-linescore-wrap; .worth-table fits a phone. */
+     already scrolls inside .nhl-linescore-wrap. */
   .nhl-linescore,
-  .nhl-team-stats,
-  .worth-table {
+  .nhl-team-stats {
     display: table;
   }
 
@@ -5524,7 +5535,8 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   bottom: 10px;
 }
 
-.wax-museum-noimg {
+.wax-museum-noimg,
+.worth-noimg {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5870,7 +5882,7 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 }
 
 /* What's It Worth? (whatsItWorth.html), laid out like All Sets: a season h2 with its underline, then per set an h3
-   and a borderless table (worthPageHtml(), helper.js), lined up with the intro text above, as .header-style is. */
+   and its entries, image left and details right (worthPageHtml(), helper.js), lined up with the intro text above, as .header-style is. */
 .worth-list {
   box-sizing: border-box;
   max-inline-size: 1020px;
@@ -5893,115 +5905,79 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 }
 
 .worth-set-name {
-  margin: 14px 0 4px;
+  margin: 14px 0 8px;
 }
 
-/* Fixed layout: the header row sets the columns, so every set's columns line up and the card column takes the rest. */
-.worth-table {
-  inline-size: 100%;
-  table-layout: fixed;
+.worth-items {
+  list-style: none;
   margin: 0 0 18px;
+  padding: 0;
+}
+
+/* One entry: the image in a 160px column (110px on phones), the name and details beside it. */
+.worth-item {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 16px;
+  align-items: start;
+  padding-block: 10px;
+}
+
+.worth-img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 3 / 4;
+}
+
+.worth-noimg {
+  font-size: 14px;
+}
+
+.worth-item-name {
+  margin: 0 0 6px;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  text-wrap: balance;
+}
+
+/* Label and value pairs (each wrapped in a div, as on The Wax Museum): labels in one column, values lined up after. */
+.worth-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 16px;
+  row-gap: 2px;
+  margin: 0;
   font-size: 16px;
   color: var(--color-text);
 }
 
-.worth-table caption {
-  text-align: start;
+.worth-details div {
+  display: contents;
 }
 
-.worth-table th,
-.worth-table td {
-  padding: 4px 8px;
-  vertical-align: top;
-}
-
-.worth-table thead th {
+.worth-details dt {
   font-size: 14px;
-  font-weight: 400;
   color: var(--color-grey);
+  line-height: 1.6;
 }
 
-.worth-table th:first-child,
-.worth-table td:first-child {
-  padding-inline-start: 0;
-}
-
-.worth-table tbody th {
-  font-weight: 400;
-  text-align: start;
-  text-wrap: balance;
-}
-
-.worth-table thead th:first-child {
-  text-align: start;
-}
-
-.worth-table thead th:not(:first-child),
-.worth-table td {
-  inline-size: 120px;
-  text-align: end;
-  white-space: nowrap;
+.worth-details dd {
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.worth-table .worth-date {
-  font-size: 14px;
-  color: var(--color-grey-dark);
-}
-
-/* Notes: no set width, so it shares the leftover space with the card column; wraps, left-aligned. */
-.worth-table thead th.worth-notes,
-.worth-table td.worth-notes {
-  inline-size: auto;
-  text-align: start;
-  white-space: normal;
-  font-variant-numeric: normal;
-}
-
-.worth-table td.worth-notes {
-  font-size: 14px;
-  color: var(--color-grey);
-}
-
-/* Phones: no Notes column (the note shows under the name instead), and four narrower columns. */
 @media (max-width: 600px) {
-  .worth-table {
+  .worth-item {
+    grid-template-columns: 110px 1fr;
+    gap: 12px;
+  }
+
+  .worth-details {
+    column-gap: 10px;
     font-size: 15px;
-  }
-
-  .worth-table th,
-  .worth-table td {
-    padding-inline: 4px;
-  }
-
-  .worth-table thead th:not(:first-child),
-  .worth-table td {
-    inline-size: 80px;
-  }
-
-  .worth-table .worth-notes {
-    display: none;
-  }
-}
-
-.worth-table td:last-child,
-.worth-table thead th:last-child {
-  padding-inline-end: 0;
-}
-
-.worth-card-num {
-  color: var(--color-grey-dark);
-}
-
-.worth-note {
-  display: block;
-  font-size: 14px;
-  color: var(--color-grey);
-}
-
-@media (min-width: 601px) {
-  .worth-note {
-    display: none;
   }
 }
 

@@ -646,25 +646,36 @@ function sortMoneyWax(items) {
     compare(a.cardNumber, b.cardNumber) || compare(a.title, b.title));
 }
 
-// One set's borderless table. Its caption is the set's h3 (name, linked to its review), which also names the table.
-// A note is in its Notes cell and under the name; CSS shows one (the column, or the line on phones).
-function worthTableHtml(set, cards, setLabel) {
-  const rows = sortMoneyWax(cards).map((card) => {
-    const number = card.cardNumber ? `<span class="worth-card-num">#${escapeHtml(card.cardNumber)}</span> ` : "";
-    const notes = card.notes ? `<span class="worth-note">${escapeHtml(card.notes)}</span>` : "";
-    return `<tr><th scope="row">${number}${escapeHtml(card.title)}${notes}</th>` +
-      `<td>${formatWorthRange(card.ungradedLow, card.ungradedHigh)}</td>` +
-      `<td>${formatWorthRange(card.gradedLow, card.gradedHigh)}</td>` +
-      `<td class="worth-notes">${escapeHtml(card.notes || "")}</td>` +
-      `<td class="worth-date">${formatWorthDate(card.updatedAt) || "—"}</td></tr>`;
-  }).join("");
-  return `<table class="worth-table">` +
-    `<caption><h3 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h3></caption>` +
-    `<thead><tr><th scope="col">Card or set</th><th scope="col">Ungraded</th><th scope="col">PSA Graded 9+</th><th scope="col" class="worth-notes">Notes</th><th scope="col">Updated On</th></tr></thead>` +
-    `<tbody>${rows}</tbody></table>`;
+// MoneyWax images: S3 folder (the CMS uploads there) and one file's URL.
+const WORTH_IMAGE_DIR = "img/money-wax/";
+
+function worthImageUrl(fileName) {
+  return `https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/${WORTH_IMAGE_DIR}${encodeURIComponent(fileName)}`;
 }
 
-// The whole list: an h2 per season, oldest first, then a table per set, A to Z. Items whose set isn't in sets
+// One entry: its image (900x1200 WebP; lazy past the first two on the page) left, its h4 and details right.
+function worthItemHtml(card, index) {
+  const name = `${card.cardNumber ? `#${card.cardNumber} ` : ""}${card.title}`;
+  const image = card.image
+    ? `<img class="worth-img" src="${worthImageUrl(card.image)}" alt="${escapeHtml(name)}" width="900" height="1200" decoding="async"${index >= 2 ? ` loading="lazy"` : ""}>`
+    : `<div class="worth-noimg">No image yet</div>`;
+  const details = [
+    ["Ungraded", formatWorthRange(card.ungradedLow, card.ungradedHigh)],
+    ["PSA Graded 9+", formatWorthRange(card.gradedLow, card.gradedHigh)],
+    ...(card.notes ? [["Notes", escapeHtml(card.notes)]] : []),
+    ["Updated On", formatWorthDate(card.updatedAt) || "—"]
+  ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+  return `<li class="worth-item">${image}<div class="worth-item-body">` +
+    `<h4 class="worth-item-name">${escapeHtml(name)}</h4><dl class="worth-details">${details}</dl></div></li>`;
+}
+
+// One set: its h3 (name, linked to its review), then its entries. nextIndex() counts images across the page.
+function worthSetHtml(set, cards, setLabel, nextIndex) {
+  return `<h3 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h3>` +
+    `<ul class="worth-items">${sortMoneyWax(cards).map((card) => worthItemHtml(card, nextIndex())).join("")}</ul>`;
+}
+
+// The whole list: an h2 per season, oldest first, then each set, A to Z. Items whose set isn't in sets
 // (not live, no slug) are left out. seasonLabel(year) gives "1990-91"; setLabel(set) the name shown under it.
 function worthPageHtml(cards, sets, seasonLabel, setLabel = (set) => set.setName) {
   const setsById = new Map(sets.filter((set) => set.seoURLSlug).map((set) => [set.setID, set]));
@@ -676,9 +687,11 @@ function worthPageHtml(cards, sets, seasonLabel, setLabel = (set) => set.setName
   if (!bySet.size) return `<p class="worth-empty">Nothing listed yet. Check back soon.</p>`;
   const listed = [...bySet.keys()].map((id) => setsById.get(id))
     .sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName));
+  let shown = 0;
+  const nextIndex = () => shown++;
   return [...new Set(listed.map((set) => set.year))].map((year) =>
     `<section class="worth-season"><h2 class="worth-season-heading">${escapeHtml(seasonLabel(year))}</h2>` +
-    listed.filter((set) => set.year === year).map((set) => worthTableHtml(set, bySet.get(set.setID), setLabel)).join("") +
+    listed.filter((set) => set.year === year).map((set) => worthSetHtml(set, bySet.get(set.setID), setLabel, nextIndex)).join("") +
     `</section>`).join("");
 }
 // worth-block:end
