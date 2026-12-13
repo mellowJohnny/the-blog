@@ -918,16 +918,33 @@ what would go live.
 
 Worth knowing when changing either side:
 
-- Optional rows (Checklist, Print Run, Key Rookies, Wax Pack) are left out entirely when their
-  value is absent — `printRun` and `keyRookies` are also treated as absent when blank or
-  whitespace, and are escaped via `escapeHtml()` since they're free text.
+- Optional rows (Checklist, Print Run, Key Rookies, Retail Pack Price, Wax Pack) are left out
+  entirely when their value is absent — `printRun`, `keyRookies` and `retailPrice` are also
+  treated as absent when blank or whitespace, and are escaped via `escapeHtml()` since they're
+  free text. Key Rookies shows surnames only: each comma-separated name loses its first word
+  ("Mark Van Vliet" shows as "Van Vliet"), while the JSON-LD keeps the full names.
 - **Row order is the DOM order** (since 2026-12-09): Release Year, Set Size,
-  Print Run, Key Rookies, Inserts, Manufacturer, Formats, Rating, then the
-  Checklist and Wax Pack links. The Checklist link used to come before Rating
+  Print Run, Key Rookies, Inserts, Retail Pack Price, Formats, Rating, then the
+  Checklist and Wax Pack links. There is no Manufacturer row since 2026-12-11
+  (Retail Pack Price took its place); `mfg` is still passed in, for the header
+  and footer image alt text. The Checklist link used to come before Rating
   in the markup and be moved after it with CSS `order: 1`; that made keyboard
   tab order differ from what's on screen, so the builder now writes the rows in
   display order and `.set-details-list` is a plain block. Reorder rows in the
   builder, never with `order`.
+- **Layout: the text gets the room, the image gives way** (2026-12-11).
+  `.set-details-grid` is `minmax(240px, 1fr) minmax(0, 620px)` with a 24px
+  gap: the image column is only as wide as the image (620px at most) and
+  the details take the rest, never under 240px, so on a narrower box the
+  image shrinks rather than the details wrapping. The image sits at the
+  right of its column (`justify-content: end`), 12px in from the edge
+  (`padding-inline-end: var(--set-details-image-inset)`, set in `:root`).
+  That padding is inside the image's own capped column, so the image
+  shrinks by 12px (610px on desktop) and the details keep their full
+  width; changing the inset never makes a row wrap. It's restated under
+  `#cardSetDiv`, whose `padding: 0` reset would otherwise remove it on the
+  live page. At 600px and below the grid sets the inset to 0 and the image
+  centres again under the set name.
 - The builder covers the set-details grid, the author/body table and
   the footer block only. Pagination controls and the vote widget stay
   in `displayCardSet()` — they're live-site interactions, not part of
@@ -1929,6 +1946,11 @@ name and details (manufacturer, packaging, cards per pack, price) and a
 "Flip" pill; the back shows the back-of-pack image and notes. Packs with
 a linked review get a link to its `/reviews/<slug>/` page.
 
+**Width.** `.wax-museum` is capped at `max-inline-size: 1030px`, the
+same outer width as the review pages' content box, so the museum and
+McFarlane's Garage (which reuses it) line up with the rest of the site
+instead of running wider.
+
 **Data.** `initWaxMuseum()` fetches every pack once from `getWaxPacks`
 (public, cached 30 minutes; see `API_ENDPOINTS.md`), from the `WaxPacks`
 table (`DATA_MODEL.md`). Images are on S3 under `img/wax-packs/`. The
@@ -2138,6 +2160,10 @@ uploaded checklists, with a link to each set's review. Added
   success, an empty result, or an error alike. The `Scan`-per-request
   Lambda above takes about 4 seconds, and the old static "Searching..."
   text alone made it hard to tell whether anything was happening.
+- **Summary line**: "Found 41 *Gretzky* cards:" above the results, counting
+  cards across every set (not sets), with "card" for one. The search term
+  is in an `<em>` (escaped), per the style guide's `<em>`-not-`<i>` rule. The
+  screen reader announcement says the same in plain text.
 - **Results**: grouped by `setName`, each group showing every matching
   card (number, player name, notes, and which insert set it's from, if
   any) under that set, ordered main-set cards first then each insert

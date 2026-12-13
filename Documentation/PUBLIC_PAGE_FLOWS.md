@@ -368,10 +368,10 @@ everything else the visitor can see or navigate to on this page.
   `renderCardSetPage()`, which slices out
   one set (`pageSize` is `1` — most years have exactly one set anyway;
   see "Notable" below) and calls the big `displayCardSet(...)` render
-  function (22 positional params — `postBody`, `year`, `mfg`, `size`,
+  function (23 positional params — `postBody`, `year`, `mfg`, `size`,
   `subsets`, `stars`, `formats`, `headerImg`/`headerImgName`,
   `footerImg`/`footerImgName`, `setName`, `author`, `date`, `upvotes`,
-  `downvotes`, `hasChecklist`, `printRun`, `keyRookies`, the Checklist link's
+  `downvotes`, `hasChecklist`, `printRun`, `keyRookies`, `retailPrice`, the Checklist link's
   `checklistHref`, and `waxPack`/`waxPack2`) plus `fetchPageTitle(item)` for each —
   despite the name, this now does all of this page's per-set SEO work
   in one place, not just the title. On an old query-string URL it sets
@@ -735,7 +735,9 @@ flow).
   for linking. On success, `renderPlayerSearchResults(query, results)`
   renders the response; on a non-2xx response or a network error, an
   inline error message is shown instead.
-- `renderPlayerSearchResults()` groups the response by `setName`. For
+- `renderPlayerSearchResults()` first writes the summary line, "Found N
+  *query* cards:", where N adds up every set's `cards` and the query is
+  italic (`<em>`), and announces it (`announcePlayerSearch()`). It groups the response by `setName`. For
   each group whose entry included a `year`/`blogCat` (i.e. a matching
   `Cards` item exists), the heading is built as a link to
   `waxReviews.html?year=...&pageName=...&blogCat=...&setID=...` — the

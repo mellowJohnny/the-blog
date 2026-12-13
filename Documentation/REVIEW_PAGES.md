@@ -88,7 +88,8 @@ content changes share one path.
    image, `now` and `updatedAt`, and since 2026-11-19 everything the
    pre-rendered review shows (`postBody`, `size`, `subsets`, `formats`,
    `mfg`, `author`, the footer image, `printRun`, and since 2026-12-09
-   `keyRookies`, `waxPack` and `waxPack2`), `hasChecklist` and
+   `keyRookies`, `waxPack` and `waxPack2`, and since 2026-12-11
+   `retailPrice`), `hasChecklist` and
    `checklistUpdatedAt`. Only vote counts don't start a build, because
    the page's own JavaScript shows them live. Every CMS save moves
    `updatedAt`, so every CMS save does start one; that is deliberate, it

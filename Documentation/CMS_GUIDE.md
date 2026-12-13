@@ -759,11 +759,26 @@ Tim Hortons sets, so a blank field simply means no "Print Run" row on
 the live page; clearing it on `setEdit.html` removes the stored value.
 See `DATA_MODEL.md`'s `Cards.printRun`.
 
-A full-width optional **Key Rookies** field sits under them (free text,
-comma-separated names, shown exactly as typed). Filled in, it adds a "Key
-Rookies" row to the set details and a "Key Rookies" property to the set's
-structured data; blank means no row, and clearing it on `setEdit.html`
-removes the stored value. See `DATA_MODEL.md`'s `Cards.keyRookies`.
+Under them, side by side, are two more optional fields:
+
+- **Key Rookies** (free text, full names, comma-separated). Filled in, it
+  adds a "Key Rookies" row to the set details, showing surnames only
+  ("Eric Lindros, Jaromir Jagr" shows as "Lindros, Jagr"), and the full
+  names to the set's structured data, for search engines. See
+  `DATA_MODEL.md`'s `Cards.keyRookies`.
+- **Retail Pack Price** (free text: "35¢" under a dollar, "$1.99" from a
+  dollar up). Filled in, it adds a "Retail Pack Price" row between
+  Inserts and Formats. It is the authority for the price: a linked Wax
+  Museum pack's Price should match it. See `DATA_MODEL.md`'s
+  `Cards.retailPrice`.
+
+For both, blank means no row, and clearing the field on `setEdit.html`
+removes the stored value.
+
+The **Manufacturer** field is still required, even though the set
+details no longer show a Manufacturer row: it feeds the image alt text,
+the review's structured data (`brand`), the SEO description and
+keywords, and the default alt text for images in the review body.
 
 ### Wax pack links
 
