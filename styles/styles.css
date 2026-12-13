@@ -860,10 +860,10 @@ h1 {
   font-weight: 700;
 }
 
-/* The chosen image, at the page's own 160px width. */
+/* The chosen image, at the page's own 100px width. */
 .cms-worth-preview {
   display: block;
-  inline-size: 160px;
+  inline-size: 100px;
   block-size: auto;
   margin-block-start: 8px;
 }
@@ -5914,10 +5914,10 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   padding: 0;
 }
 
-/* One entry: the image in a 160px column (110px on phones), the name and details beside it. */
+/* One entry: the image in a 100px column (80px on phones), about as tall as the details beside it. */
 .worth-item {
   display: grid;
-  grid-template-columns: 160px 1fr;
+  grid-template-columns: 100px 1fr;
   gap: 16px;
   align-items: start;
   padding-block: 10px;
@@ -5931,7 +5931,9 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 }
 
 .worth-noimg {
+  padding: 4px;
   font-size: 14px;
+  text-align: center;
 }
 
 .worth-item-name {
@@ -5971,7 +5973,7 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 
 @media (max-width: 600px) {
   .worth-item {
-    grid-template-columns: 110px 1fr;
+    grid-template-columns: 80px 1fr;
     gap: 12px;
   }
 
