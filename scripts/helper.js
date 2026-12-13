@@ -639,10 +639,10 @@ function formatWorthDate(updatedAt) {
   return name && day ? `${name.slice(0, 3)} ${day}, ${year}` : "";
 }
 
-// A set's MoneyWax items: whole-set ones (no card number) first, then by card number ("2" before "10").
+// A set's MoneyWax items: cards by card number ("2" before "10"), then whole-set ones (no card number) last.
 function sortMoneyWax(items) {
   const compare = (a, b) => (a || "").localeCompare(b || "", undefined, { numeric: true, sensitivity: "base" });
-  return [...items].sort((a, b) => Boolean(a.cardNumber) - Boolean(b.cardNumber) ||
+  return [...items].sort((a, b) => Boolean(b.cardNumber) - Boolean(a.cardNumber) ||
     compare(a.cardNumber, b.cardNumber) || compare(a.title, b.title));
 }
 
@@ -660,7 +660,7 @@ function worthTableHtml(set, cards, setLabel) {
   }).join("");
   return `<table class="worth-table">` +
     `<caption><h3 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h3></caption>` +
-    `<thead><tr><th scope="col">Card or set</th><th scope="col">Ungraded</th><th scope="col">Graded 9+</th><th scope="col" class="worth-notes">Notes</th><th scope="col">Updated On</th></tr></thead>` +
+    `<thead><tr><th scope="col">Card or set</th><th scope="col">Ungraded</th><th scope="col">PSA Graded 9+</th><th scope="col" class="worth-notes">Notes</th><th scope="col">Updated On</th></tr></thead>` +
     `<tbody>${rows}</tbody></table>`;
 }
 

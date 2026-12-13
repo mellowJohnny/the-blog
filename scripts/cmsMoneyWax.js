@@ -153,7 +153,7 @@ function renderMoneyWaxForm(mode) {
           </td>
           <td>
             <fieldset class="cms-worth-range">
-              <legend>Graded 9+</legend>
+              <legend>PSA Graded 9+</legend>
               <label for="mwGradedLow">Low $</label>
               <input type="text" id="mwGradedLow" class="cms-worth-price" inputmode="decimal">
               <label for="mwGradedHigh">High $</label>
