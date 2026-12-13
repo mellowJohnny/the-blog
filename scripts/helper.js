@@ -619,6 +619,70 @@ function footerHtml(hrefFor) {
 }
 // footer-block:end
 
+// worth-block:start (tools/generateReviewPages runs this block to pre-render whatsItWorth.html)
+// One MoneyWax price, in dollars: under $1 in cents ("50¢"), else "$5" or "$2.50".
+function formatWorthPrice(value) {
+  if (value < 1) return `${Math.round(value * 100)}¢`;
+  return Number.isInteger(value) ? `$${value.toLocaleString("en-US")}` : `$${value.toFixed(2)}`;
+}
+
+// "$5–$10", or "$5" when both ends match; an em dash when the item has no such range.
+function formatWorthRange(low, high) {
+  if (typeof low !== "number" || typeof high !== "number") return "—";
+  return low === high ? formatWorthPrice(low) : `${formatWorthPrice(low)}–${formatWorthPrice(high)}`;
+}
+
+// An item's updatedAt ("2026-12-13T04:10:00Z") -> "Dec 13, 2026". Read from the date part, so no time zone shifts the day.
+function formatWorthDate(updatedAt) {
+  const [year, month, day] = String(updatedAt || "").slice(0, 10).split("-").map(Number);
+  const name = getMonthName(month - 1);
+  return name && day ? `${name.slice(0, 3)} ${day}, ${year}` : "";
+}
+
+// A set's MoneyWax items: whole-set ones (no card number) first, then by card number ("2" before "10").
+function sortMoneyWax(items) {
+  const compare = (a, b) => (a || "").localeCompare(b || "", undefined, { numeric: true, sensitivity: "base" });
+  return [...items].sort((a, b) => Boolean(a.cardNumber) - Boolean(b.cardNumber) ||
+    compare(a.cardNumber, b.cardNumber) || compare(a.title, b.title));
+}
+
+// One set's borderless table. Its caption is the set's h3 (name, linked to its review), which also names the table.
+// A note is in its Notes cell and under the name; CSS shows one (the column, or the line on phones).
+function worthTableHtml(set, cards, setLabel) {
+  const rows = sortMoneyWax(cards).map((card) => {
+    const number = card.cardNumber ? `<span class="worth-card-num">#${escapeHtml(card.cardNumber)}</span> ` : "";
+    const notes = card.notes ? `<span class="worth-note">${escapeHtml(card.notes)}</span>` : "";
+    return `<tr><th scope="row">${number}${escapeHtml(card.title)}${notes}</th>` +
+      `<td>${formatWorthRange(card.ungradedLow, card.ungradedHigh)}</td>` +
+      `<td>${formatWorthRange(card.gradedLow, card.gradedHigh)}</td>` +
+      `<td class="worth-notes">${escapeHtml(card.notes || "")}</td>` +
+      `<td class="worth-date">${formatWorthDate(card.updatedAt) || "—"}</td></tr>`;
+  }).join("");
+  return `<table class="worth-table">` +
+    `<caption><h3 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h3></caption>` +
+    `<thead><tr><th scope="col">Card or set</th><th scope="col">Ungraded</th><th scope="col">Graded 9+</th><th scope="col" class="worth-notes">Notes</th><th scope="col">Updated On</th></tr></thead>` +
+    `<tbody>${rows}</tbody></table>`;
+}
+
+// The whole list: an h2 per season, oldest first, then a table per set, A to Z. Items whose set isn't in sets
+// (not live, no slug) are left out. seasonLabel(year) gives "1990-91"; setLabel(set) the name shown under it.
+function worthPageHtml(cards, sets, seasonLabel, setLabel = (set) => set.setName) {
+  const setsById = new Map(sets.filter((set) => set.seoURLSlug).map((set) => [set.setID, set]));
+  const bySet = new Map();
+  cards.filter((card) => setsById.has(card.setID)).forEach((card) => {
+    if (!bySet.has(card.setID)) bySet.set(card.setID, []);
+    bySet.get(card.setID).push(card);
+  });
+  if (!bySet.size) return `<p class="worth-empty">Nothing listed yet. Check back soon.</p>`;
+  const listed = [...bySet.keys()].map((id) => setsById.get(id))
+    .sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName));
+  return [...new Set(listed.map((set) => set.year))].map((year) =>
+    `<section class="worth-season"><h2 class="worth-season-heading">${escapeHtml(seasonLabel(year))}</h2>` +
+    listed.filter((set) => set.year === year).map((set) => worthTableHtml(set, bySet.get(set.setID), setLabel)).join("") +
+    `</section>`).join("");
+}
+// worth-block:end
+
 function fetchFooterLinks() {
   const footerNav = document.getElementById("footer-links");
   // A built page already ships its footer with final links.
@@ -988,8 +1052,9 @@ const NAV_MAP = {
   checklists: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
   waxMuseum: ["home", "sets", "garage", "timeline", "search", "browse", "checklists"],
   mcfarlanesGarage: ["home", "sets", "museum", "timeline", "search", "browse", "checklists"],
-  // about.html is footer-only, so nothing self-excludes.
-  about: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"]
+  // about.html is footer-only, so nothing self-excludes. whatsItWorth is dark-deployed in /cms for now (no link to it).
+  about: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns
@@ -1230,6 +1295,10 @@ const CMS_NAV_ITEMS = {
   pickWaxPack: { label: "Edit a Wax Pack", href: "/cms/pickWaxPack.html" },
   newSportspick: { label: "New Figure", href: "/cms/newSportspick.html" },
   pickSportspick: { label: "Edit a Figure", href: "/cms/pickSportspick.html" },
+  newMoneyWax: { label: "New Money Wax", href: "/cms/newMoneyWax.html" },
+  pickMoneyWax: { label: "Edit Money Wax", href: "/cms/pickMoneyWax.html" },
+  // Dark deploy: the new public page, behind the CMS login until it launches.
+  whatsItWorth: { label: "Preview What's It Worth?", href: "/cms/whatsItWorth.html" },
   createBlogPost: { label: "New Blog Post", href: "/cms/createBlogPost.html" },
   pickBlog: { label: "Edit a Blog Post", href: "/cms/pickBlog.html" },
   admin: { label: "Admin Tools", href: "/cms/admin.html" },
@@ -1241,11 +1310,12 @@ const CMS_NAV_GROUPS = {
   cards: { label: "Cards", items: ["createCardSet", "pickCardSet", "uploadChecklist"] },
   waxPacks: { label: "Wax Packs", items: ["newWaxPack", "pickWaxPack"] },
   sportspicks: { label: "Sports Picks", items: ["newSportspick", "pickSportspick"] },
+  moneyWax: { label: "Money Wax", items: ["newMoneyWax", "pickMoneyWax", "whatsItWorth"] },
   blogs: { label: "Blogs", items: ["createBlogPost", "pickBlog"] },
   adminTools: { label: "Admin", items: ["admin", "smsAdmin"] }
 };
 
-const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "blogs", "adminTools", "rinkRunner", "exit"];
+const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "moneyWax", "blogs", "adminTools", "rinkRunner", "exit"];
 
 function fetchCmsNav(pageName) {
   const cells = CMS_NAV_ORDER.filter(id => id !== pageName)

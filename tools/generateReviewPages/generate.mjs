@@ -39,6 +39,10 @@ import { fileURLToPath } from "node:url";
 
 const SITE_ORIGIN = "https://www.junkwaxhockey.com";
 const SETS_URL = "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod";
+// getMoneyWax (Lambdas/getMoneyWax/): every MoneyWax item (card or set), pre-rendered into whatsItWorth.html.
+const MONEY_WAX_URL = "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod";
+// Dark-deployed behind the CMS login, so not in STATIC_PAGES (the sitemap). At launch: "whatsItWorth.html" and a sitemap entry.
+const WORTH_PAGE_FILE = "cms/whatsItWorth.html";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REVIEWS_DIR = path.join(REPO_ROOT, "reviews");
 const TEMPLATE_PATH = path.join(REPO_ROOT, "waxReviews.html");
@@ -107,6 +111,15 @@ function fetchLiveSets() {
       throw new Error("The sets endpoint does not return stars - redeploy Lambdas/getPublicCardSets");
     }
     return sets;
+  });
+}
+
+// The What's It Worth? list. Unlike the review text, a failure fails the build: the page is only the list.
+function fetchMoneyWax() {
+  return withRetries(async () => {
+    const items = await getJson(MONEY_WAX_URL);
+    if (!Array.isArray(items)) throw new Error("The Money Wax endpoint did not return a list");
+    return items;
   });
 }
 
@@ -286,6 +299,7 @@ function loadBrowserFunctions(categoryRanges) {
     ...REVIEW_HELPERS.map((name) => liftFunction(helperSource, name, "scripts/helper.js")),
     liftBlock(helperSource, "nav-block", "scripts/helper.js"),
     liftBlock(helperSource, "footer-block", "scripts/helper.js"),
+    liftBlock(helperSource, "worth-block", "scripts/helper.js"),
     liftFunction(waxSource, "stripYearFromSetName", "scripts/wax.js"),
     liftFunction(waxSource, "setShelfHtml", "scripts/wax.js"),
     liftFunction(waxSource, "cardSetJsonLd", "scripts/wax.js"),
@@ -294,7 +308,7 @@ function loadBrowserFunctions(categoryRanges) {
     fs.readFileSync(BROWSE_SCRIPT_PATH, "utf8")
   ].join("\n"), context);
   for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "yearPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
-    "renderChecklistGroups", "checklistFilterAvailability"]) {
+    "renderChecklistGroups", "checklistFilterAvailability", "worthPageHtml", "browseSeasonLabel", "stripYearFromSetName"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
   return context;
@@ -323,7 +337,8 @@ function navHrefFor(sets, compareSetsForDefault) {
 // names its NAV_MAP key in data-nav-page on #global-nav.
 const NAV_PAGE_FILES = [
   "index.html", "about.html", "playerSearch.html", "timeline.html", "theJunkWaxYears.html",
-  "browseBySet.html", "checklists.html", "waxMuseum.html", "mcfarlanesGarage.html", "lockout.html"
+  "browseBySet.html", "checklists.html", "waxMuseum.html", "mcfarlanesGarage.html", "lockout.html",
+  WORTH_PAGE_FILE
 ];
 
 // html with its nav and footer markers filled (navHtml(pageName, ...), footerHtml(...)).
@@ -341,6 +356,17 @@ function buildBrowsePage(file, sets, columnHtml) {
   const fastFood = columnHtml(live.filter((set) => set.blogCat === "mcd" || set.blogCat === "tims"));
   const withMajor = replaceBetween(page, "browse-major", major, file, true);
   return replaceBetween(withMajor, "browse-fastfood", fastFood, file, true);
+}
+
+// whatsItWorth.html with its list filled in. Cards are linked to sets with a review page; any other is left out.
+function buildWorthPage(file, sets, cards, browser, warnings) {
+  const reviewed = new Set(sets.map((set) => set.setID));
+  cards.filter((card) => !reviewed.has(card.setID))
+    .forEach((card) => warnings.push(`What's It Worth: "${card.title}" left out (set ${card.setID} has no review page)`));
+  const page = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+  // The season heading shows the year, so the set names drop it, as on All Sets.
+  const list = browser.worthPageHtml(cards, sets, browser.browseSeasonLabel, (set) => browser.stripYearFromSetName(set.setName));
+  return replaceBetween(page, "worth-list", list, file, true);
 }
 
 // phoneImageUrl() from scripts/helper.js, set once the browser functions load (loadBrowserFunctions()).
@@ -611,6 +637,7 @@ try {
   const records = await fetchFullSets(sets, warnings);
   // Before the review pages: each review's title says whether its checklist has rookies.
   const checklists = await fetchChecklists(sets);
+  const moneyWax = await fetchMoneyWax();
   let prerendered = 0;
   const pages = sets.map((set) => {
     const pageName = pageNameFor(set, categoryRanges);
@@ -644,7 +671,9 @@ try {
   const indexedChecklists = new Set(checklistPages.filter((page) => page.items.length).map((page) => page.set.setID));
   const navPages = await Promise.all(NAV_PAGE_FILES.map(async (file) => {
     const columnHtml = { "browseBySet.html": browseColumnHtml, "checklists.html": browser.checklistColumnHtml }[file];
-    let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml) : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+    let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml)
+      : file === WORTH_PAGE_FILE ? buildWorthPage(file, sets, moneyWax, browser, warnings)
+      : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
     if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", await waxLcpPreload(source, warnings), file, true);
     if (file === "lockout.html") source = replaceBetween(source, "year-picker", lockoutPickerBlock(), file, true);
     const match = source.match(/id="global-nav"[^>]*data-nav-page="([^"]+)"/);

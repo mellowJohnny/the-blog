@@ -187,6 +187,15 @@ done, run its pre-flight checklist and `node tools/styleCheck/check.mjs`
 `--all` lists the whole backlog). The check is a local tool, never a
 build step. `/cms` pages are out of scope.
 
+**New public pages: dark deploy first, always.** A new public page ships
+behind the CMS login while it's iterated on: the file lives under `/cms`
+(with `auth.js` first in its head and the `noindex, nofollow` robots tag,
+otherwise the public page's own head and skeleton), is linked only from the
+CMS nav, and is left out of the public nav, the footer and the sitemap
+(`STATIC_PAGES`). It launches only when the owner says so: move it to the
+repo root, drop `auth.js` and the robots tag, add its nav/footer link and its
+sitemap entry. `cms/whatsItWorth.html` is the first.
+
 **Modern web guidance: always.** Every CSS or HTML change, new or edited,
 however small (markup built in JS and the generator templates included,
 public pages and `/cms` alike), must be checked against the

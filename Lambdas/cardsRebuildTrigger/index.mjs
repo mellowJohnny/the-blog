@@ -7,7 +7,8 @@
 // static site is generated from. Triggered by the Cards table's DynamoDB
 // Stream (new and old images); each build runs tools/generateReviewPages,
 // which rewrites the /reviews/<slug>/ pages, the link manifest and the
-// sitemap from the live sets. The stream's batching window collapses a burst
+// sitemap from the live sets. The MoneyWax table's stream also triggers it,
+// since whatsItWorth.html is pre-rendered from that table. The stream's batching window collapses a burst
 // of saves into one invocation, and so one build.
 //
 // Not API-Gateway-backed and called by no frontend code. Setup steps and the
@@ -35,10 +36,16 @@ const STATIC_OUTPUT_FIELDS = [
 const isLive = (image) => image?.blogStatus?.S === "OK";
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// The MoneyWax table's stream also points here: whatsItWorth.html is pre-rendered from every item.
+const isMoneyWaxRecord = (record) => /:table\/MoneyWax\/stream\//.test(record.eventSourceARN || "");
+
 // Stream images keep DynamoDB's typed shape ({ S: "..." }), which is
 // enough to compare values without unmarshalling.
 export function changesStaticOutput(record) {
   const { eventName, dynamodb = {} } = record;
+  if (isMoneyWaxRecord(record)) {
+    return ["INSERT", "REMOVE"].includes(eventName) || !sameValue({ ...dynamodb.OldImage, updatedAt: null }, { ...dynamodb.NewImage, updatedAt: null });
+  }
   const { OldImage, NewImage } = dynamodb;
   if (eventName === "INSERT") return isLive(NewImage);
   if (eventName === "REMOVE") return isLive(OldImage);
@@ -54,8 +61,10 @@ export const handler = async (event) => {
     return { started: false };
   }
 
-  const names = [...new Set(changed.map((r) => (r.dynamodb.NewImage || r.dynamodb.OldImage)?.setName?.S).filter(Boolean))];
-  const jobReason = `Card set change: ${names.join(", ")}`.slice(0, 255);
+  const names = [...new Set(changed.filter((r) => !isMoneyWaxRecord(r))
+    .map((r) => (r.dynamodb.NewImage || r.dynamodb.OldImage)?.setName?.S).filter(Boolean))];
+  const reasons = [names.length && `Card set change: ${names.join(", ")}`, changed.some(isMoneyWaxRecord) && "Money Wax list change"];
+  const jobReason = (reasons.filter(Boolean).join("; ") || "Card set change").slice(0, 255);
 
   // A failure throws, so the stream retries the batch; rebuilding is idempotent.
   const { jobSummary } = await amplify.send(new StartJobCommand({

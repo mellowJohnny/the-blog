@@ -831,6 +831,34 @@ h1 {
   color: var(--color-grey);
 }
 
+/* The Money Wax form (renderMoneyWaxForm(), cmsMoneyWax.js). The element in each selector
+   outranks the global input[type=text] and select widths. */
+.cms-form-table select.cms-worth-set {
+  width: 450px;
+}
+
+.cms-form-table input.cms-worth-short {
+  width: 120px;
+}
+
+.cms-form-table input.cms-worth-price {
+  width: 100px;
+  margin-inline-end: 12px;
+}
+
+/* nowrap keeps each low/high pair on one line; its table column widens to fit. */
+.cms-worth-range {
+  white-space: nowrap;
+  margin: 0;
+  padding: 4px 12px 8px;
+  border: 1px solid var(--color-grey-light);
+  border-radius: 4px;
+}
+
+.cms-worth-range legend {
+  padding: 0 4px;
+  font-weight: 700;
+}
 /* Plain divs (not a <table>), so flex-wrap/justify-content behave
    predictably everywhere - wraps onto as many lines as the current total
    needs, at any viewport width, with no JS split to maintain as ranges
@@ -2298,7 +2326,8 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
    each class keeps its own margins and alignment further down. */
 .blog-title,
 #timelineTitle,
-.browse-col-heading {
+.browse-col-heading,
+.worth-season-heading {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-weight: 700;
   font-size: 26px;
@@ -2306,7 +2335,8 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 }
 
 .player-search-set-name,
-.browse-season-heading {
+.browse-season-heading,
+.worth-set-name {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-weight: 700;
   font-size: 20px;
@@ -2316,7 +2346,8 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 @media (max-width: 600px) {
   .blog-title,
   #timelineTitle,
-  .browse-col-heading {
+  .browse-col-heading,
+  .worth-season-heading {
     font-size: 22px;
   }
 }
@@ -3815,7 +3846,8 @@ body:has(.site-footer) {
   margin-bottom: 8px;
 }
 
-.player-search-set-name a {
+.player-search-set-name a,
+.worth-set-name a {
   color: var(--color-link);
   text-decoration: underline;
 }
@@ -4506,9 +4538,10 @@ body:has(.site-footer) {
 
   /* Undo the site-wide mobile "table { display: block }" - as a
      block, rows stop stretching to the full width. The line score
-     already scrolls inside .nhl-linescore-wrap. */
+     already scrolls inside .nhl-linescore-wrap; .worth-table fits a phone. */
   .nhl-linescore,
-  .nhl-team-stats {
+  .nhl-team-stats,
+  .worth-table {
     display: table;
   }
 
@@ -5834,4 +5867,145 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
     opacity: 1;
     visibility: visible;
   }
+}
+
+/* What's It Worth? (whatsItWorth.html), laid out like All Sets: a season h2 with its underline, then per set an h3
+   and a borderless table (worthPageHtml(), helper.js), lined up with the intro text above, as .header-style is. */
+.worth-list {
+  box-sizing: border-box;
+  max-inline-size: 1020px;
+  margin: 0 auto;
+  padding: 0 10px 40px;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+}
+
+@media (min-width: 601px) and (max-width: 1060px) {
+  .worth-list {
+    padding-inline: 20px;
+  }
+}
+
+/* The All Sets season divider (.browse-season-heading's underline), at the h2 size. */
+.worth-season-heading {
+  margin: 28px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-text-dark);
+}
+
+.worth-set-name {
+  margin: 14px 0 4px;
+}
+
+/* Fixed layout: the header row sets the columns, so every set's columns line up and the card column takes the rest. */
+.worth-table {
+  inline-size: 100%;
+  table-layout: fixed;
+  margin: 0 0 18px;
+  font-size: 16px;
+  color: var(--color-text);
+}
+
+.worth-table caption {
+  text-align: start;
+}
+
+.worth-table th,
+.worth-table td {
+  padding: 4px 8px;
+  vertical-align: top;
+}
+
+.worth-table thead th {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-grey);
+}
+
+.worth-table th:first-child,
+.worth-table td:first-child {
+  padding-inline-start: 0;
+}
+
+.worth-table tbody th {
+  font-weight: 400;
+  text-align: start;
+  text-wrap: balance;
+}
+
+.worth-table thead th:first-child {
+  text-align: start;
+}
+
+.worth-table thead th:not(:first-child),
+.worth-table td {
+  inline-size: 120px;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.worth-table .worth-date {
+  font-size: 14px;
+  color: var(--color-grey-dark);
+}
+
+/* Notes: no set width, so it shares the leftover space with the card column; wraps, left-aligned. */
+.worth-table thead th.worth-notes,
+.worth-table td.worth-notes {
+  inline-size: auto;
+  text-align: start;
+  white-space: normal;
+  font-variant-numeric: normal;
+}
+
+.worth-table td.worth-notes {
+  font-size: 14px;
+  color: var(--color-grey);
+}
+
+/* Phones: no Notes column (the note shows under the name instead), and four narrower columns. */
+@media (max-width: 600px) {
+  .worth-table {
+    font-size: 15px;
+  }
+
+  .worth-table th,
+  .worth-table td {
+    padding-inline: 4px;
+  }
+
+  .worth-table thead th:not(:first-child),
+  .worth-table td {
+    inline-size: 80px;
+  }
+
+  .worth-table .worth-notes {
+    display: none;
+  }
+}
+
+.worth-table td:last-child,
+.worth-table thead th:last-child {
+  padding-inline-end: 0;
+}
+
+.worth-card-num {
+  color: var(--color-grey-dark);
+}
+
+.worth-note {
+  display: block;
+  font-size: 14px;
+  color: var(--color-grey);
+}
+
+@media (min-width: 601px) {
+  .worth-note {
+    display: none;
+  }
+}
+
+.worth-empty {
+  font-size: 18px;
+  color: var(--color-text-dark);
 }
