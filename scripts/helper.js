@@ -1342,7 +1342,6 @@ const CMS_NAV_ITEMS = {
   whatsItWorth: { label: "Preview What's It Worth?", href: "/cms/whatsItWorth.html" },
   createBlogPost: { label: "New Blog Post", href: "/cms/createBlogPost.html" },
   pickBlog: { label: "Edit a Blog Post", href: "/cms/pickBlog.html" },
-  admin: { label: "Admin Tools", href: "/cms/admin.html" },
   smsAdmin: { label: "AMP SMS", href: "/cms/smsAdmin.html" },
   exit: { label: "Exit", href: "/" }
 };
@@ -1353,7 +1352,7 @@ const CMS_NAV_GROUPS = {
   sportspicks: { label: "Sports Picks", items: ["newSportspick", "pickSportspick"] },
   moneyWax: { label: "Money Wax", items: ["newMoneyWax", "pickMoneyWax", "whatsItWorth"] },
   blogs: { label: "Blogs", items: ["createBlogPost", "pickBlog"] },
-  adminTools: { label: "Admin", items: ["admin", "smsAdmin"] }
+  adminTools: { label: "Admin", items: ["smsAdmin"] }
 };
 
 const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "moneyWax", "blogs", "adminTools", "rinkRunner", "exit"];

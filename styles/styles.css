@@ -1274,13 +1274,247 @@ body:has(.cms-mast-table) > :not(:has(.cms-mast-table, .nav-container), .rink-ru
   margin-left: 25px;
 }
 
-/* The CMS home (wlcms.html) centres its nav under the page's question, which keeps a gap below the banner. */
-.cms-home-nav .top-nav {
-  margin-inline: auto;
+/* The CMS shell (cmsShell.js): a navy bar on top, the left rail, and the white working area. Desktop only.
+   Grid areas name the regions; the rail sticks while the work scrolls. */
+.cms-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  background-color: var(--color-masthead-bg);
 }
 
-main:has(+ .cms-home-nav) {
-  margin-top: 32px;
+.cms-bar a {
+  color: var(--color-masthead-text);
+}
+
+.cms-bar-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 30px;
+  letter-spacing: 1px;
+  text-decoration: none;
+}
+
+.cms-bar-links {
+  display: flex;
+  gap: 20px;
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+body:has(.cms-shell) {
+  margin: 0; /* the bar and rail run to the window's edges */
+}
+
+/* The 200px offset centred the pickers on the old full-width page; the rail now fills that space */
+.cms-shell .cms-set-picker {
+  margin-left: 0;
+}
+
+.cms-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-areas: "rail work";
+  min-height: calc(100vh - 56px); /* the bar's height, so a short page still fills the window */
+}
+
+.cms-rail {
+  grid-area: rail;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  box-sizing: border-box;
+  max-height: 100vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 14px 32px;
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.cms-rail-heading {
+  margin: 18px 14px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-byline);
+}
+
+.cms-rail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.cms-rail-list a {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: var(--color-text-dark);
+  text-decoration: none;
+}
+
+.cms-rail-list a:hover {
+  background-color: var(--color-nav-shelf);
+}
+
+.cms-rail-list a[aria-current="page"] {
+  background-color: var(--color-button);
+  color: var(--color-white);
+}
+
+/* forced-colors drops the fill, so the current entry keeps an outline it can still see */
+@media (forced-colors: active) {
+  .cms-rail-list a[aria-current="page"] {
+    outline: 2px solid CanvasText;
+  }
+}
+
+.cms-work {
+  grid-area: work;
+  min-width: 0;
+  padding: 24px 32px 48px;
+  background-color: var(--color-white);
+}
+
+/* Below 1360px a slimmer rail leaves room for the 1000px TinyMCE editor (cmsFormUI.js),
+   which matches the live review column's width */
+@media (max-width: 1360px) {
+  .cms-shell {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .cms-rail {
+    padding-inline: 8px;
+  }
+
+  .cms-work {
+    padding-inline: 20px;
+  }
+}
+
+.cms-new-link {
+  margin: 0 0 16px;
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 700;
+}
+
+/* The Dashboard (cms/wlcms.html, scripts/cmsDashboard.js) */
+.dash {
+  max-width: 1000px;
+  display: grid;
+  gap: 28px;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+}
+
+.dash h1,
+.dash h2 {
+  margin: 0;
+  color: var(--color-text-dark);
+}
+
+.dash-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dash-date,
+.dash-note {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-byline);
+}
+
+.dash-section {
+  display: grid;
+  gap: 12px;
+}
+
+.dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dash-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  color: var(--color-text-dark);
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dash-action:hover {
+  background-color: var(--color-nav-shelf);
+}
+
+/* :link/:visited, so the site-wide link colour (a:link) doesn't win over the white */
+.dash-action-primary:link,
+.dash-action-primary:visited {
+  border-color: var(--color-button);
+  background-color: var(--color-button);
+  color: var(--color-white);
+}
+
+.dash-action-primary:hover {
+  background-color: var(--color-text-dark);
+}
+
+.dash-recent {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  text-align: left;
+}
+
+.dash-recent th,
+.dash-recent td {
+  padding: 10px;
+  border-bottom: 1px solid var(--color-nav-shelf);
+}
+
+.dash-recent thead th {
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--color-byline);
+}
+
+.dash-recent tbody th {
+  font-weight: 600;
+}
+
+.dash-panel {
+  padding: 20px 24px;
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 12px;
+  background-color: var(--color-page-bg);
+}
+
+.dash-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-panel .admin-tool-card:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .autobus-mast-table {
@@ -3903,7 +4137,7 @@ body:has(.site-footer) {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 
-.admin-tool-card h2 {
+.admin-tool-card h3 {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 

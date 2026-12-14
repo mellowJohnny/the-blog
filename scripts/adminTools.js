@@ -1,6 +1,6 @@
-/** adminTools.js - client-side site-health checks for cms/admin.html,
- * run against existing public read APIs (no new backend). Add a new
- * check as its own function + button/results section on that page. */
+/** adminTools.js - client-side site-health checks for the Dashboard's Site health panel
+ * (cms/wlcms.html), run against existing public read APIs (no new backend). Add a new
+ * check as its own function + card on that page, and to runAllHealthChecks() (cmsDashboard.js). */
 
 const GET_BLOGS_URL = "https://qeb63ean2e.execute-api.us-east-2.amazonaws.com/dev";
 const GET_CARD_SETS_BY_YEAR_URL = "https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev";
