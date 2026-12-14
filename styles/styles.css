@@ -1273,8 +1273,11 @@ body:has(.cms-shell) {
   gap: 4px;
 }
 
+/* Flex puts an entry's count (cms-rail-count) at its right; entries without one look the same */
 .cms-rail-list a {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   padding: 8px 14px;
   border-radius: 8px;
   color: var(--color-text-dark);
@@ -1288,6 +1291,20 @@ body:has(.cms-shell) {
 .cms-rail-list a[aria-current="page"] {
   background-color: var(--color-button);
   color: var(--color-white);
+}
+
+/* tabular-nums gives every digit the same width, so counts line up; on the current entry it's white */
+.cms-rail-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-byline);
+}
+
+.cms-rail-list a[aria-current="page"] .cms-rail-count {
+  color: inherit;
+}
+
+.cms-rail-count:empty {
+  display: none;
 }
 
 /* forced-colors drops the fill, so the current entry keeps an outline it can still see */

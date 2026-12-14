@@ -65,6 +65,7 @@ async function initMoneyWaxList() {
     status.textContent = "Could not load the Money Wax list. Reload the page to try again.";
     return;
   }
+  setCmsRailCount("moneyWax", items.length);
 
   // One group per set, oldest season first, as the public page orders them; a set that isn't live is listed last.
   const setsById = new Map(sets.map((set) => [set.setID, set]));
@@ -373,6 +374,7 @@ async function submitMoneyWax(addAnother = false) {
       return;
     }
     moneyWaxDirty = false;
+    if (!_moneyWaxBeingEdited) clearCmsRailCounts();
     if (addAnother) {
       resetMoneyWaxForm();
       status.textContent = `Saved ${moneyWaxEntryName(payload)}. The site rebuilds in a few minutes. Add the next one.`;
@@ -416,6 +418,7 @@ async function deleteMoneyWax() {
       return;
     }
     moneyWaxDirty = false;
+    clearCmsRailCounts();
     await cmsAlert(data.message || "Item deleted.");
     window.location.href = MONEY_WAX_LIST_URL;
   } catch (error) {

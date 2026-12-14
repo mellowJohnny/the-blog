@@ -295,6 +295,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
 
       // SUCCESS: Lambda decides the message
       // Lambda always returns: { message: "..." }
+      clearCmsRailCounts();
       await cmsAlert(data.message || "Success, but no message returned from server.");
       window.location.href = "/cms/pickCardSet.html";
     })
@@ -390,6 +391,8 @@ async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, autho
           : `Update failed (status ${response.status}).`;
       }
 
+      // A status change moves a set between live and draft, which can change the Checklists count
+      if (response.ok) clearCmsRailCounts();
       await cmsAlert(message);
 
       // Only leave the page once the update is confirmed successful
@@ -429,6 +432,7 @@ async function deleteCardSet(setID, setName, year) {
   }))
     .then(response => response.json())
     .then(async result => {
+      clearCmsRailCounts();
       await cmsAlert(result.message || "Card set deleted.");
       window.location.href = "/cms/pickCardSet.html";
     })
@@ -588,6 +592,7 @@ async function initCardSetList() {
   const [live, draft] = await Promise.all([fetchCardSetList(CARD_SET_LIST_URLS.live), fetchCardSetList(CARD_SET_LIST_URLS.draft)]);
   cardSetList.rows = cardSetRows(live, draft);
   cardSetList.failed = [live === null && "live sets", draft === null && "draft sets"].filter(Boolean);
+  if (live && draft) setCmsRailCount("cardSets", cardSetList.rows.length);
 
   const seasons = [...new Set(cardSetList.rows.map((r) => r.season).filter(Boolean))].sort();
   document.getElementById("seasonFilter").insertAdjacentHTML("beforeend",

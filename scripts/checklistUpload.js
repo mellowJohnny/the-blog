@@ -466,6 +466,7 @@ async function saveChecklist() {
 
     setUploadStep(4);
     checklistDirty = false;
+    clearCmsRailCounts();
     await cmsAlert(data.message || "Saved.");
     window.location.href = "/cms/checklists.html";
   } catch (error) {
