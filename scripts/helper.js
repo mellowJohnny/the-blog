@@ -660,12 +660,14 @@ function worthItemHtml(card, index) {
   const image = card.image
     ? `<img class="worth-img" src="${worthImageUrl(card.image)}" alt="${escapeHtml(name)}" width="900" height="1200" decoding="async"${index >= 2 ? ` loading="lazy"` : ""}>`
     : `<div class="worth-noimg">No image yet</div>`;
+  // Rows with no value are left out (a factory set has no PSA grade).
   const details = [
     ["Ungraded", formatWorthRange(card.ungradedLow, card.ungradedHigh)],
     ["PSA Graded 9+", formatWorthRange(card.gradedLow, card.gradedHigh)],
-    ...(card.notes ? [["Notes", escapeHtml(card.notes)]] : []),
-    ["Updated On", formatWorthDate(card.updatedAt) || "—"]
-  ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+    ["Notes", card.notes ? escapeHtml(card.notes) : ""],
+    ["Updated On", formatWorthDate(card.updatedAt)]
+  ].filter(([, value]) => value && value !== "—")
+    .map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
   return `<li class="worth-item">${image}<div class="worth-item-body">` +
     `<h3 class="worth-item-name">${escapeHtml(name)}</h3><dl class="worth-details">${details}</dl></div></li>`;
 }
