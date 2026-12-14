@@ -457,7 +457,7 @@ async function runChecklistIntegrityCheck() {
   }
 }
 
-// Same delete call as deleteChecklistGroup() in checklistUpload.js: one
+// Same delete call as deleteChecklistGroup() in cmsChecklists.js: one
 // group per request, Cognito-authorized. Returns an error string or "".
 async function deleteChecklistGroupRequest(setName, insertSetName) {
   try {

@@ -8,7 +8,7 @@ const CMS_RAIL = [
   ] },
   { heading: "Content", items: [
     { label: "Card Sets", href: "/cms/pickCardSet.html", pages: ["pickCardSet", "setEdit", "createCardSet"] },
-    { label: "Checklists", href: "/cms/uploadChecklist.html", pages: ["uploadChecklist"] },
+    { label: "Checklists", href: "/cms/checklists.html", pages: ["checklists", "uploadChecklist"] },
     { label: "Wax Packs", href: "/cms/pickWaxPack.html", pages: ["pickWaxPack", "waxPackEdit", "newWaxPack"] },
     { label: "Figures", href: "/cms/pickSportspick.html", pages: ["pickSportspick", "sportspickEdit", "newSportspick"] },
     { label: "Money Wax", href: "/cms/pickMoneyWax.html", pages: ["pickMoneyWax", "moneyWaxEdit", "newMoneyWax"] },

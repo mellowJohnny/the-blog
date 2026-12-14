@@ -9,7 +9,7 @@
     <script src="/scripts/auth.js"></script>
     <meta charset="utf-8">
     <meta name="robots" content="noindex, nofollow">
-    <title>cardStack cms - manage checklists</title>
+    <title>cardStack cms - new checklist</title>
     <link
       rel="icon"
       href="/favicon.ico"
@@ -24,6 +24,7 @@
       href="/images/icons/apple-touch-icon.png">
     <link rel="stylesheet" type="text/css" href="/styles/styles.css">
 
+    <script src="/scripts/cmsChecklists.js"></script>
     <script src="/scripts/checklistUpload.js"></script>
     <script src="/scripts/cmsShell.js"></script>
     <script src="/scripts/helper.js"></script>
@@ -32,6 +33,7 @@
       window.addEventListener('load', () => {
         fetchCopyrightYear();
         renderCmsShell("uploadChecklist");
+        initChecklistUpload();
       });
     </script>
   </head>
@@ -49,214 +51,106 @@
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
+        <main class="cms-form">
+          <nav class="cms-crumbs" aria-label="Breadcrumb">
+            <a href="/cms/checklists.html">Checklists</a> <span aria-hidden="true">›</span> New checklist
+          </nav>
+          <h1>New checklist</h1>
 
-    <div class="header-style">
-      <h1>...manage checklists</h1>
-      <br><br>
-    </div>
+          <ol class="cms-steps" aria-label="Steps">
+            <li id="stepPick" aria-current="step">1 · Choose the PDF<span class="visually-hidden" hidden> (done)</span></li>
+            <li id="stepCheck">2 · Check the cards<span class="visually-hidden" hidden> (done)</span></li>
+            <li id="stepSave">3 · Save<span class="visually-hidden" hidden> (done)</span></li>
+          </ol>
 
-    <section>
-      <div>
-        <main>
-          <div class="checklist-trigger-row">
-            <a href="#" id="checklistImportLink" class="input-button">
-              upload a checklist...
-            </a>
-            <a href="#" id="checklistDeleteLink" class="input-button">
-              delete a checklist...
-            </a>
-          </div>
+          <p class="cms-form-callout" id="checklistReplaceNote" hidden></p>
 
-          <div
-            id="checklistStatus"
-            class="checklist-status-msg checklist-trigger-row"
-          ></div>
+          <section class="cms-form-sec" id="checklistPickSection" aria-labelledby="secPick">
+            <h2 id="secPick">Choose the PDF</h2>
+            <label class="cms-drop" id="checklistDropZone">
+              <input type="file" id="checklistFileInput" accept="application/pdf,.pdf">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path></svg>
+              <span>Drop the checklist PDF here, or <span class="cms-drop-link">choose a file</span></span>
+              <small>One row per card: the card number, then the player name, with optional markers like RC, UER or CL. You check every row before anything is saved.</small>
+            </label>
+            <p class="cms-form-status" id="checklistPickStatus" role="status"></p>
+          </section>
 
-          <div class="checklist-page-content">
-            <!-- Upload/parse modal - mirrors cms/smsAdmin.html's bulk import modal -->
-            <div
-              id="checklistImportOverlay"
-              class="bulk-overlay"
-              style="display:none;"
-            >
-              <div class="bulk-modal">
-                <h2 class="bulk-modal-title">Upload Checklist PDF</h2>
-
-                <p class="bulk-modal-instructions">
-                  Select a checklist PDF (one row per card: card number, then
-                  player name, with optional trailing markers like
-                  <code>RC</code>/<code>UER</code>/<code>CL</code>). You'll be
-                  able to review and edit every row before anything is saved.
-                </p>
-
-                <div class="bulk-drop-zone" id="checklistDropZone">
-                  <span
-                    >Drop PDF file here or
-                    <label for="checklistFileInput" class="bulk-file-label"
-                      >browse</label
-                    ></span
-                  >
-                  <input
-                    type="file"
-                    id="checklistFileInput"
-                    accept="application/pdf"
-                    style="display: none;">
-                  <p id="checklistModalFileName" class="bulk-file-name"></p>
-                </div>
-
-                <div
-                  id="checklistModalFeedback"
-                  class="bulk-feedback"
-                  style="display:none;"
-                ></div>
-
-                <div class="bulk-modal-actions">
-                  <button
-                    id="checklistCancelBtn"
-                    class="bulk-btn bulk-btn-cancel"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    id="checklistParseBtn"
-                    class="bulk-btn bulk-btn-upload"
-                    disabled
-                  >
-                    Parse
-                  </button>
-                </div>
+          <div class="cms-upload-check" id="checklistCheckSection" hidden>
+            <section class="cms-filebar" aria-labelledby="checklistFileName">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path></svg>
+              <div>
+                <h2 id="checklistFileName"></h2>
+                <p id="checklistFileSummary"></p>
               </div>
-            </div>
+              <button type="button" class="input-button btn-secondary" id="checklistChooseAnother">Choose another PDF</button>
+            </section>
 
-            <!-- Delete modal - same .bulk-* design as the upload modal. A
-                 set's rows are split into groups by insert set name, so a
-                 group has to be loaded and picked before it can be removed. -->
-            <div
-              id="checklistDeleteOverlay"
-              class="bulk-overlay"
-              style="display:none;"
-            >
-              <div class="bulk-modal">
-                <h2 class="bulk-modal-title">Delete a Checklist</h2>
-
-                <p class="bulk-modal-instructions">
-                  Pick a set to see every checklist group stored for it (the
-                  main set, plus each insert set), then remove one. Deleting
-                  a set's last group also removes its Checklist link from the
-                  live site.
-                </p>
-
-                <label for="checklistDeleteSetName">Set Name</label><br>
+            <section class="cms-form-sec" aria-labelledby="secWhere">
+              <h2 id="secWhere">Which set is it for?</h2>
+              <div class="cms-field cms-field-narrow">
+                <label for="checklistSetName">Set name <span class="cms-req" aria-hidden="true">*</span></label>
                 <div class="checklist-typeahead-wrap">
-                  <input
-                    type="text"
-                    id="checklistDeleteSetName"
-                    class="checklist-delete-input"
-                    autocomplete="off"
-                    placeholder="e.g. 2025-26 Upper Deck Tim Hortons">
-                  <ul id="checklistDeleteSuggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
+                  <input type="search" id="checklistSetName" required autocomplete="off" aria-describedby="checklistSetNameHint">
+                  <ul id="checklistSetSuggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
                 </div>
-
-                <p id="checklistDeleteStatus" class="bulk-file-name"></p>
-                <div id="checklistDeleteList"></div>
-
-                <div class="bulk-modal-actions">
-                  <button
-                    id="checklistDeleteCloseBtn"
-                    class="bulk-btn bulk-btn-cancel"
-                  >
-                    Close
-                  </button>
-                </div>
+                <small id="checklistSetNameHint">Pick from the sets, or type a new one for Player Search.</small>
               </div>
-            </div>
-
-            <div id="checklistReviewSection" style="display: none;">
-              <br>
-              <label for="checklistSetName">Set Name <sup>*</sup></label
-              ><br>
-              <input
-                type="text"
-                id="checklistSetName"
-                style="
-      width: 100%;
-      max-width: 500px;
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: 16px;
-      padding: 6px 8px;
-      border: 1px solid var(--color-input-border);
-      border-radius: 3px;
-      box-sizing: border-box;
-    ">
-
-              <br><br>
-
-              <label for="checklistInsertSetName"
-                >Insert / Extended Set Name
-                <span style="font-weight: normal; font-size: 14px; color: #555;"
-                  >(leave blank for the main set; a named group is an insert set unless Extended Set is ticked)</span
-                ></label
-              ><br>
-              <input
-                type="text"
-                id="checklistInsertSetName"
-                style="
-      width: 100%;
-      max-width: 500px;
-      font-family: 'Source Sans 3', sans-serif;
-      font-size: 16px;
-      padding: 6px 8px;
-      border: 1px solid var(--color-input-border);
-      border-radius: 3px;
-      box-sizing: border-box;
-    ">
-
-              <br>
-              <label for="checklistExtendedSet" style="font-weight: normal;">
-                <input type="checkbox" id="checklistExtendedSet">
-                Extended Set: belongs with the main set, not an insert (box set, mail-away, test run). Leave unticked for an insert set.
+              <fieldset class="cms-field">
+                <legend>This checklist is the</legend>
+                <div class="cms-seg">
+                  <label><input type="radio" name="checklistKind" value="main" checked>Main set</label>
+                  <label><input type="radio" name="checklistKind" value="insertSet">Insert set</label>
+                  <label><input type="radio" name="checklistKind" value="extendedSet">Extended set</label>
+                </div>
+                <small>An insert set is chase cards. An extended set belongs with the main set: a box set, mail-away or test run.</small>
+              </fieldset>
+              <label class="cms-field cms-field-narrow">
+                <span id="checklistGroupLabel">Insert or extended set name</span>
+                <input type="text" id="checklistInsertSetName" aria-describedby="checklistGroupHint">
+                <small id="checklistGroupHint"></small>
               </label>
+            </section>
 
-              <table class="checklist-review-table">
-                <thead>
-                  <tr>
-                    <th>Card #</th>
-                    <th>Player Name</th>
-                    <th>Notes</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="checklistTableBody"></tbody>
-              </table>
-
-              <div class="checklist-button-row">
-                <button
-                  type="button"
-                  onclick="addChecklistRow()"
-                  class="input-button checklist-add-row-btn"
-                >
-                  + Add Row
-                </button>
-
-                <button
-                  type="button"
-                  id="cmsSubmitButton"
-                  onclick="saveChecklist()"
-                  class="input-button"
-                >
-                  Save to DynamoDB
-                </button>
+            <section class="cms-form-sec" aria-labelledby="secCards">
+              <div class="cms-form-head">
+                <h2 id="secCards">Check the cards</h2>
+                <div class="cms-pills" role="group" aria-label="Show">
+                  <button type="button" id="checklistShowAll" aria-pressed="true">All</button>
+                  <button type="button" id="checklistShowCheck" aria-pressed="false">To check</button>
+                </div>
               </div>
+              <p class="cms-form-note">Click any cell to fix it. Rows that need a look are tinted: a missing card number or name, a card number used twice, or a number in a name.</p>
+              <div class="cms-cards-scroll">
+                <table class="cms-cards-table">
+                  <caption class="visually-hidden">Cards in this checklist</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Card #</th>
+                      <th scope="col">Player name</th>
+                      <th scope="col">Notes</th>
+                      <th scope="col"><span class="visually-hidden">Remove</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="checklistTableBody"></tbody>
+                </table>
+              </div>
+              <p class="cms-form-note" id="checklistNoneToCheck" hidden>Nothing to check.</p>
+              <button type="button" class="cms-add-row" id="checklistAddRow">+ Add a row</button>
+            </section>
+
+            <div class="cms-form-foot">
+              <p id="checklistSaveSummary"></p>
+              <a class="input-button btn-secondary" href="/cms/checklists.html">Cancel</a>
+              <button type="button" class="input-button" id="cmsSubmitButton">Save checklist</button>
             </div>
           </div>
         </main>
-      </div>
-    </section>
 
-    <footer class="page-footer">
-      <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
-      <div id="copy"></div>
-    </footer>
+        <footer class="page-footer">
+          <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
+          <div id="copy"></div>
+        </footer>
       </div>
     </div>
   </body>

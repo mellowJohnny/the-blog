@@ -1331,7 +1331,7 @@ const CMS_NAV_ITEMS = {
   rinkRunner: { label: "Rink Runner", href: "/cms/rinkRunner.html" },
   createCardSet: { label: "New Card Set", href: "/cms/createCardSet.html" },
   pickCardSet: { label: "Edit a Card Set", href: "/cms/pickCardSet.html" },
-  uploadChecklist: { label: "Manage Checklists", href: "/cms/uploadChecklist.html" },
+  checklists: { label: "Manage Checklists", href: "/cms/checklists.html" },
   newWaxPack: { label: "New Wax Pack", href: "/cms/newWaxPack.html" },
   pickWaxPack: { label: "Edit a Wax Pack", href: "/cms/pickWaxPack.html" },
   newSportspick: { label: "New Figure", href: "/cms/newSportspick.html" },
@@ -1347,7 +1347,7 @@ const CMS_NAV_ITEMS = {
 };
 
 const CMS_NAV_GROUPS = {
-  cards: { label: "Cards", items: ["createCardSet", "pickCardSet", "uploadChecklist"] },
+  cards: { label: "Cards", items: ["createCardSet", "pickCardSet", "checklists"] },
   waxPacks: { label: "Wax Packs", items: ["newWaxPack", "pickWaxPack"] },
   sportspicks: { label: "Sports Picks", items: ["newSportspick", "pickSportspick"] },
   moneyWax: { label: "Money Wax", items: ["newMoneyWax", "pickMoneyWax", "whatsItWorth"] },

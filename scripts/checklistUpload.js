@@ -1,261 +1,320 @@
 /*
- * cms/uploadChecklist.html support code. Flow: pick a PDF ->
- * parseChecklistPdf() parses it into an editable table -> user
- * reviews/fixes rows -> saveChecklist() writes them to Checklists.
- * Also hosts the Delete Checklist modal (load a set once, pick a group, remove it).
+ * cms/uploadChecklist.html ("New checklist"): choose a PDF -> parseChecklistPdf turns it into rows
+ * -> check and fix them -> saveChecklist writes the group (full replace). cmsChecklists.js supplies
+ * SAVE_CHECKLIST_URL and the existing sets and groups (fetchChecklistGroups()).
  */
 
 const PARSE_CHECKLIST_URL = "https://uurjs2v7i0.execute-api.us-east-2.amazonaws.com/dev";
-const SAVE_CHECKLIST_URL = "https://w46hwbexed.execute-api.us-east-2.amazonaws.com/dev";
+const CARD_SETS_URL = "https://tx7romovbd.execute-api.us-east-2.amazonaws.com/dev";
+const STAGED_CARD_SETS_URL = "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev";
 
-// --- Upload/parse modal - mirrors cms/smsAdmin.html's bulk import modal ---
-let selectedFile = null;
+const CHECKLIST_KIND_TEXT = {
+  main: { label: "Insert or extended set name", placeholder: "Not needed for the main set", hint: "Choose Insert set or Extended set to name a group." },
+  insertSet: { label: "Insert set name", placeholder: "e.g. Team Canada", hint: "Shown as its own group in the checklist." },
+  extendedSet: { label: "Extended set name", placeholder: "e.g. Rookie and Traded", hint: "Shown as its own group in the checklist." }
+};
 
-document.addEventListener("DOMContentLoaded", () => {
-  const importLink = document.getElementById("checklistImportLink");
-  if (!importLink) return; // this script also loads on pages without the modal
+// Set by ?set=&group=&type= (Add a group / Replace from PDF); wins over the parser's guesses.
+let checklistPrefill = null;
+let checklistSkippedCount = 0;
+let checklistShowOnlyCheck = false;
 
-  const overlay = document.getElementById("checklistImportOverlay");
-  const cancelBtn = document.getElementById("checklistCancelBtn");
-  const parseBtn = document.getElementById("checklistParseBtn");
-  const fileInput = document.getElementById("checklistFileInput");
-  const dropZone = document.getElementById("checklistDropZone");
-  const fileNameEl = document.getElementById("checklistModalFileName");
+const checklistById = (id) => document.getElementById(id);
+const checklistKind = () => document.querySelector('input[name="checklistKind"]:checked').value;
 
-  function resetModal() {
-    selectedFile = null;
-    fileInput.value = "";
-    fileNameEl.textContent = "";
-    parseBtn.disabled = true;
-    parseBtn.textContent = "Parse";
-    hideModalFeedback();
-  }
-
-  function closeModal() {
-    overlay.style.display = "none";
-    resetModal();
-  }
-
-  importLink.addEventListener("click", (e) => {
-    e.preventDefault();
-    resetModal();
-    overlay.style.display = "flex";
-  });
-
-  cancelBtn.addEventListener("click", closeModal);
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeModal();
-  });
-
+function initChecklistUpload() {
+  const fileInput = checklistById("checklistFileInput");
+  const dropZone = checklistById("checklistDropZone");
   fileInput.addEventListener("change", () => {
-    if (fileInput.files[0]) handleFileSelected(fileInput.files[0], fileNameEl, parseBtn);
+    if (fileInput.files[0]) handleChecklistFile(fileInput.files[0]);
   });
-
-  dropZone.addEventListener("click", (e) => {
-    if (e.target !== fileInput) fileInput.click();
-  });
-
   dropZone.addEventListener("dragover", (e) => {
     e.preventDefault();
-    dropZone.classList.add("drag-over");
+    dropZone.classList.add("is-dragover");
   });
-
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.classList.remove("drag-over");
-  });
-
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("is-dragover"));
   dropZone.addEventListener("drop", (e) => {
     e.preventDefault();
-    dropZone.classList.remove("drag-over");
-    const file = e.dataTransfer.files[0];
-    if (file) handleFileSelected(file, fileNameEl, parseBtn);
+    dropZone.classList.remove("is-dragover");
+    if (e.dataTransfer.files[0]) handleChecklistFile(e.dataTransfer.files[0]);
   });
 
-  parseBtn.addEventListener("click", () => {
-    if (!selectedFile) return;
-    parseChecklistPdf(selectedFile, { parseBtn, cancelBtn, closeModal });
+  checklistById("checklistChooseAnother").addEventListener("click", showChecklistPicker);
+  document.querySelectorAll('input[name="checklistKind"]').forEach((radio) => radio.addEventListener("change", updateChecklistKind));
+  checklistById("checklistSetName").addEventListener("input", updateChecklistSaveSummary);
+  checklistById("checklistInsertSetName").addEventListener("input", updateChecklistSaveSummary);
+
+  const tbody = checklistById("checklistTableBody");
+  tbody.addEventListener("input", flagRowsToCheck);
+  tbody.addEventListener("click", (e) => {
+    const remove = e.target.closest("button");
+    if (!remove) return;
+    const row = remove.closest("tr");
+    (row.nextElementSibling || row.previousElementSibling)?.querySelector("input")?.focus();
+    row.remove();
+    flagRowsToCheck();
   });
-});
+  checklistById("checklistAddRow").addEventListener("click", addChecklistRow);
+  checklistById("checklistShowAll").addEventListener("click", () => setChecklistFilter(false));
+  checklistById("checklistShowCheck").addEventListener("click", () => setChecklistFilter(true));
+  checklistById("cmsSubmitButton").addEventListener("click", saveChecklist);
 
-function handleFileSelected(file, fileNameEl, parseBtn) {
-  hideModalFeedback();
-
-  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-    showModalFeedback("Please select a PDF file.", "error");
-    selectedFile = null;
-    parseBtn.disabled = true;
-    return;
-  }
-
-  selectedFile = file;
-  fileNameEl.textContent = file.name;
-  parseBtn.disabled = false;
+  initChecklistSetTypeahead();
+  applyChecklistPrefill();
+  updateChecklistKind();
+  fetchChecklistGroups().then(updateChecklistSaveSummary).catch((error) => console.log("Checklist groups error:", error));
 }
 
-function showModalFeedback(msg, type) {
-  const feedbackEl = document.getElementById("checklistModalFeedback");
-  feedbackEl.textContent = msg;
-  feedbackEl.className = `bulk-feedback ${type}`;
-  feedbackEl.style.display = "block";
+function applyChecklistPrefill() {
+  const params = new URLSearchParams(location.search);
+  const set = params.get("set");
+  if (!set) return;
+  const group = params.has("group") ? params.get("group") : null;
+  checklistPrefill = { set, group, type: params.get("type") || (group ? "insertSet" : "main") };
+
+  const note = checklistById("checklistReplaceNote");
+  note.textContent = group === null
+    ? `Adding a group to ${set}.`
+    : `Replacing ${group ? `the ${group} group` : "the main set"} of ${set}. Saving swaps its cards for the ones in your PDF.`;
+  note.hidden = false;
 }
 
-function hideModalFeedback() {
-  const feedbackEl = document.getElementById("checklistModalFeedback");
-  feedbackEl.style.display = "none";
-  feedbackEl.className = "bulk-feedback";
+// The step list: earlier steps are done, `step` is current (1 pick, 2 check, 3 save; 4 = all done).
+function setUploadStep(step) {
+  ["stepPick", "stepCheck", "stepSave"].forEach((id, i) => {
+    const li = checklistById(id);
+    li.classList.toggle("is-done", i + 1 < step);
+    li.querySelector("span").hidden = i + 1 >= step;
+    if (i + 1 === step) li.setAttribute("aria-current", "step");
+    else li.removeAttribute("aria-current");
+  });
+}
+
+function showChecklistPicker() {
+  checklistById("checklistCheckSection").hidden = true;
+  checklistById("checklistPickSection").hidden = false;
+  checklistById("checklistPickStatus").textContent = "";
+  setUploadStep(1);
+  checklistById("checklistFileInput").focus();
 }
 
 function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      // reader.result is a data: URL ("data:application/pdf;base64,....") -
-      // strip everything up to and including the comma
-      const base64 = reader.result.split(",")[1];
-      resolve(base64);
-    };
+    // reader.result is a data: URL ("data:application/pdf;base64,...."): keep what's after the comma
+    reader.onload = () => resolve(reader.result.split(",")[1]);
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
 }
 
-function setChecklistStatus(message, isError) {
-  const statusDiv = document.getElementById("checklistStatus");
-  statusDiv.textContent = message;
-  statusDiv.style.color = isError ? "rgb(150, 30, 30)" : "rgb(7, 62, 126)";
+async function handleChecklistFile(file) {
+  const status = checklistById("checklistPickStatus");
+  const fileInput = checklistById("checklistFileInput");
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    status.textContent = "Please choose a PDF file.";
+    return;
+  }
+
+  status.textContent = "Reading the PDF…";
+  fileInput.disabled = true;
+  try {
+    const fileContent = await readFileAsBase64(file);
+    const token = await getAuthToken();
+    const response = await fetch(PARSE_CHECKLIST_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": token },
+      body: JSON.stringify({ fileName: file.name, fileContent })
+    });
+
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      status.textContent = "Unexpected server response.";
+      return;
+    }
+    if (!response.ok) {
+      status.textContent = data.error || "Failed to read the PDF.";
+      return;
+    }
+    if (!data.cards?.length) {
+      status.textContent = "No card lines were recognised in this PDF. Its card-number format may not be supported yet.";
+      return;
+    }
+    showChecklistCards(file.name, data);
+  } catch (error) {
+    console.log("Parse error:", error);
+    status.textContent = "Network error reading the PDF.";
+  } finally {
+    fileInput.disabled = false;
+    fileInput.value = "";
+  }
+}
+
+function showChecklistCards(fileName, data) {
+  const insertSetName = checklistPrefill?.group ?? data.insertSetName ?? "";
+  const kind = checklistPrefill?.group != null ? checklistPrefill.type : insertSetName ? "insertSet" : "main";
+  checklistById("checklistSetName").value = checklistPrefill?.set ?? data.setName ?? "";
+  checklistById("checklistInsertSetName").value = insertSetName;
+  document.querySelector(`input[name="checklistKind"][value="${kind}"]`).checked = true;
+  checklistSkippedCount = data.skippedDuplicates?.length || 0;
+
+  const tbody = checklistById("checklistTableBody");
+  tbody.replaceChildren(...data.cards.map(buildChecklistRow));
+  checklistShowOnlyCheck = false;
+
+  const heading = checklistById("checklistFileName");
+  heading.textContent = fileName;
+  heading.tabIndex = -1;
+  checklistById("checklistPickStatus").textContent = "";
+  checklistById("checklistPickSection").hidden = true;
+  checklistById("checklistCheckSection").hidden = false;
+  setUploadStep(2);
+  updateChecklistKind();
+  flagRowsToCheck();
+  setChecklistFilter(false);
+  heading.focus();
+}
+
+function checklistCellInput(className, label, value) {
+  const td = document.createElement("td");
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = className;
+  input.setAttribute("aria-label", label);
+  input.value = value || "";
+  td.append(input);
+  return td;
 }
 
 function buildChecklistRow(card) {
   const tr = document.createElement("tr");
-
-  const numTd = document.createElement("td");
-  numTd.className = "checklist-num-col";
-  numTd.innerHTML = `<input type="text" class="checklist-cardnumber-input" value="${escapeAttr(card.cardNumber || "")}">`;
-
-  const nameTd = document.createElement("td");
-  nameTd.innerHTML = `<input type="text" class="checklist-playername-input" value="${escapeAttr(card.playerName || "")}">`;
-
-  const notesTd = document.createElement("td");
-  notesTd.innerHTML = `<input type="text" class="checklist-notes-input" value="${escapeAttr(card.notes || "")}">`;
-
-  const deleteTd = document.createElement("td");
-  const deleteBtn = document.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className = "checklist-row-delete-btn";
-  deleteBtn.innerHTML = "&times;";
-  deleteBtn.title = "Remove this row";
-  deleteBtn.onclick = () => tr.remove();
-  deleteTd.appendChild(deleteBtn);
-
-  tr.append(numTd, nameTd, notesTd, deleteTd);
+  const removeTd = document.createElement("td");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "cms-row-remove";
+  remove.setAttribute("aria-label", "Remove row");
+  remove.textContent = "×";
+  removeTd.append(remove);
+  tr.append(
+    checklistCellInput("checklist-cardnumber-input", "Card number", card.cardNumber),
+    checklistCellInput("checklist-playername-input", "Player name", card.playerName),
+    checklistCellInput("checklist-notes-input", "Notes", card.notes),
+    removeTd
+  );
   return tr;
 }
 
-function escapeAttr(str) {
-  return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-}
-
-function renderChecklistTable(cards) {
-  const tbody = document.getElementById("checklistTableBody");
-  tbody.innerHTML = "";
-  cards.forEach((card) => tbody.appendChild(buildChecklistRow(card)));
-}
-
 function addChecklistRow() {
-  const tbody = document.getElementById("checklistTableBody");
-  tbody.appendChild(buildChecklistRow({ cardNumber: "", playerName: "", notes: "" }));
+  const row = buildChecklistRow({});
+  checklistById("checklistTableBody").append(row);
+  setChecklistFilter(false);
+  row.querySelector("input").focus();
 }
 
-function parseChecklistPdf(file, { parseBtn, cancelBtn, closeModal }) {
-  parseBtn.disabled = true;
-  cancelBtn.disabled = true;
-  parseBtn.textContent = "Parsing...";
-  hideModalFeedback();
+const checklistRowValue = (row, className) => row.querySelector(`.${className}`).value.trim();
 
-  document.getElementById("checklistReviewSection").style.display = "none";
-  setChecklistStatus("", false);
+// Tints rows that need a look: a missing number or name, a repeated number (NNO may repeat),
+// or a digit in a name (not on CL cards). Blank rows are ignored, as they are on save.
+function flagRowsToCheck() {
+  const rows = [...checklistById("checklistTableBody").rows];
+  const numbers = rows.map((row) => checklistRowValue(row, "checklist-cardnumber-input"));
+  const uses = new Map();
+  numbers.forEach((n) => n && uses.set(n, (uses.get(n) || 0) + 1));
 
-  readFileAsBase64(file)
-    .then((fileContent) =>
-      getAuthToken().then((token) =>
-        fetch(PARSE_CHECKLIST_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": token },
-          body: JSON.stringify({ fileName: file.name, fileContent })
-        })
-      )
-    )
-    .then(async (response) => {
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        showModalFeedback("Unexpected server response.", "error");
-        return;
-      }
+  let toCheck = 0;
+  rows.forEach((row, i) => {
+    const name = checklistRowValue(row, "checklist-playername-input");
+    const notes = checklistRowValue(row, "checklist-notes-input");
+    const number = numbers[i];
+    const flag = Boolean(number || name) && (!number || !name ||
+      (uses.get(number) > 1 && number.toUpperCase() !== "NNO") ||
+      (/\d/.test(name) && !/\bCL\b/.test(notes)));
+    row.classList.toggle("is-check", flag);
+    if (flag) toCheck += 1;
+  });
 
-      if (!response.ok) {
-        showModalFeedback(data.error || "Failed to parse PDF.", "error");
-        return;
-      }
+  const cards = collectChecklistRows();
+  const rookies = cards.filter((card) => /\bRC\b/.test(card.notes)).length;
+  checklistById("checklistShowAll").textContent = `All ${cards.length}`;
+  checklistById("checklistShowCheck").textContent = `To check · ${toCheck}`;
+  const skipped = checklistSkippedCount ? ` · ${checklistSkippedCount} repeated line${checklistSkippedCount === 1 ? "" : "s"} skipped` : "";
+  checklistById("checklistFileSummary").textContent =
+    `${cards.length} cards found · ${rookies} marked RC · ${toCheck} to check${skipped}`;
+  updateChecklistSaveSummary();
+}
 
-      if (!data.cards?.length) {
-        showModalFeedback("No card lines were recognised in this PDF - its card-number format may not be supported yet.", "error");
-        return;
-      }
+// Only re-filters when a pill is pressed, so a row being fixed doesn't vanish mid-edit.
+function setChecklistFilter(onlyCheck) {
+  checklistShowOnlyCheck = onlyCheck;
+  checklistById("checklistShowAll").setAttribute("aria-pressed", String(!onlyCheck));
+  checklistById("checklistShowCheck").setAttribute("aria-pressed", String(onlyCheck));
+  let shown = 0;
+  [...checklistById("checklistTableBody").rows].forEach((row) => {
+    row.hidden = onlyCheck && !row.classList.contains("is-check");
+    if (!row.hidden) shown += 1;
+  });
+  checklistById("checklistNoneToCheck").hidden = !(onlyCheck && shown === 0);
+}
 
-      document.getElementById("checklistSetName").value = data.setName || "";
-      document.getElementById("checklistInsertSetName").value = data.insertSetName || "";
-      document.getElementById("checklistExtendedSet").checked = false;
-      renderChecklistTable(data.cards);
-      document.getElementById("checklistReviewSection").style.display = "block";
+function updateChecklistKind() {
+  const kind = checklistKind();
+  const text = CHECKLIST_KIND_TEXT[kind];
+  const input = checklistById("checklistInsertSetName");
+  input.disabled = kind === "main";
+  input.placeholder = text.placeholder;
+  checklistById("checklistGroupLabel").textContent = text.label;
+  checklistById("checklistGroupHint").textContent = text.hint;
+  updateChecklistSaveSummary();
+}
 
-      let statusMsg = `Parsed ${data.cards.length} cards. Review below, then save.`;
-      if (data.skippedDuplicates?.length > 0) {
-        statusMsg += ` (Skipped ${data.skippedDuplicates.length} duplicate-numbered line(s) - check the source PDF if that's unexpected.)`;
-      }
-      setChecklistStatus(statusMsg, false);
-      closeModal();
-    })
-    .catch((error) => {
-      console.log("Parse error:", error);
-      showModalFeedback("Network error parsing the PDF.", "error");
-    })
-    .finally(() => {
-      parseBtn.disabled = false;
-      cancelBtn.disabled = false;
-      parseBtn.textContent = "Parse";
-    });
+// What Save will do, including how many cards it replaces when the group already exists.
+function updateChecklistSaveSummary() {
+  const summary = checklistById("checklistSaveSummary");
+  const setName = checklistById("checklistSetName").value.trim();
+  const kind = checklistKind();
+  const group = kind === "main" ? "" : checklistById("checklistInsertSetName").value.trim();
+  const count = collectChecklistRows().length;
+  const cards = `${count} card${count === 1 ? "" : "s"}`;
+  const kindWord = kind === "extendedSet" ? "extended" : "insert";
+  if (!setName || (kind !== "main" && !group)) {
+    summary.textContent = setName ? `Add the ${kindWord} set's name to save.` : "Add a set name to save.";
+    return;
+  }
+  const target = kind === "main" ? `the main set of ${setName}` : `the ${kindWord} set "${group}" of ${setName}`;
+  const existing = checklistSets.find((s) => s.setName === setName)?.groups.find((g) => g.insertSetName === group);
+  summary.textContent = existing
+    ? `Replaces the ${existing.count} cards in ${target} with ${cards}.`
+    : `Saves ${cards} to ${target}.`;
 }
 
 function collectChecklistRows() {
-  const rows = document.querySelectorAll("#checklistTableBody tr");
   const cards = [];
-  rows.forEach((row) => {
-    const cardNumber = row.querySelector(".checklist-cardnumber-input").value.trim();
-    const playerName = row.querySelector(".checklist-playername-input").value.trim();
-    const notes = row.querySelector(".checklist-notes-input").value.trim();
-    if (cardNumber || playerName) {
-      cards.push({ cardNumber, playerName, notes });
-    }
+  checklistById("checklistTableBody").querySelectorAll("tr").forEach((row) => {
+    const cardNumber = checklistRowValue(row, "checklist-cardnumber-input");
+    const playerName = checklistRowValue(row, "checklist-playername-input");
+    const notes = checklistRowValue(row, "checklist-notes-input");
+    if (cardNumber || playerName) cards.push({ cardNumber, playerName, notes });
   });
   return cards;
 }
 
 async function saveChecklist() {
-  const setName = document.getElementById("checklistSetName").value.trim();
+  const setNameInput = checklistById("checklistSetName");
+  const setName = setNameInput.value.trim();
   if (!setName) {
-    await cmsAlert("Set Name is required.");
-    document.getElementById("checklistSetName").focus();
+    await cmsAlert("Set name is required.");
+    setNameInput.focus();
     return;
   }
 
-  const insertSetName = document.getElementById("checklistInsertSetName").value.trim();
-  const extended = document.getElementById("checklistExtendedSet").checked;
-
-  if (extended && !insertSetName) {
-    await cmsAlert("An Extended Set needs a name - enter it in the Insert / Extended Set Name field.");
-    document.getElementById("checklistInsertSetName").focus();
+  const kind = checklistKind();
+  const groupInput = checklistById("checklistInsertSetName");
+  const insertSetName = kind === "main" ? "" : groupInput.value.trim();
+  if (kind !== "main" && !insertSetName) {
+    await cmsAlert(`An ${kind === "extendedSet" ? "extended" : "insert"} set needs a name.`);
+    groupInput.focus();
     return;
   }
 
@@ -264,174 +323,23 @@ async function saveChecklist() {
     await cmsAlert("At least one card row is required.");
     return;
   }
-
-  const missingRow = cards.find((c) => !c.cardNumber || !c.playerName);
-  if (missingRow) {
-    await cmsAlert("Every row needs both a Card # and a Player Name.");
+  if (cards.some((c) => !c.cardNumber || !c.playerName)) {
+    await cmsAlert("Every row needs both a card number and a player name.");
     return;
   }
 
-  const saveButton = document.getElementById("cmsSubmitButton");
-  saveButton.style.backgroundColor = "#36a5e6";
-  saveButton.innerHTML = "Saving...";
-
-  getAuthToken()
-    .then((token) =>
-      fetch(SAVE_CHECKLIST_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": token },
-        body: JSON.stringify({ setName, insertSetName, extended, cards })
-      })
-    )
-    .then(async (response) => {
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        await cmsAlert("Unexpected server response.");
-        return;
-      }
-
-      if (!response.ok) {
-        await cmsAlert(data.error || "Failed to save checklist.");
-        return;
-      }
-
-      await cmsAlert(data.message || "Saved.");
-      window.location.href = "/cms/uploadChecklist.html";
-    })
-    .catch(async (error) => {
-      console.log("Save error:", error);
-      await cmsAlert("Network error saving the checklist.");
-    })
-    .finally(() => {
-      saveButton.style.backgroundColor = "rgb(2, 70, 153)";
-      saveButton.innerHTML = "Save to DynamoDB";
-    });
-}
-
-// --- Delete an existing checklist group -------------------------------
-// A set's rows are split into groups by insertSetName (the DynamoDB
-// sort-key prefix), so a group has to be picked before it can be
-// deleted. Reuses the public getChecklistBySetName read - no auth, and
-// no new endpoint needed just to list what's there.
-
-const CHECKLIST_READ_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev";
-
-const MAIN_SET_LABEL = "Main set";
-
-function setDeleteStatus(message) {
-  const el = document.getElementById("checklistDeleteStatus");
-  if (el) el.textContent = message;
-}
-
-// setName -> Map(insertSetName -> { count, extended }). Each set is read once per
-// page load; deletes edit this copy, since a re-read can come back stale.
-const checklistGroupsBySet = new Map();
-
-async function loadChecklistGroups() {
-  const setName = document.getElementById("checklistDeleteSetName").value.trim();
-  document.getElementById("checklistDeleteList").innerHTML = "";
-
-  if (!setName) {
-    await cmsAlert("Enter the Set Name whose checklist you want to manage.");
-    document.getElementById("checklistDeleteSetName").focus();
-    return;
-  }
-
-  if (checklistGroupsBySet.has(setName)) {
-    renderChecklistGroups(setName);
-    return;
-  }
-
-  setDeleteStatus("Loading...");
-  try {
-    // "reload" skips the endpoint's 30-min browser cache for this one read.
-    const response = await fetch(`${CHECKLIST_READ_URL}?setName=${encodeURIComponent(setName)}`, { cache: "reload" });
-    if (!response.ok) throw new Error(`status ${response.status}`);
-    const data = await response.json();
-    const items = Array.isArray(data) ? data : data.Items || data.items || [];
-
-    if (items.length === 0) {
-      setDeleteStatus(`No checklist found for "${setName}". Check the spelling - it has to match exactly.`);
-      return;
-    }
-
-    // Group by insertSetName; "" is the main set.
-    const groups = new Map();
-    items.forEach((item) => {
-      const key = item.insertSetName || "";
-      const group = groups.get(key) || { count: 0, extended: item.type === "extendedSet" };
-      group.count += 1;
-      groups.set(key, group);
-    });
-    checklistGroupsBySet.set(setName, groups);
-    renderChecklistGroups(setName);
-  } catch (error) {
-    console.log("Load checklist groups error:", error);
-    setDeleteStatus("Could not load that set's checklist.");
-  }
-}
-
-function renderChecklistGroups(setName) {
-  const list = document.getElementById("checklistDeleteList");
-  const groups = checklistGroupsBySet.get(setName);
-  list.innerHTML = "";
-
-  if (groups.size === 0) {
-    setDeleteStatus(`No checklists left for "${setName}".`);
-    return;
-  }
-
-  setDeleteStatus(`Found ${groups.size} Checklist${groups.size === 1 ? "" : "s"} for the ${setName} set`);
-  [...groups.keys()].sort().forEach((insertSetName) => {
-    list.appendChild(buildChecklistGroupRow(setName, insertSetName, groups.get(insertSetName)));
-  });
-}
-
-function buildChecklistGroupRow(setName, insertSetName, { count, extended }) {
-  const row = document.createElement("div");
-  row.className = "checklist-delete-row";
-
-  const label = document.createElement("span");
-  const kind = extended ? " (extended set)" : "";
-  label.textContent = `${insertSetName || MAIN_SET_LABEL}${kind} - ${count} card${count === 1 ? "" : "s"}`;
-
-  // setName routinely contains apostrophes ("McDonald's ..."), so the
-  // values ride on data-* attributes rather than an interpolated
-  // onclick string - same reason wax.js's checklist link does it.
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "input-button delete-btn";
-  button.textContent = "Delete";
-  button.dataset.setName = setName;
-  button.dataset.insertSetName = insertSetName;
-  button.addEventListener("click", () => deleteChecklistGroup(button));
-
-  row.appendChild(label);
-  row.appendChild(button);
-  return row;
-}
-
-async function deleteChecklistGroup(button) {
-  const setName = button.dataset.setName;
-  const insertSetName = button.dataset.insertSetName;
-  const groupLabel = insertSetName ? `"${insertSetName}"` : "main";
-
-  const ok = await cmsConfirm(
-    `Delete the ${groupLabel} checklist from the ${setName} set? This cannot be undone!`
-  );
-  if (!ok) return;
-
-  button.disabled = true;
-  button.textContent = "Deleting...";
+  const extended = kind === "extendedSet";
+  const saveButton = checklistById("cmsSubmitButton");
+  saveButton.disabled = true;
+  saveButton.textContent = "Saving…";
+  setUploadStep(3);
 
   try {
     const token = await getAuthToken();
     const response = await fetch(SAVE_CHECKLIST_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": token },
-      body: JSON.stringify({ setName, insertSetName, cards: [], confirmDelete: true })
+      body: JSON.stringify({ setName, insertSetName, extended, cards })
     });
 
     let data;
@@ -441,38 +349,31 @@ async function deleteChecklistGroup(button) {
       await cmsAlert("Unexpected server response.");
       return;
     }
-
     if (!response.ok) {
-      await cmsAlert(data.error || "Failed to delete the checklist.");
+      await cmsAlert(data.error || "Failed to save the checklist.");
       return;
     }
 
-    const groups = checklistGroupsBySet.get(setName);
-    groups.delete(insertSetName);
-    if (groups.size === 0) removeFromSetNameIndex(setName);
-    renderChecklistGroups(setName);
-    await cmsAlert(data.message || "Checklist deleted.");
+    setUploadStep(4);
+    await cmsAlert(data.message || "Saved.");
+    window.location.href = "/cms/checklists.html";
   } catch (error) {
-    console.log("Delete checklist error:", error);
-    await cmsAlert("Network error deleting the checklist.");
+    console.log("Save error:", error);
+    await cmsAlert("Network error saving the checklist.");
   } finally {
-    button.disabled = false;
-    button.textContent = "Delete";
+    saveButton.disabled = false;
+    saveButton.textContent = "Save checklist";
+    if (!checklistById("stepSave").classList.contains("is-done")) setUploadStep(2);
   }
 }
 
-// --- Set Name type-ahead on the delete field ---
-// Same shape as playerSearch.js's type-ahead, kept as its own copy here
-// deliberately rather than shared, so the live public Player Search page
-// isn't touched. Index = card sets that have a checklist to manage.
+// --- Set name type-ahead: sets with a checklist or a review (live or draft) ---
 
-const CARD_SETS_URL = "https://tx7romovbd.execute-api.us-east-2.amazonaws.com/dev";
-const STAGED_CARD_SETS_URL = "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev";
+let checklistSetNameIndexPromise = null;
+let setNameSuggestions = [];
+let activeSetNameIndex = -1;
 
-let cardSetNameIndexPromise = null;
-
-// These endpoints' response shape has drifted over time, so unwrap all
-// four forms the CMS already handles - see cmsCardSet.js.
+// These endpoints' response shape has drifted over time, so unwrap all four forms (see cmsCardSet.js).
 function unwrapCardSets(data) {
   if (Array.isArray(data)) return data;
   if (typeof data.body === "string") {
@@ -488,85 +389,52 @@ function unwrapCardSets(data) {
   return [];
 }
 
-async function fetchSetNamesWithChecklist(url) {
+async function fetchReviewSetNames(url) {
   const token = await getAuthToken();
   const response = await fetch(url, { headers: { "Authorization": token } });
   if (!response.ok) throw new Error(`status ${response.status}`);
-  return unwrapCardSets(await response.json())
-    .filter((set) => set.hasChecklist && set.setName)
-    .map((set) => set.setName);
+  return unwrapCardSets(await response.json()).map((set) => set.setName).filter(Boolean);
 }
 
-// Built once per page load, in memory only - unlike the public player
-// index there's no reason to persist a CMS-auth'd list to localStorage.
-// A failed fetch nulls the promise so the next keystroke can retry.
-function loadCardSetNameIndex() {
-  if (!cardSetNameIndexPromise) {
-    cardSetNameIndexPromise = Promise.allSettled([
-      fetchSetNamesWithChecklist(CARD_SETS_URL),
-      fetchSetNamesWithChecklist(STAGED_CARD_SETS_URL)
-    ]).then((results) => {
-      results.filter((r) => r.status === "rejected")
-        .forEach((r) => console.log("Card set name index fetch failed:", r.reason));
-
-      const names = results.flatMap((r) => r.status === "fulfilled" ? r.value : []);
-      if (names.length === 0) cardSetNameIndexPromise = null;
-      return [...new Set(names)].sort();
-    });
-  }
-  return cardSetNameIndexPromise;
-}
-
-// A set whose last group was deleted has nothing left to manage, so it
-// drops out of the suggestions (only if the index has been built yet).
-function removeFromSetNameIndex(setName) {
-  if (!cardSetNameIndexPromise) return;
-  cardSetNameIndexPromise.then((names) => {
-    const i = names.indexOf(setName);
-    if (i >= 0) names.splice(i, 1);
+// Built once per page load, in memory only. A load with no names clears the promise so the next keystroke retries.
+function loadChecklistSetNameIndex() {
+  checklistSetNameIndexPromise ||= Promise.allSettled([
+    fetchChecklistGroups().then((sets) => sets.map((set) => set.setName)),
+    fetchReviewSetNames(CARD_SETS_URL),
+    fetchReviewSetNames(STAGED_CARD_SETS_URL)
+  ]).then((results) => {
+    results.filter((r) => r.status === "rejected").forEach((r) => console.log("Set name index fetch failed:", r.reason));
+    const names = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    if (names.length === 0) checklistSetNameIndexPromise = null;
+    return [...new Set(names)].sort();
   });
+  return checklistSetNameIndexPromise;
 }
 
-let setNameSuggestions = [];
-let activeSetNameIndex = -1;
-
-// Built with createElement/textContent rather than innerHTML: set names
-// routinely contain apostrophes, the same reason buildChecklistGroupRow()
-// keeps them out of interpolated markup.
+// Built with textContent: set names routinely contain apostrophes.
 function renderSetNameSuggestions(matches) {
-  const list = document.getElementById("checklistDeleteSuggestions");
+  const list = checklistById("checklistSetSuggestions");
   setNameSuggestions = matches;
   activeSetNameIndex = -1;
-  list.innerHTML = "";
-
-  if (matches.length === 0) {
-    list.style.display = "none";
-    return;
-  }
-
-  matches.forEach((name, i) => {
+  list.replaceChildren(...matches.map((name, i) => {
     const li = document.createElement("li");
     li.className = "checklist-typeahead-suggestion";
     li.setAttribute("role", "option");
     li.id = `checklist-set-suggestion-${i}`;
     li.textContent = name;
-    list.appendChild(li);
-  });
-  list.style.display = "block";
+    return li;
+  }));
+  list.style.display = matches.length ? "block" : "none";
 }
 
 function hideSetNameSuggestions() {
-  const list = document.getElementById("checklistDeleteSuggestions");
-  list.style.display = "none";
-  list.innerHTML = "";
-  setNameSuggestions = [];
-  activeSetNameIndex = -1;
+  renderSetNameSuggestions([]);
 }
 
 function selectSetNameSuggestion(name) {
-  document.getElementById("checklistDeleteSetName").value = name;
+  checklistById("checklistSetName").value = name;
   hideSetNameSuggestions();
-  loadChecklistGroups();
+  updateChecklistSaveSummary();
 }
 
 function moveSetNameActive(delta) {
@@ -575,25 +443,23 @@ function moveSetNameActive(delta) {
   document.querySelectorAll(".checklist-typeahead-suggestion").forEach((el, i) => {
     el.classList.toggle("active", i === activeSetNameIndex);
   });
-  document.getElementById(`checklist-set-suggestion-${activeSetNameIndex}`)?.scrollIntoView({ block: "nearest" });
+  checklistById(`checklist-set-suggestion-${activeSetNameIndex}`)?.scrollIntoView({ block: "nearest" });
 }
 
-async function onDeleteSetNameInput() {
-  const input = document.getElementById("checklistDeleteSetName");
+async function onChecklistSetNameInput() {
+  const input = checklistById("checklistSetName");
   const query = input.value.trim().toLowerCase();
-
   if (query.length < 2) {
     hideSetNameSuggestions();
     return;
   }
 
-  const names = await loadCardSetNameIndex();
-  // The field may have changed while the first index fetch was in
-  // flight - don't render a result for a query that's moved on.
+  const names = await loadChecklistSetNameIndex();
+  // The field may have changed while the index was loading
   if (input.value.trim().toLowerCase() !== query) return;
 
   const matches = names
-    .filter((name) => name.toLowerCase().includes(query))
+    .filter((name) => name.toLowerCase().includes(query) && name.toLowerCase() !== query)
     .sort((a, b) => {
       const aStarts = a.toLowerCase().startsWith(query);
       const bStarts = b.toLowerCase().startsWith(query);
@@ -601,41 +467,27 @@ async function onDeleteSetNameInput() {
       return a.localeCompare(b);
     })
     .slice(0, 8);
-
   renderSetNameSuggestions(matches);
 }
 
-// Its own DOMContentLoaded listener, not the modal's above: that one
-// early-returns when the import link is absent, and this shouldn't
-// depend on the modal being present.
-document.addEventListener("DOMContentLoaded", () => {
-  const input = document.getElementById("checklistDeleteSetName");
-  const list = document.getElementById("checklistDeleteSuggestions");
-  if (!input || !list) return;
+function initChecklistSetTypeahead() {
+  const input = checklistById("checklistSetName");
+  const list = checklistById("checklistSetSuggestions");
 
-  input.addEventListener("input", onDeleteSetNameInput);
-
+  input.addEventListener("input", onChecklistSetNameInput);
   input.addEventListener("keydown", (e) => {
-    // No highlighted suggestion (or no dropdown at all): Enter loads what's typed.
-    if (e.key === "Enter" && (list.style.display === "none" || activeSetNameIndex < 0)) {
-      e.preventDefault();
-      hideSetNameSuggestions();
-      loadChecklistGroups();
-      return;
-    }
-    if (list.style.display === "none") return;
+    if (list.style.display !== "block") return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       moveSetNameActive(1);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       moveSetNameActive(-1);
-    } else if (e.key === "Enter") {
-      if (activeSetNameIndex >= 0) {
-        e.preventDefault();
-        selectSetNameSuggestion(setNameSuggestions[activeSetNameIndex]);
-      }
+    } else if (e.key === "Enter" && activeSetNameIndex >= 0) {
+      e.preventDefault();
+      selectSetNameSuggestion(setNameSuggestions[activeSetNameIndex]);
     } else if (e.key === "Escape") {
+      e.preventDefault(); // a search field's Escape would also clear the text
       hideSetNameSuggestions();
     }
   });
@@ -644,45 +496,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const li = e.target.closest(".checklist-typeahead-suggestion");
     if (li) selectSetNameSuggestion(li.textContent);
   });
-
   document.addEventListener("click", (e) => {
-    if (list.style.display !== "none" && !input.contains(e.target) && !list.contains(e.target)) {
-      hideSetNameSuggestions();
-    }
+    if (!input.contains(e.target) && !list.contains(e.target)) hideSetNameSuggestions();
   });
-});
-
-// --- Delete Checklist modal - same .bulk-* design/behaviour as the upload modal ---
-// Its own DOMContentLoaded listener so neither modal depends on the other
-// being on the page.
-document.addEventListener("DOMContentLoaded", () => {
-  const deleteLink = document.getElementById("checklistDeleteLink");
-  const overlay = document.getElementById("checklistDeleteOverlay");
-  if (!deleteLink || !overlay) return;
-
-  const input = document.getElementById("checklistDeleteSetName");
-
-  function resetDeleteModal() {
-    input.value = "";
-    setDeleteStatus("");
-    document.getElementById("checklistDeleteList").innerHTML = "";
-    hideSetNameSuggestions();
-  }
-
-  function closeDeleteModal() {
-    overlay.style.display = "none";
-    resetDeleteModal();
-  }
-
-  deleteLink.addEventListener("click", (e) => {
-    e.preventDefault();
-    resetDeleteModal();
-    overlay.style.display = "flex";
-    input.focus();
-  });
-
-  document.getElementById("checklistDeleteCloseBtn").addEventListener("click", closeDeleteModal);
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeDeleteModal();
-  });
-});
+}

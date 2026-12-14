@@ -223,6 +223,30 @@ export const handler = async (event) => {
       };
     }
 
+    // CMS Checklists list (?groups=1): every set with its groups and card
+    // counts, plus the linked review's setID (null when there's no review).
+    if (event?.queryStringParameters?.groups === "1") {
+      const sets = await scanAllChecklistGroups();
+      const list = [];
+      for (const [setName, groups] of sets) {
+        const cardsEntries = await getCardsEntriesForSet(setName);
+        list.push({
+          setName,
+          setID: cardsEntries[0]?.setID ?? null,
+          groups: [...groups]
+            .map(([insertSetName, { type, count }]) => ({ insertSetName, type, count }))
+            .sort((a, b) => a.insertSetName.localeCompare(b.insertSetName))
+        });
+      }
+      list.sort((a, b) => a.setName.localeCompare(b.setName));
+
+      return {
+        statusCode: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ sets: list })
+      };
+    }
+
     const rawQuery = event?.queryStringParameters?.q?.trim();
 
     if (!rawQuery || rawQuery.length < 2) {

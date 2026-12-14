@@ -1761,6 +1761,130 @@ body:has(.cms-shell) {
   padding: 8px 14px;
 }
 
+.cms-list-intro {
+  margin: 0;
+  max-width: 720px;
+  font-size: 15px;
+  color: var(--color-byline);
+}
+
+/* Checklists list (cms/checklists.html): its own column widths, set name over a small status line */
+.cms-list-table-checklists thead th:nth-child(1) { width: 34%; }
+.cms-list-table-checklists thead th:nth-child(2) { width: 36%; }
+.cms-list-table-checklists thead th:nth-child(3) { width: 12%; }
+.cms-list-table-checklists thead th:nth-child(4) { width: 18%; }
+
+.cms-list-table-checklists :is(th, td) {
+  vertical-align: top;
+}
+
+.cms-list-table-checklists tbody th {
+  font-weight: 600;
+}
+
+.cms-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cms-list-sub {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-byline);
+}
+
+/* A set's groups as chips: main set tinted, insert set outlined, extended set dashed */
+.cms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cms-chip {
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.cms-chip-main {
+  background-color: var(--color-page-bg);
+}
+
+.cms-chip-insertSet {
+  border-color: var(--color-grey-light);
+}
+
+.cms-chip-extendedSet {
+  border: 1px dashed var(--color-input-border);
+}
+
+.cms-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.cms-open-btn[aria-expanded="true"] {
+  font-weight: 700;
+}
+
+/* The opened set's groups, in a tinted row under it (also beats the row hover tint) */
+.cms-list-table tbody tr.cms-list-detail > td {
+  padding-top: 4px;
+  background-color: color-mix(in srgb, var(--color-page-bg) 30%, var(--color-white));
+}
+
+.cms-group-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.cms-group-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-nav-shelf);
+}
+
+.cms-group-list li:last-child {
+  border-bottom: none;
+}
+
+/* A small outlined red button (Delete a checklist group) */
+.cms-btn-danger {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-red);
+  border-radius: 8px;
+  background-color: var(--color-white);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-red);
+  cursor: pointer;
+}
+
+.cms-btn-danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-red) 8%, var(--color-white));
+}
+
+.cms-btn-danger:focus-visible {
+  outline: 2px solid var(--color-red);
+  outline-offset: 2px;
+}
+
+.cms-btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* CMS edit forms (createCardSet.html and setEdit.html first): breadcrumb, heading, then a main
    column of sections beside a column of cards that drops below it when the window is narrow. */
 .cms-form {
@@ -1909,7 +2033,7 @@ body:has(.cms-shell) {
   overflow: hidden;
 }
 
-.cms-field input[readonly] {
+.cms-field input:is([readonly], :disabled) {
   border-color: var(--color-grey-light);
   background-color: var(--color-surface-muted);
   color: var(--color-grey-dark);
@@ -2137,6 +2261,286 @@ body:has(.cms-shell) {
   font-size: 13px;
   color: var(--color-byline);
   overflow-wrap: anywhere;
+}
+
+/* New checklist (cms/uploadChecklist.html). A class's display would beat the hidden attribute, so restore it. */
+.cms-form [hidden] {
+  display: none;
+}
+
+.cms-field-narrow {
+  max-width: 560px;
+}
+
+.cms-form-status {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-text-dark);
+}
+
+/* The steps: done ones tinted with a tick (empty alt text, so it isn't read out), the current one filled */
+.cms-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.cms-steps li {
+  padding: 6px 14px;
+  border: 1px solid var(--btn-secondary-border);
+  border-radius: 20px;
+  color: var(--color-byline);
+}
+
+.cms-steps li.is-done {
+  border-color: transparent;
+  background-color: var(--color-page-bg);
+  color: var(--color-text-dark);
+}
+
+.cms-steps li.is-done::before {
+  content: "✓ ";
+  content: "✓ " / "";
+}
+
+.cms-steps li[aria-current="step"] {
+  border-color: var(--color-button);
+  background-color: var(--color-button);
+  color: var(--color-white);
+}
+
+/* The PDF drop zone: the whole dashed box is the file input's label; the input stays focusable */
+.cms-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 20px;
+  border: 2px dashed var(--color-input-border);
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--color-page-bg) 30%, var(--color-white));
+  text-align: center;
+  font-size: 16px;
+  color: var(--color-text-dark);
+  cursor: pointer;
+}
+
+.cms-drop:hover,
+.cms-drop.is-dragover {
+  background-color: var(--color-page-bg);
+}
+
+.cms-drop:has(input:focus-visible) {
+  outline: 2px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+.cms-drop:has(input:disabled) {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.cms-drop input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cms-drop svg,
+.cms-filebar svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: var(--color-button);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cms-drop-link {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.cms-drop small {
+  max-width: 520px;
+  font-size: 13px;
+  color: var(--color-byline);
+}
+
+.cms-upload-check {
+  display: grid;
+  gap: 28px;
+}
+
+/* The parsed file: name, counts and "Choose another PDF" */
+.cms-filebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--color-page-bg) 30%, var(--color-white));
+}
+
+.cms-filebar > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.cms-filebar h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* Focus lands on this heading by script after a parse (tabindex -1); it isn't a control, so no ring */
+.cms-filebar h2:focus {
+  outline: none;
+}
+
+.cms-filebar p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-byline);
+}
+
+.cms-filebar .input-button {
+  margin: 0;
+  padding: 8px 14px;
+}
+
+/* The cards: the table scrolls in its own box under a header that stays put. The header's
+   line is a shadow, because a collapsed table's border scrolls away from a sticky cell. */
+.cms-cards-scroll {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 10px;
+}
+
+.cms-cards-table {
+  width: 100%;
+  font-size: 16px;
+  text-align: left;
+}
+
+.cms-cards-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 12px;
+  background-color: var(--color-white);
+  box-shadow: inset 0 -1px var(--color-nav-shelf);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--color-byline);
+}
+
+.cms-cards-table th:nth-child(1) { width: 14%; }
+.cms-cards-table th:nth-child(2) { width: 48%; }
+.cms-cards-table th:nth-child(3) { width: 30%; }
+.cms-cards-table th:nth-child(4) { width: 8%; }
+
+.cms-cards-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--color-nav-shelf);
+}
+
+.cms-cards-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Cells read as text until hovered or focused; td input outranks the global input[type=text] rule */
+.cms-cards-table td input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: transparent;
+  font: inherit;
+  color: var(--color-text);
+}
+
+.cms-cards-table td input:is(:hover, :focus) {
+  border-color: var(--color-input-border);
+  background-color: var(--color-white);
+}
+
+/* A row that needs a look (flagRowsToCheck(), checklistUpload.js) */
+.cms-cards-table tr.is-check td {
+  background-color: color-mix(in srgb, var(--color-starburst) 22%, var(--color-white));
+}
+
+.cms-row-remove {
+  min-width: 32px;
+  min-height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-red);
+  cursor: pointer;
+}
+
+.cms-row-remove:hover {
+  background-color: color-mix(in srgb, var(--color-red) 8%, var(--color-white));
+}
+
+.cms-add-row {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px dashed var(--color-input-border);
+  border-radius: 10px;
+  background-color: var(--color-white);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text-dark);
+  cursor: pointer;
+}
+
+.cms-add-row:hover {
+  background-color: var(--color-page-bg);
+}
+
+/* Save bar: what Save will do, then Cancel and Save */
+.cms-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-nav-shelf);
+}
+
+.cms-form-foot p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-byline);
+}
+
+.cms-form-foot .input-button {
+  margin: 0;
+}
+
+.cms-form-foot a.input-button:is(:link, :visited) {
+  color: var(--color-text-dark);
+  text-decoration: none;
 }
 
 /* The card set Preview dialog: header, editor toolbar, the review in a white frame on grey, footnote */
@@ -3899,52 +4303,7 @@ body:has(.site-footer) {
   width:400px;
 }
 
-/* Checklist upload/review (cms/uploadChecklist.html) */
-.checklist-trigger-row {
-  padding-left: 8px;
-}
-
-#checklistImportLink,
-#checklistDeleteLink {
-  color: white;
-  padding: 6px 14px;
-  font-size: 14px;
-}
-
-#checklistDeleteLink {
-  margin-left: 8px;
-}
-
-.checklist-button-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.checklist-add-row-btn {
-  background-color: var(--color-link);
-}
-
-/* Delete Checklist modal on cms/uploadChecklist.html (.bulk-* chrome) - one
-   row per stored group (main set + each insert set), built by
-   buildChecklistGroupRow() in checklistUpload.js. */
-/* ID-scoped so it beats the global input[type=text] rule (0,1,1), which
-   otherwise wins over a bare class and forces width:450px/margin:8px 0.
-   display:block + margin:0 keep the type-ahead dropdown flush below. */
-#checklistDeleteOverlay .checklist-delete-input {
-  display: block;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-size: 16px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-input-border);
-  border-radius: 3px;
-  box-sizing: border-box;
-}
-
+/* CMS type-ahead fields (checklist set name, wax packs) */
 /* Anchors the dropdown's top:100% to the input. The bottom margin sits here
    rather than on the input so it can't push the dropdown off. */
 .checklist-typeahead-wrap {
@@ -3981,82 +4340,6 @@ body:has(.site-footer) {
 .checklist-typeahead-suggestion:hover,
 .checklist-typeahead-suggestion.active {
   background-color: var(--color-page-bg);
-}
-
-/* Real sets run to 8-12 groups: scroll the list, not the modal, so the
-   Close/Load row never leaves the screen. The type-ahead dropdown is a
-   sibling of this list, so the scroll container can't clip it. */
-#checklistDeleteList {
-  max-height: 280px;
-  overflow-y: auto;
-}
-
-.checklist-delete-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--color-input-border);
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-size: 16px;
-}
-
-.checklist-page-content {
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  max-width: 700px;
-  padding-left: 8px;
-}
-
-.checklist-status-msg {
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-size: 16px;
-  max-width: 900px;
-  margin-top: 28px;
-  color: rgb(7, 62, 126);
-}
-
-.checklist-review-table {
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-size: 15px;
-  width: 100%;
-  border-collapse: collapse;
-  margin: 20px 0;
-}
-
-.checklist-review-table th {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 2px solid var(--color-input-border);
-  color: var(--color-text-dark);
-}
-
-.checklist-review-table td {
-  padding: 4px 6px;
-  border-bottom: 1px solid rgba(85, 174, 233, 0.3);
-}
-
-.checklist-review-table input[type="text"] {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-size: 15px;
-  padding: 4px 6px;
-  border: 1px solid var(--color-input-border);
-  border-radius: 3px;
-}
-
-.checklist-review-table td.checklist-num-col input {
-  width: 5em;
-}
-
-.checklist-row-delete-btn {
-  background: none;
-  border: none;
-  color: rgb(180, 40, 40);
-  font-size: 18px;
-  cursor: pointer;
-  padding: 0 6px;
 }
 
 /* cmsAlert() modal (scripts/cmsAlert.js) - a styled replacement for the
