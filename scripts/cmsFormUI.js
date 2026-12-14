@@ -39,7 +39,7 @@ function reviewStarterHtml() {
 // The starter's own text, so createCardSet() can refuse a body nobody has written in yet.
 let reviewStarterText = null;
 
-function initTinyEditor(selector = '#postBody', { cardImageBlocks = false, reviewStarter = false } = {}) {
+function initTinyEditor(selector = '#postBody', { cardImageBlocks = false, reviewStarter = false, width = 1000 } = {}) {
   // Card set pages swap the native image button/plugin for the two
   // custom ones above - no reason to offer both ways to insert an image.
   // (No 'noneditable' plugin needed - it 404s on this TinyMCE 8 build/
@@ -56,7 +56,7 @@ function initTinyEditor(selector = '#postBody', { cardImageBlocks = false, revie
     selector: selector,
     plugins: plugins,
     toolbar: toolbar,
-    width: 1000,
+    width,
     browser_spellcheck: true,
     // Right-click opens the browser's own menu (spelling suggestions)
     // instead of TinyMCE's link/image menu - those stay on the toolbar.
@@ -251,10 +251,12 @@ async function cmsCancelEdit(redirectTo) {
 
 //************* Helper functions to change CMS Submit state *************
 
-    // Change the submit button colour & text on Submit
+    // Change the submit button colour & text on Submit, remembering its own label for the reset
     function cmsButtonSubmit() {
-        document.getElementById('cmsSubmitButton').style.backgroundColor = "#36a5e6";
-        document.getElementById('cmsSubmitButton').innerHTML = "Crossing Fingers...";
+        const button = document.getElementById('cmsSubmitButton');
+        button.dataset.label ||= button.innerHTML.trim();
+        button.style.backgroundColor = "#36a5e6";
+        button.innerHTML = "Crossing Fingers...";
     }
 
     // Post-Submit - change the CREATE submit button colour & text back to initial state
@@ -263,18 +265,14 @@ async function cmsCancelEdit(redirectTo) {
     }
 
     function changeMeBack(){
-        document.getElementById('cmsSubmitButton').style.backgroundColor = "#256386";
-        document.getElementById('cmsSubmitButton').innerHTML = "Submit Post";
+        const button = document.getElementById('cmsSubmitButton');
+        button.style.backgroundColor = "";
+        button.innerHTML = button.dataset.label;
     }
 
     // Post-Submit - change the UPDATE submit button colour & text back to initial state,
     function cmsUpdateButtonReset() {
-        setTimeout(changeMeBackUpdate, 1500);
-    }
-
-    function changeMeBackUpdate(){
-        document.getElementById('cmsSubmitButton').style.backgroundColor = "#256386";
-        document.getElementById('cmsSubmitButton').innerHTML = "Update Post";
+        setTimeout(changeMeBack, 1500);
     }
 
 // --- SEO "Generate" buttons (createCardSet.html / setEdit.html) ---
@@ -349,16 +347,16 @@ function buildSeoSlug() {
 // The slug becomes the review's address (/reviews/<slug>/), so it must be
 // present and URL-safe: lowercase words joined by single hyphens.
 function seoSlugProblem(slug) {
-  if (!slug || !slug.trim()) return "SEO Friendly URL is required.";
+  if (!slug || !slug.trim()) return "Page address is required.";
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.trim())) {
-    return "SEO Friendly URL can only use lowercase letters, numbers and single hyphens - click Generate.";
+    return "Page address can only use lowercase letters, numbers and single hyphens - click Generate.";
   }
   return "";
 }
 
 async function fillSeoField(fieldId, build) {
   if (!seoFormValue("setName")) {
-    await cmsAlert("Enter the Set Name first - the generators build from the set's own details.");
+    await cmsAlert("Enter the set name first - the generators build from the set's own details.");
     return;
   }
   const field = document.getElementById(fieldId);
@@ -367,6 +365,7 @@ async function fillSeoField(fieldId, build) {
     if (!(await cmsConfirm(`Replace the current text in this field with this generated version?\n\n${value}`))) return;
   }
   field.value = value;
+  field.dispatchEvent(new Event("input")); // so the field's own listeners (counter, address hint) see it
   updateSeoCharCounts();
 }
 
@@ -436,9 +435,9 @@ function autosizeTextarea(box) {
 }
 
 // "142 / 160": the description's length against the most a search result shows. Also refits
-// the two multi-line boxes, since every programmatic fill comes through here.
+// the multi-line boxes, since every programmatic fill comes through here.
 function updateSeoCharCounts() {
-  ["seoMetaDesc", "seoTags"].forEach((id) => {
+  ["seoMetaDesc", "seoTags", "keyRookies"].forEach((id) => {
     const box = document.getElementById(id);
     if (box) autosizeTextarea(box);
   });
@@ -476,7 +475,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The multi-line boxes are for room, not line breaks: Enter is blocked and a
   // pasted break becomes a space, so a meta tag never contains one.
   const lineBreaks = /\s*[\r\n]+\s*/g;
-  ["seoMetaDesc", "seoTags"].forEach((id) => {
+  ["seoMetaDesc", "seoTags", "keyRookies"].forEach((id) => {
     const box = document.getElementById(id);
     if (!box) return;
     box.addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); });

@@ -7,9 +7,9 @@
 // Where a set's header/footer image names live (a set stores the name, e.g. "v2/x.webp", under this base).
 const CARD_SET_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/cards/";
 
-/** The Header/Footer Browse buttons: the image browser, with a new upload resized for its slot
+/** The Header/Footer image buttons: the image browser, with a new upload resized for its slot
  * ("header" or "footer") by processCardSetImage() in cmsImageProcessor.js. A pick or upload fills the
- * field and refreshes its preview. */
+ * hidden field and refreshes its slot. */
 function browseCardSetImage(fieldId, slot) {
   openImageBrowser(fieldId, (fileName) => {
     document.getElementById(fieldId).value = fileName;
@@ -17,11 +17,14 @@ function browseCardSetImage(fieldId, slot) {
   }, "img/cards/", (file) => processCardSetImage(file, slot));
 }
 
-/** Shows the field's image under it (#<fieldId>Preview), or hides it when empty or the name doesn't load. */
+/** Fills the field's slot: its image (#<fieldId>Preview, hidden when empty or broken), its file name
+ * and its button's label. The slot's empty look comes from CSS (.cms-img-slot). */
 function showCardSetImagePreview(fieldId) {
   const img = document.getElementById(`${fieldId}Preview`);
   if (!img) return;
   const name = document.getElementById(fieldId).value.trim();
+  document.getElementById(`${fieldId}Name`).textContent = name;
+  document.getElementById(`${fieldId}Button`).textContent = name ? "Change" : "Choose or upload";
   img.onerror = () => { img.hidden = true; };
   img.onload = () => { img.hidden = false; };
   if (!name) {
@@ -31,14 +34,6 @@ function showCardSetImagePreview(fieldId) {
   }
   img.src = CARD_SET_IMAGE_BASE + name;
 }
-
-// Typing or pasting a name updates its preview too.
-document.addEventListener("DOMContentLoaded", () => {
-  ["headerImgName", "footerImgName"].forEach((id) => {
-    const field = document.getElementById(id);
-    if (field) field.addEventListener("input", () => showCardSetImagePreview(id));
-  });
-});
 
 //*------------------------------------------ Wax Pack link (type-ahead) --------------------------------------*
 // A set can link to up to two packs in The Wax Museum (#waxPack, #waxPack2); the review opens them in a
@@ -164,7 +159,8 @@ async function onWaxPackSearchInput(id) {
   renderWaxPackSuggestions(id, matches);   // every match: the list scrolls (max-height in .checklist-typeahead-suggestions)
 }
 
-// Wires one Wax Pack field: typing, keys, list clicks, click-outside and its Clear button.
+// Wires one Wax Pack field: typing, keys, list clicks and click-outside. Emptying the search
+// field (or its own clear button) unlinks the pack, through onWaxPackSearchInput().
 function initWaxPackField(id) {
   const input = document.getElementById(`${id}Search`);
   const list = document.getElementById(`${id}Suggestions`);
@@ -188,10 +184,6 @@ function initWaxPackField(id) {
   document.addEventListener("click", (e) => {
     if (list.style.display !== "none" && !input.contains(e.target) && !list.contains(e.target)) hideWaxPackSuggestions(id);
   });
-  document.getElementById(`${id}Clear`)?.addEventListener("click", () => {
-    hideWaxPackSuggestions(id);
-    setWaxPackField("", id);
-  });
 }
 
 document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(initWaxPackField));
@@ -210,7 +202,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
   // the HTML, but the Submit button is type="button" (not type="submit"),
   // so native HTML5 required validation never actually fires; enforce it here instead
   if (!setName || !setName.trim()) {
-    await cmsAlert("Set Name is required.");
+    await cmsAlert("Set name is required.");
     document.getElementById("setName").focus();
     return;
   }
@@ -219,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
   setName = setName.trim();
 
   if (!year || !String(year).trim()) {
-    await cmsAlert("Release Year is required.");
+    await cmsAlert("Release year is required.");
     document.getElementById("year").focus();
     return;
   }
@@ -239,7 +231,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
 
   // The untouched starter body (reviewStarterText, cmsFormUI.js) counts as empty
   if (!tinyBodyText || tinyBodyText === reviewStarterText) {
-    await cmsAlert("Set Review Text is required.");
+    await cmsAlert("The review is required.");
     tinymce.get("postBody").focus();
     return;
   }
@@ -447,6 +439,90 @@ async function deleteCardSet(setID, setName, year) {
 }
 
 
+//*---------------------------------- The card set forms (createCardSet.html, setEdit.html) ----------------------------*
+
+const CARD_SET_CHECKLIST_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev"; // getChecklistBySetName, as in wax.js
+
+const cardSetFieldValue = (id) => document.getElementById(id).value;
+const cardSetRadioValue = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
+
+/** Starts a card set form: "new" (createCardSet.html) or "edit" (setEdit.html, which loads ?setID=). */
+function initCardSetForm(mode) {
+  initTinyEditor("#postBody", { cardImageBlocks: true, reviewStarter: mode === "new", width: "100%" });
+  initStarRatingWidget();
+  initPreviewDialog();
+  document.getElementById("seoURLSlug").addEventListener("input", showSlugAddress);
+  updateSeoCharCounts();
+  if (mode === "edit") fetchCardSetByID(new URLSearchParams(location.search).get("setID"));
+}
+
+// Under the Page address field: where the review will live once it's built.
+function showSlugAddress() {
+  const slug = cardSetFieldValue("seoURLSlug").trim();
+  const path = document.getElementById("seoURLSlugPath");
+  path.textContent = slug ? `/reviews/${slug}/` : "";
+  path.hidden = !slug;
+}
+
+/** The Create/Save button: gathers every field for createCardSet()/updateCardSet(). */
+function saveCardSetForm(mode) {
+  const v = cardSetFieldValue;
+  const common = [cardSetRadioValue("blogStatus"), v("seoMetaDesc"), v("seoURLSlug"), v("seoTags"), v("author"),
+    v("setName"), v("size"), v("subsets"), v("stars"), v("formats"), v("year"), v("headerImgName"), v("footerImgName"), v("mfg")];
+  const extras = [v("printRun"), v("keyRookies"), v("retailPrice"), v("waxPack"), v("waxPack2")];
+  if (mode === "new") createCardSet(...common, cardSetRadioValue("blogCat"), ...extras);
+  else updateCardSet(...common, ...extras);
+}
+
+function deleteCardSetForm() {
+  deleteCardSet(new URLSearchParams(location.search).get("setID"), cardSetFieldValue("setName"), cardSetFieldValue("year"));
+}
+
+/** setEdit.html's heading, breadcrumb, status badge, View live review link and Last saved date. */
+function showCardSetEditHead(set) {
+  const row = cardSetRow(set, set.blogStatus === "staged" ? "draft" : "live");
+  document.getElementById("editSetName").textContent = row.setName;
+  document.getElementById("editSetCrumb").textContent = row.setName;
+  document.title = `cardStack cms - ${row.setName}`;
+  const badge = document.getElementById("editSetBadge");
+  badge.textContent = row.status === "live" ? "Live" : "Draft";
+  badge.className = `cms-badge cms-badge-${row.status}`;
+  badge.hidden = false;
+
+  const link = document.getElementById("editLiveLink");
+  if (row.status === "live") {
+    link.href = cardSetReviewHref(row);
+    link.dataset.reviewSetid = row.setID;
+    link.hidden = false;
+    applyReviewLinks();
+  }
+
+  const saved = set.updatedAt || set.now;
+  if (saved) {
+    const date = new Date(saved).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Toronto" });
+    document.getElementById("lastSaved").textContent = `Last saved ${date}`;
+  }
+  if (row.hasChecklist) loadSetChecklistSummary(row.setName);
+}
+
+// The Checklist card: base cards, rookies and insert cards, from the public checklist endpoint.
+async function loadSetChecklistSummary(setName) {
+  const out = document.getElementById("setChecklistSummary");
+  try {
+    const response = await fetch(`${CARD_SET_CHECKLIST_URL}?setName=${encodeURIComponent(setName)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const items = await response.json();
+    const inserts = items.filter((item) => item.type === "insertSet").length;
+    const rookies = items.filter((item) => item.notes && /\bRC\b/.test(item.notes)).length;
+    out.textContent = [`${items.length - inserts} cards`, `${rookies} rookies`, inserts && `${inserts} insert cards`]
+      .filter(Boolean).join(" · ");
+  } catch (error) {
+    console.log("Checklist summary error:", error);
+    out.textContent = "Couldn't load the checklist.";
+  }
+}
+
+
 /*********************************************************************************************
  ****************************************** Helper Functions *********************************
  *********************************************************************************************/
@@ -481,18 +557,26 @@ async function fetchCardSetList(url) {
   }
 }
 
+// One set as the list (and the edit page's head) shows it; status is "live" or "draft".
+function cardSetRow(set, status) {
+  // Sets created before blogCat existed have none; a manufacturer means a regular set.
+  const blogCat = set.blogCat || (set.mfg ? "reg" : "");
+  const year = Number(set.year);
+  const pageName = getPageNameForYear(blogCat, year);
+  return { setID: set.setID, setName: set.setName || "(no name)", status, year, blogCat, pageName,
+    season: year ? `${year}-${String(year + 1).slice(-2)}` : "", catLabel: CARD_SET_CATEGORIES[pageName] || "Other",
+    hasChecklist: Boolean(set.hasChecklist) };
+}
+
+// A live set's review by its query address, which always works; applyReviewLinks() swaps in /reviews/<slug>/.
+function cardSetReviewHref(row) {
+  const enc = encodeURIComponent;
+  return `/waxReviews.html?year=${row.year}&pageName=${enc(row.pageName || "")}&blogCat=${enc(row.blogCat)}&setID=${enc(row.setID)}`;
+}
+
 // Live and draft sets as one sorted list: drafts first, then by year, then by name.
 function cardSetRows(live, draft) {
-  const row = (set, status) => {
-    // Sets created before blogCat existed have none; a manufacturer means a regular set.
-    const blogCat = set.blogCat || (set.mfg ? "reg" : "");
-    const year = Number(set.year);
-    const pageName = getPageNameForYear(blogCat, year);
-    return { setID: set.setID, setName: set.setName || "(no name)", status, year, blogCat, pageName,
-      season: year ? `${year}-${String(year + 1).slice(-2)}` : "", catLabel: CARD_SET_CATEGORIES[pageName] || "Other",
-      hasChecklist: Boolean(set.hasChecklist) };
-  };
-  return [...(draft || []).map((s) => row(s, "draft")), ...(live || []).map((s) => row(s, "live"))]
+  return [...(draft || []).map((s) => cardSetRow(s, "draft")), ...(live || []).map((s) => cardSetRow(s, "live"))]
     .sort((a, b) => (a.status === b.status ? 0 : a.status === "draft" ? -1 : 1)
       || a.year - b.year || a.setName.localeCompare(b.setName));
 }
@@ -556,7 +640,7 @@ function renderCardSetList() {
       <td>${r.catLabel}</td>
       <td>${r.hasChecklist ? "Yes" : `<span class="cms-muted">Not yet</span>`}</td>
       <td><span class="cms-badge cms-badge-${r.status}">${r.status === "live" ? "Live" : "Draft"}</span></td>
-      <td>${r.status === "live" ? `<a href="/waxReviews.html?year=${r.year}&amp;pageName=${enc(r.pageName || "")}&amp;blogCat=${enc(r.blogCat)}&amp;setID=${enc(r.setID)}" data-review-setid="${escapeHtml(r.setID)}" target="_blank" rel="noopener">View page</a>` : ""}</td>
+      <td>${r.status === "live" ? `<a href="${escapeHtml(cardSetReviewHref(r))}" data-review-setid="${escapeHtml(r.setID)}" target="_blank" rel="noopener">View page</a>` : ""}</td>
     </tr>`).join("");
 
   const failed = cardSetList.failed.length ? ` Could not load the ${cardSetList.failed.join(" or ")}.` : "";
@@ -608,7 +692,7 @@ function renderCardSetList() {
       const set = items[0];
 
       // Not form fields, but the preview needs them to match the live
-      // site's rendering - see renderPreview(). The live site reads the
+      // site's rendering - see cardSetPreviewMarkup(). The live site reads the
       // date off `now`, not `date` (see DATA_MODEL.md on field naming).
       _loadedSetDate = set.now;
       _loadedSetHasChecklist = set.hasChecklist;
@@ -635,6 +719,7 @@ function renderCardSetList() {
         set.waxPack,
         set.waxPack2
       );
+      showCardSetEditHead(set);
     })
     .catch(err => {
       document.getElementById("errorDiv").innerHTML =
@@ -645,9 +730,8 @@ function renderCardSetList() {
 
 //**************************************** Star Rating widget (createCardSet.html/setEdit.html) **********************************
 
-// Paints .selected on every star up to `value`, leaving the hidden
-// #stars input (read by createCardSet()/updateCardSet()/renderPreview())
-// as the single source of truth for the actual rating.
+// Fills every star up to `value` and checks that star's radio, leaving the hidden #stars input
+// (read by saveCardSetForm() and cardSetPreviewMarkup()) as the one source of the rating.
 function paintStarRating(value, containerId = "starRatingWidget") {
   const container = document.getElementById(containerId);
   if (!container) return;
@@ -657,28 +741,30 @@ function paintStarRating(value, containerId = "starRatingWidget") {
   });
 }
 
-// Wires click (locks in the rating) and hover (previews it, reverting
-// to the locked-in value on mouse-out) for the star widget. Call once
-// per page on load.
+// Each star is a radio, so clicks and arrow keys both choose; hovering previews a rating
+// and leaving shows the chosen one again. Call once per page on load.
 function initStarRatingWidget(containerId = "starRatingWidget", hiddenInputId = "stars") {
   const container = document.getElementById(containerId);
   const hiddenInput = document.getElementById(hiddenInputId);
   if (!container || !hiddenInput) return;
 
+  container.addEventListener("change", (event) => {
+    hiddenInput.value = event.target.value;
+    paintStarRating(hiddenInput.value, containerId);
+  });
   container.querySelectorAll(".star-rating-icon").forEach(icon => {
-    icon.addEventListener("click", () => {
-      hiddenInput.value = icon.dataset.value;
-      paintStarRating(hiddenInput.value, containerId);
-    });
     icon.addEventListener("mouseenter", () => paintStarRating(icon.dataset.value, containerId));
   });
-
   container.addEventListener("mouseleave", () => paintStarRating(hiddenInput.value, containerId));
+  setStarRating(hiddenInput.value, containerId);
+}
 
-  // Paints whatever the hidden input already holds - "1" baked into
-  // createCardSet.html's markup, or whatever populateCardSet() set by
-  // the time this runs on setEdit.html.
-  paintStarRating(hiddenInput.value, containerId);
+// Sets the rating from code (a loaded set): the radio and the painted stars.
+function setStarRating(value, containerId = "starRatingWidget") {
+  document.querySelectorAll(`#${containerId} input`).forEach((radio) => {
+    radio.checked = Number(radio.value) === Number(value);
+  });
+  paintStarRating(value, containerId);
 }
 
 //**************************************** populateCardSet Helper Function **********************************
@@ -709,35 +795,20 @@ function initStarRatingWidget(containerId = "starRatingWidget", hiddenInputId = 
   waxPack,
   waxPack2
 ) {
-  // Populate the blogStatus dropdown
-  const statusOptions = document.getElementById("blogStatus");
-
-  if (blogStatus === "staged") {
-    statusOptions.innerHTML = `
-      <option id="staged" value="staged" selected>Staging</option>
-      <option id="live" value="OK">Live</option>
-    `;
-  } else {
-    statusOptions.innerHTML = `
-      <option id="live" value="OK" selected>Live</option>
-      <option id="staged" value="staged">Staging</option>
-    `;
-  }
+  // Status: anything but "staged" is live
+  document.querySelector(`input[name="blogStatus"][value="${blogStatus === "staged" ? "staged" : "OK"}"]`).checked = true;
 
   // Populate the rest of the fields
   document.getElementById("year").value = year;
   document.getElementById("seoMetaDesc").value = seoMetaDesc;
   document.getElementById("seoURLSlug").value = seoURLSlug;
   document.getElementById("seoTags").value = seoTags;
-  updateSeoCharCounts();
   document.getElementById("author").value = author;
   document.getElementById("mfg").value = mfg;
   document.getElementById("size").value = size;
   document.getElementById("subsets").value = subsets;
   document.getElementById("stars").value = stars;
-  // initStarRatingWidget() already painted once on page load, before
-  // this async data arrived - repaint now against the real loaded value.
-  paintStarRating(stars);
+  setStarRating(stars);
   document.getElementById("formats").value = formats;
   document.getElementById("setName").value = setName;
   document.getElementById("headerImgName").value = headerImgName;
@@ -748,6 +819,8 @@ function initStarRatingWidget(containerId = "starRatingWidget", hiddenInputId = 
   document.getElementById("printRun").value = printRun || "";
   document.getElementById("keyRookies").value = keyRookies || "";
   document.getElementById("retailPrice").value = retailPrice || "";
+  updateSeoCharCounts(); // refits the multi-line boxes, Key rookies included
+  showSlugAddress();
   setWaxPackField(waxPack || "", "waxPack");
   setWaxPackField(waxPack2 || "", "waxPack2");
 
@@ -759,39 +832,22 @@ function initStarRatingWidget(containerId = "starRatingWidget", hiddenInputId = 
 }
 
 
-//********************************************* Preview Modal Functions *********************************************
-// - Open / close the modal, and render the preview
+//********************************************* Preview dialog *********************************************
+// The Preview button's dialog (#previewModal) on both card set forms: render, Desktop/Phone, close.
 
 // Set by fetchCardSetByID() on setEdit.html. Stay null on
 // createCardSet.html, where the set doesn't exist yet.
 let _loadedSetDate = null;
 let _loadedSetHasChecklist = false;
 
+// The Preview button: renders the form as the live review, in the dialog, at desktop width.
 function openPreview() {
-
-  // Let's set up the some constants to hold the current values in the form
-  const year = document.getElementById("year").value;
-  const author = document.getElementById("author").value;
-  const mfg = document.getElementById("mfg").value;
-  const size = document.getElementById("size").value;
-  const subsets = document.getElementById("subsets").value;
-  const stars = document.getElementById("stars").value;
-  const formats = document.getElementById("formats").value;
-  const setName = document.getElementById("setName").value;
-  const headerImg = document.getElementById("headerImgName").value;
-  const footerImg = document.getElementById("footerImgName").value;
-  const printRun = document.getElementById("printRun").value;
-  const keyRookies = document.getElementById("keyRookies").value;
-  const retailPrice = document.getElementById("retailPrice").value;
-  const waxPack = document.getElementById("waxPack").value;
-  const waxPack2 = document.getElementById("waxPack2").value;
-  // Get TinyMCE content
-  const cardBody = stripEditorOnlyMarkup(tinymce.get("postBody").getContent());
-
-  // Call the render function
-  renderPreview(year,author,mfg,size,subsets,stars,formats,setName,headerImg,footerImg,cardBody,printRun,keyRookies,retailPrice,waxPack,waxPack2);
-
-  document.getElementById("previewModal").style.display = "block";
+  const container = document.getElementById("previewContainer");
+  container.innerHTML = cardSetPreviewMarkup(stripEditorOnlyMarkup(tinymce.get("postBody").getContent()));
+  attachPhoneFallbacks(container); // helper.js, as on the live page
+  document.getElementById("previewSetName").textContent = cardSetFieldValue("setName").trim() || "New card set";
+  setPreviewWidth("desktop");
+  document.getElementById("previewModal").showModal();
   startPreviewEditor();
 }
 
@@ -814,8 +870,8 @@ function startPreviewEditor() {
   bodyCell.appendChild(editable);
 
   initPreviewEditor(editable, { uiContainer: "#previewModal", toolbarContainer: "#previewToolbar" }).then((editor) => {
-    // The modal may have been closed before TinyMCE finished starting.
-    if (document.getElementById("previewModal").style.display !== "block") {
+    // The dialog may have been closed before TinyMCE finished starting.
+    if (!document.getElementById("previewModal").open) {
       editor.remove();
       return;
     }
@@ -825,37 +881,62 @@ function startPreviewEditor() {
 }
 
 
-function renderPreview(year,author,mfg,size,subsets,stars,formats,setName,headerImg,footerImg,body,printRun,keyRookies,retailPrice,waxPack,waxPack2) {
-
-  // Write into previewContainer instead of cardSetDiv
-  const container = document.getElementById("previewContainer");
-
-  // Same builder the live site uses (helper.js), so the preview can't
-  // drift from production. interactive:false leaves the Checklist link
-  // inert - openChecklistModal() lives in wax.js, not loaded here.
-  container.innerHTML += buildCardSetMarkup({
-    setName, year, mfg, size, subsets, stars, formats,
-    headerImgUrl: `${CARD_SET_IMAGE_BASE}${headerImg}`,
-    footerImgUrl: `${CARD_SET_IMAGE_BASE}${footerImg}`,
-    author,
+// The form as the live review, with the given review text. Same builder the live site uses (helper.js),
+// so the preview can't drift from production; interactive:false leaves the Checklist and Wax Pack links inert.
+function cardSetPreviewMarkup(postBody) {
+  const v = cardSetFieldValue;
+  return buildCardSetMarkup({
+    setName: v("setName"), year: v("year"), mfg: v("mfg"), size: v("size"), subsets: v("subsets"),
+    stars: v("stars"), formats: v("formats"),
+    headerImgUrl: `${CARD_SET_IMAGE_BASE}${v("headerImgName")}`,
+    footerImgUrl: `${CARD_SET_IMAGE_BASE}${v("footerImgName")}`,
+    author: v("author"),
     date: _loadedSetDate || Date.now(),
-    postBody: body,
+    postBody,
     hasChecklist: _loadedSetHasChecklist,
-    printRun,
-    keyRookies,
-    retailPrice,
-    waxPack,
-    waxPack2,
+    printRun: v("printRun"), keyRookies: v("keyRookies"), retailPrice: v("retailPrice"),
+    waxPack: v("waxPack"), waxPack2: v("waxPack2"),
     interactive: false
-  }) + `
-    <br>
-    <hr/>
-    <br><br>
-  `;
-  attachPhoneFallbacks(container); // helper.js, as on the live page
+  });
 }
 
+// Phone width needs the site's own max-width: 600px rules, which only a narrow window triggers, so
+// Phone shows the review in a 390px frame: the live page's wrappers, stylesheet and helper.js.
+function phonePreviewDoc(markup) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="${location.origin}/">`
+    + `<link rel="stylesheet" href="/styles/styles.css"><script src="/scripts/helper.js"></script></head>`
+    + `<body><div class="flex-container"><div class="blog-entry" id="cardSetDiv">${markup}</div></div></body></html>`;
+}
+
+/** The dialog's Desktop/Phone buttons. Phone shows the text as edited so far, read-only. */
+function setPreviewWidth(width) {
+  const phone = width === "phone";
+  document.querySelectorAll("#previewWidth button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.width === width));
+  });
+  document.getElementById("previewDesktop").hidden = phone;
+  document.getElementById("previewToolbar").hidden = phone;
+  document.getElementById("previewHint").textContent = phone
+    ? "Phone shows the 390px layout, with the phone copies of the images. Switch to Desktop to edit."
+    : "Click the review text (dashed) to edit it. Edits go back to the editor when you press Done.";
+
+  const frame = document.getElementById("previewPhone");
+  frame.hidden = !phone;
+  if (!phone) {
+    frame.removeAttribute("srcdoc");
+    return;
+  }
+  const body = _previewEditor ? _previewEditor.getContent() : tinymce.get("postBody").getContent();
+  frame.onload = () => frame.contentWindow.attachPhoneFallbacks?.(frame.contentDocument.body);
+  frame.srcdoc = phonePreviewDoc(cardSetPreviewMarkup(stripEditorOnlyMarkup(body)));
+}
+
+// The Done button. Every way out (Done, Escape) then runs onPreviewClosed().
 function closePreview() {
+  document.getElementById("previewModal").close();
+}
+
+function onPreviewClosed() {
   const editor = _previewEditor;
   _previewEditor = null;
 
@@ -872,14 +953,18 @@ function closePreview() {
     editor.remove();
   }
 
-  document.getElementById("previewModal").style.display = "none";
-  document.getElementById("previewContainer").innerHTML = ""; // Clear the modal
+  document.getElementById("previewContainer").innerHTML = "";
+  document.getElementById("previewPhone").removeAttribute("srcdoc");
 }
 
-// Escape closes the preview, unless it is closing one of TinyMCE's own menus or dialogs.
-document.addEventListener("keydown", (e) => {
-  const modal = document.getElementById("previewModal");
-  if (e.key !== "Escape" || !modal || modal.style.display !== "block") return;
-  if (document.querySelector(".tox-menu, .tox-dialog, .tox-pop")) return;
-  closePreview();
-});
+// Wires the dialog: Escape closes it, unless it is closing one of TinyMCE's own menus or dialogs.
+function initPreviewDialog() {
+  const dialog = document.getElementById("previewModal");
+  dialog.addEventListener("close", onPreviewClosed);
+  dialog.addEventListener("cancel", (event) => {
+    if (document.querySelector(".tox-menu, .tox-dialog, .tox-pop")) event.preventDefault();
+  });
+  document.querySelectorAll("#previewWidth button").forEach((button) => {
+    button.addEventListener("click", () => setPreviewWidth(button.dataset.width));
+  });
+}

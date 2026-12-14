@@ -42,29 +42,10 @@
     <script src="/scripts/helper.js"></script>
 
     <script>
-      /* Let's get the URL params from the request, and extract the year */
-      let params = new URLSearchParams(document.location.search);
-      let setID = params.get("setID");
-
-      /*
-      *   Call to fetchCardSetsByID() on page load, dynamically passing the set year we want to fetch
-      *   It is responsible for calling the underlying AWS web service
-      *   Can also use the year to dynamically populate our page header...removed for now
-      * */
-
-      window.addEventListener('load', (event) => {
-          fetchCardSetByID(setID);
-          // *** Dynamically display the copyright year
-
-          fetchCopyrightYear();
-          renderCmsShell("setEdit");
-
-          // Load the TinyMCE WYSIWYG Editor from the global config in cmsFormUI.js
-          initTinyEditor('#postBody', { cardImageBlocks: true });
-
-          // Wire up the star rating widget - repainted correctly once
-          // fetchCardSetByID()'s data arrives, via populateCardSet()
-          initStarRatingWidget();
+      window.addEventListener('load', () => {
+        fetchCopyrightYear();
+        renderCmsShell("setEdit");
+        initCardSetForm("edit");
       });
     </script>
   </head>
@@ -81,313 +62,245 @@
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
-    <section>
-      <main>
-        <div class="header-style">
-          <h1>...set edit</h1>
-        </div>
-        <br>
-        <section>
-          <div>
-            <div>
-              <form>
-                <table class="cms-form-table">
-                  <tr>
-                    <!-- First Row - only one form field -->
-                    <td colspan="2">
-                      <label>Status</label><br>
-                      <select
-                        id="blogStatus"
-                        name="blogStatus"
-                        title="blogStatus"
-                        style="width: 200px;"
-                      >
-                        <!-- The option tags are dynamically added by the cmsCardSet.js populateCardSet() function -->
-                      </select>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 2nd Row - two SEO fields -->
-                    <td>
-                      <label>SEO Title</label>
-                      <p class="cms-field-note">Set automatically by the build from the set name and its checklist ("Key Rookies" when it has rookie cards).</p>
-                    </td>
-                    <td>
-                      <label>SEO Meta Description</label>
-                      <button type="button" class="seo-generate-btn seo-generate-claude" onclick="generateSeoDescription()">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12 .5M12 12L16.2 4.6M12 12L22 6.2M12 12L20.5 12M12 12L22 17.7M12 12L16.2 19.4M12 12L12 23.5M12 12L7.7 19.4M12 12L2 17.8M12 12L3.5 12M12 12L2 6.2M12 12L7.7 4.6" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"></path></svg>
-                        <span class="seo-generate-label">Generate with Claude</span>
-                      </button>
-                      <span class="char-count" id="seoMetaDescCount"></span><br>
-                      <textarea id="seoMetaDesc" class="seo-textarea" rows="1"></textarea>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 3rd Row - two SEO fields -->
-                    <td>
-                      <label>SEO Friendly URL <sup>*</sup></label>
-                      <button type="button" class="seo-generate-btn" onclick="generateSeoSlug()">Generate</button><br>
-                      <input type="text" id="seoURLSlug">
-                    </td>
-                    <td>
-                      <label>SEO Keywords</label>
-                      <button type="button" class="seo-generate-btn" onclick="generateSeoKeywords()">Generate</button><br>
-                      <textarea id="seoTags" class="seo-textarea" rows="1"></textarea>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 4th Row -->
-                    <td>
-                      <label>Author</label><br>
-                      <input
-                        class="input-text-disabled"
-                        type="text"
-                        id="author"
-                        title="author"
-                        readonly
-                        disabled>
-                    </td>
-                    <td>
-                      <label>Manufacturer</label><br>
-                      <input type="text" id="mfg" title="mfg">
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 5th Row -->
-                    <td>
-                      <label>Set Name</label><br>
-                      <input
-                        class="input-text-disabled"
-                        type="text"
-                        id="setName"
-                        title="setName"
-                        readonly
-                        disabled>
-                    </td>
-                    <td>
-                      <label>Release Year</label><br>
-                      <input
-                        class="input-text-disabled"
-                        type="text"
-                        id="year"
-                        title="year"
-                        readonly
-                        disabled>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 6th Row -->
-                    <td>
-                      <label>Set Size</label><br>
-                      <input type="text" id="size" title="size">
-                    </td>
-                    <td>
-                      <label>Inserts</label><br>
-                      <input type="text" id="subsets" title="subsets">
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <label>Print Run</label><br>
-                      <input type="text" id="printRun" title="printRun">
-                    </td>
-                    <td>
-                      <label>Formats</label><br>
-                      <input type="text" id="formats" title="formats">
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <label for="keyRookies">Key Rookies</label><br>
-                      <input type="text" id="keyRookies" aria-describedby="keyRookiesNote">
-                      <p class="cms-field-note" id="keyRookiesNote">Full names, comma-separated. The page shows surnames only; search engines get the full names. Leave blank to hide the row.</p>
-                    </td>
-                    <td>
-                      <label for="retailPrice">Retail Pack Price</label><br>
-                      <input type="text" id="retailPrice" aria-describedby="retailPriceNote">
-                      <p class="cms-field-note" id="retailPriceNote">Free text, e.g. 35¢ a pack. Leave blank to hide the row.</p>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>
-                      <label for="waxPackSearch">Wax Pack</label>
-                      <button type="button" class="seo-generate-btn" id="waxPackClear">Clear</button><br>
-                      <div class="checklist-typeahead-wrap">
-                        <input
-                          type="text"
-                          id="waxPackSearch"
-                          autocomplete="off"
-                          placeholder="Search The Wax Museum">
-                        <ul id="waxPackSuggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
-                      </div>
-                      <input type="hidden" id="waxPack" value="">
-                      <p class="cms-field-note" id="waxPackNote">No wax pack linked.</p>
-                    </td>
-                    <td>
-                      <label for="waxPack2Search">Second Wax Pack</label>
-                      <button type="button" class="seo-generate-btn" id="waxPack2Clear">Clear</button><br>
-                      <div class="checklist-typeahead-wrap">
-                        <input
-                          type="text"
-                          id="waxPack2Search"
-                          autocomplete="off"
-                          placeholder="e.g. Series 2 or High Series">
-                        <ul id="waxPack2Suggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
-                      </div>
-                      <input type="hidden" id="waxPack2" value="">
-                      <p class="cms-field-note" id="waxPack2Note">No wax pack linked.</p>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 7th Row -->
-                    <td colspan="2">
-                      <label>Collectability</label><br>
-                      <div class="star-rating-widget" id="starRatingWidget">
-                        <span class="star-rating-icon" data-value="1">&#127775;</span>
-                        <span class="star-rating-icon" data-value="2">&#127775;</span>
-                        <span class="star-rating-icon" data-value="3">&#127775;</span>
-                        <span class="star-rating-icon" data-value="4">&#127775;</span>
-                        <span class="star-rating-icon" data-value="5">&#127775;</span>
-                      </div>
-                      <input type="hidden" id="stars" title="stars">
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 9th Row -->
-                    <td>
-                      <label>Header Image</label><br>
-                      <input
-                        type="text"
-                        id="headerImgName"
-                        title="headerImgName"><br>
-                      <button
-                        class="input-button"
-                        type="button"
-                        onclick="browseCardSetImage('headerImgName', 'header')"
-                      >
-                        Browse
-                      </button>
-                      <img id="headerImgNamePreview" class="cms-card-img-preview" alt="Header image preview" hidden>
-                    </td>
-                    <td>
-                      <label>Footer Image</label><br>
-                      <input
-                        type="text"
-                        id="footerImgName"
-                        title="footerImgName"><br>
-                      <button
-                        class="input-button"
-                        type="button"
-                        onclick="browseCardSetImage('footerImgName', 'footer')"
-                      >
-                        Browse
-                      </button>
-                      <img id="footerImgNamePreview" class="cms-card-img-preview" alt="Footer image preview" hidden>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 10th Row -->
-                    <td colspan="2">
-                      <label>Set Review</label><br><br>
-                      <textarea id="postBody" title="postBody"></textarea>
-                    </td>
-                  </tr>
-                  <tr>
-                    <!-- 11th Row - SUBMIT BUTTON -->
-                    <td colspan="2">
-                      <div
-                        style="display:grid; grid-template-columns: 1fr auto 1fr; align-items:center;"
-                      >
-                        <div style="justify-self:start;">
-                          <!-- NOTE: We don't need to grab the postBody becasue the updateBlog() gets it from the tinyMCE function  -->
-                          <button
-                            class="input-button"
-                            type="button"
-                            id="cmsSubmitButton"
-                            onclick="updateCardSet(
-                                                  document.getElementById('blogStatus').value,
-                                                  document.getElementById('seoMetaDesc').value,
-                                                  document.getElementById('seoURLSlug').value,
-                                                  document.getElementById('seoTags').value,
-                                                  document.getElementById('author').value,
-                                                  document.getElementById('setName').value,
-                                                  document.getElementById('size').value,
-                                                  document.getElementById('subsets').value,
-                                                  document.getElementById('stars').value,
-                                                  document.getElementById('formats').value,
-                                                  document.getElementById('year').value,
-                                                  document.getElementById('headerImgName').value,
-                                                  document.getElementById('footerImgName').value,
-                                                  document.getElementById('mfg').value,
-                                                  document.getElementById('printRun').value,
-                                                  document.getElementById('keyRookies').value,
-                                                  document.getElementById('retailPrice').value,
-                                                  document.getElementById('waxPack').value,
-                                                  document.getElementById('waxPack2').value)"
-                          >
-                            Update Post</button
-                          >&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                          <button
-                            class="input-button btn-secondary"
-                            type="button"
-                            onclick="cmsCancelEdit('/cms/pickCardSet.html')"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                        <button
-                          class="input-button"
-                          type="button"
-                          style="justify-self:center;"
-                          onclick="openPreview()"
-                        >
-                          Preview
-                        </button>
-                        <button
-                          class="input-button delete-btn"
-                          type="button"
-                          style="justify-self:end;"
-                          onclick="deleteCardSet(
-                                                setID,
-                                                document.getElementById('setName').value,
-                                                document.getElementById('year').value)"
-                        >
-                          Delete Set
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                </table>
-              </form>
+        <main class="cms-form">
+          <nav class="cms-crumbs" aria-label="Breadcrumb">
+            <a href="/cms/pickCardSet.html">Card Sets</a> <span aria-hidden="true">›</span> <span id="editSetCrumb">Loading…</span>
+          </nav>
+          <div class="cms-form-head">
+            <div class="cms-form-title">
+              <h1><span>Editing:</span> <span id="editSetName">Loading…</span></h1>
+              <span id="editSetBadge" class="cms-badge" hidden></span>
             </div>
+            <a id="editLiveLink" target="_blank" rel="noopener" hidden>View live review <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a>
           </div>
-          <!-- This div is rendered if an error occurs... -->
-          <div id="errorDiv"></div>
-        </section>
-      </main>
-    </section>
+          <!-- Rendered if the set fails to load -->
+          <p id="errorDiv" role="status"></p>
 
-    <!-- Preview Modal -->
-    <div id="previewModal" class="preview-modal">
-      <div class="preview-modal-content">
-        <span class="close" onclick="closePreview()">&times;</span>
-        <p class="preview-hint">Click the review text to edit it. Changes apply when you close this window.</p>
+          <form class="cms-form-cols">
+            <div class="cms-form-main">
+              <section class="cms-form-sec" aria-labelledby="secDetails">
+                <h2 id="secDetails">Set details</h2>
+                <div class="cms-field-grid">
+                  <label class="cms-field">
+                    <span>Author</span>
+                    <input type="text" id="author" readonly>
+                  </label>
+                  <label class="cms-field">
+                    <span>Manufacturer</span>
+                    <input type="text" id="mfg" autocomplete="off">
+                  </label>
+                  <label class="cms-field">
+                    <span>Set name</span>
+                    <input type="text" id="setName" readonly>
+                  </label>
+                  <label class="cms-field">
+                    <span>Release year</span>
+                    <input type="text" id="year" readonly>
+                  </label>
+                  <label class="cms-field">
+                    <span>Set size</span>
+                    <input type="text" id="size" autocomplete="off">
+                  </label>
+                  <label class="cms-field">
+                    <span>Inserts</span>
+                    <input type="text" id="subsets" autocomplete="off">
+                  </label>
+                  <label class="cms-field">
+                    <span>Print run</span>
+                    <input type="text" id="printRun" autocomplete="off">
+                  </label>
+                  <label class="cms-field">
+                    <span>Formats</span>
+                    <input type="text" id="formats" autocomplete="off">
+                  </label>
+                  <label class="cms-field">
+                    <span>Retail pack price</span>
+                    <input type="text" id="retailPrice" autocomplete="off" placeholder="e.g. 35¢ a pack" aria-describedby="retailPriceNote">
+                    <small id="retailPriceNote">Leave blank to hide the row. The review's price wins over a linked wax pack's.</small>
+                  </label>
+                </div>
+                <p class="cms-form-note">Grey fields are set when the set is created and can't be changed here.</p>
+                <label class="cms-field">
+                  <span>Key rookies</span>
+                  <textarea id="keyRookies" rows="2" aria-describedby="keyRookiesNote"></textarea>
+                  <small id="keyRookiesNote">Full names, comma-separated. The page shows surnames only; search engines get the full names. Leave blank to hide the row.</small>
+                </label>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secReview">
+                <h2 id="secReview">Review</h2>
+                <textarea id="postBody" aria-labelledby="secReview"></textarea>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secImages">
+                <h2 id="secImages">Images</h2>
+                <div class="cms-field-grid">
+                  <div class="cms-img-field">
+                    <h3>Header image</h3>
+                    <div class="cms-img-slot">
+                      <img id="headerImgNamePreview" alt="Header image" hidden>
+                      <p>No image yet</p>
+                    </div>
+                    <div class="cms-img-actions">
+                      <button type="button" class="input-button btn-secondary" id="headerImgNameButton" onclick="browseCardSetImage('headerImgName', 'header')">Choose or upload</button>
+                      <span class="cms-img-name" id="headerImgNameName"></span>
+                    </div>
+                    <input type="hidden" id="headerImgName">
+                  </div>
+                  <div class="cms-img-field">
+                    <h3>Footer image</h3>
+                    <div class="cms-img-slot">
+                      <img id="footerImgNamePreview" alt="Footer image" hidden>
+                      <p>No image yet</p>
+                    </div>
+                    <div class="cms-img-actions">
+                      <button type="button" class="input-button btn-secondary" id="footerImgNameButton" onclick="browseCardSetImage('footerImgName', 'footer')">Choose or upload</button>
+                      <span class="cms-img-name" id="footerImgNameName"></span>
+                    </div>
+                    <input type="hidden" id="footerImgName">
+                  </div>
+                </div>
+                <p class="cms-form-note">New uploads are resized to WebP with a phone copy.</p>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secPacks">
+                <h2 id="secPacks">Wax packs</h2>
+                <div class="cms-field-grid">
+                  <div class="cms-field">
+                    <label for="waxPackSearch">Wax pack</label>
+                    <div class="checklist-typeahead-wrap">
+                      <input type="search" id="waxPackSearch" autocomplete="off" placeholder="Search The Wax Museum" aria-describedby="waxPackNote">
+                      <ul id="waxPackSuggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
+                    </div>
+                    <input type="hidden" id="waxPack" value="">
+                    <small id="waxPackNote">No wax pack linked.</small>
+                  </div>
+                  <div class="cms-field">
+                    <label for="waxPack2Search">Second wax pack</label>
+                    <div class="checklist-typeahead-wrap">
+                      <input type="search" id="waxPack2Search" autocomplete="off" placeholder="e.g. Series 2 or High Series" aria-describedby="waxPack2Note">
+                      <ul id="waxPack2Suggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
+                    </div>
+                    <input type="hidden" id="waxPack2" value="">
+                    <small id="waxPack2Note">No wax pack linked.</small>
+                  </div>
+                </div>
+                <p class="cms-form-note">Linked packs show in the review's Wax Pack pop-up.</p>
+              </section>
+            </div>
+
+            <aside class="cms-form-side" aria-label="Publishing">
+              <section class="cms-card cms-card-publish" aria-labelledby="secPublish">
+                <h2 id="secPublish">Publish</h2>
+                <fieldset class="cms-field">
+                  <legend>Status</legend>
+                  <div class="cms-seg">
+                    <label><input type="radio" name="blogStatus" value="staged">Draft</label>
+                    <label><input type="radio" name="blogStatus" value="OK">Live</label>
+                  </div>
+                  <small>Saving a live set starts a site build. It's on the site in a few minutes.</small>
+                </fieldset>
+                <button type="button" class="input-button" id="cmsSubmitButton" onclick="saveCardSetForm('edit')">Save</button>
+                <button type="button" class="input-button btn-secondary" onclick="openPreview()">Preview</button>
+                <p class="cms-form-note" id="lastSaved"></p>
+                <div class="cms-card-links">
+                  <button type="button" class="cms-link-btn" onclick="cmsCancelEdit('/cms/pickCardSet.html')">Cancel</button>
+                  <button type="button" class="cms-link-btn cms-link-danger" onclick="deleteCardSetForm()">Delete set</button>
+                </div>
+              </section>
+
+              <section class="cms-card" aria-labelledby="secRating">
+                <h2 id="secRating">Collectability</h2>
+                <fieldset class="cms-stars" id="starRatingWidget">
+                  <legend class="visually-hidden">Collectability, out of 5 stars</legend>
+                  <label class="star-rating-icon" data-value="1"><input type="radio" name="starsPick" value="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><span class="visually-hidden">1 star</span></label>
+                  <label class="star-rating-icon" data-value="2"><input type="radio" name="starsPick" value="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><span class="visually-hidden">2 stars</span></label>
+                  <label class="star-rating-icon" data-value="3"><input type="radio" name="starsPick" value="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><span class="visually-hidden">3 stars</span></label>
+                  <label class="star-rating-icon" data-value="4"><input type="radio" name="starsPick" value="4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><span class="visually-hidden">4 stars</span></label>
+                  <label class="star-rating-icon" data-value="5"><input type="radio" name="starsPick" value="5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><span class="visually-hidden">5 stars</span></label>
+                </fieldset>
+                <input type="hidden" id="stars">
+              </section>
+
+              <section class="cms-card" aria-labelledby="secChecklist">
+                <h2 id="secChecklist">Checklist</h2>
+                <p id="setChecklistSummary">No checklist yet.</p>
+                <a href="/cms/uploadChecklist.html">Manage checklist</a>
+              </section>
+
+              <section class="cms-card" aria-labelledby="secSeo">
+                <h2 id="secSeo">SEO</h2>
+                <div class="cms-field">
+                  <h3>Page title</h3>
+                  <small>Set automatically by the build from the set name and its checklist ("Key Rookies" when it has rookie cards).</small>
+                </div>
+                <div class="cms-field">
+                  <div class="cms-field-row">
+                    <label for="seoURLSlug">Page address <span class="cms-req" aria-hidden="true">*</span></label>
+                    <button type="button" class="seo-generate-btn" onclick="generateSeoSlug()">Generate</button>
+                  </div>
+                  <input type="text" id="seoURLSlug" required autocomplete="off" aria-describedby="seoURLSlugPath">
+                  <small id="seoURLSlugPath" hidden></small>
+                </div>
+                <div class="cms-field">
+                  <div class="cms-field-row">
+                    <label for="seoMetaDesc">Meta description</label>
+                    <button type="button" class="seo-generate-btn seo-generate-claude" onclick="generateSeoDescription()">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12 .5M12 12L16.2 4.6M12 12L22 6.2M12 12L20.5 12M12 12L22 17.7M12 12L16.2 19.4M12 12L12 23.5M12 12L7.7 19.4M12 12L2 17.8M12 12L3.5 12M12 12L2 6.2M12 12L7.7 4.6" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"></path></svg>
+                      <span class="seo-generate-label">Generate with Claude</span>
+                    </button>
+                  </div>
+                  <textarea id="seoMetaDesc" class="seo-textarea" rows="3" aria-describedby="seoMetaDescCount"></textarea>
+                  <small class="char-count" id="seoMetaDescCount"></small>
+                </div>
+                <div class="cms-field">
+                  <div class="cms-field-row">
+                    <label for="seoTags">Keywords</label>
+                    <button type="button" class="seo-generate-btn" onclick="generateSeoKeywords()">Generate</button>
+                  </div>
+                  <textarea id="seoTags" class="seo-textarea" rows="3"></textarea>
+                </div>
+              </section>
+            </aside>
+          </form>
+        </main>
+
+        <footer class="page-footer">
+          <div id="copy"></div>
+        </footer>
+      </div>
+    </div>
+
+    <dialog id="previewModal" class="cms-preview" aria-labelledby="previewTitle">
+      <div class="cms-preview-head">
+        <div class="cms-preview-title">
+          <h2 id="previewTitle"><span>Preview:</span> <span id="previewSetName"></span></h2>
+          <span class="cms-preview-unsaved">Not saved</span>
+        </div>
+        <div class="cms-preview-actions">
+          <div class="cms-preview-width" id="previewWidth" role="group" aria-label="Preview width">
+            <button type="button" data-width="desktop" aria-pressed="true">Desktop</button>
+            <button type="button" data-width="phone" aria-pressed="false">Phone</button>
+          </div>
+          <button type="button" class="input-button" onclick="closePreview()">Done</button>
+        </div>
+      </div>
+      <div class="cms-preview-bar">
         <div id="previewToolbar" class="preview-toolbar"></div>
-        <div id="previewContainer"></div>
+        <p id="previewHint"></p>
       </div>
-    </div>
-
-    <footer class="page-footer">
-      <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
-      <div id="copy"></div>
-    </footer>
+      <div class="cms-preview-body">
+        <article class="cms-preview-frame" id="previewDesktop">
+          <div id="previewContainer"></div>
+        </article>
+        <iframe class="cms-preview-phone" id="previewPhone" title="Phone preview of the review" hidden></iframe>
       </div>
-    </div>
+      <p class="cms-preview-foot">Built with the same code as the live review page. The Checklist and Wax Pack links don't open here.</p>
+    </dialog>
 
     <!-- S3 Image Browser Modal - same markup as createCardSet.html
          (scripts/cmsImageBrowser.js drives both, generically by
-         targetFieldId - see openImageBrowser('headerImgName'/
-         'footerImgName') above). -->
+         targetFieldId - see browseCardSetImage() in cmsCardSet.js). -->
     <div id="imageBrowserModal" class="modal">
       <div class="modal-content">
         <span class="close" onclick="closeImageBrowser()">&times;</span>

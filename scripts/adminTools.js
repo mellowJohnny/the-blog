@@ -309,7 +309,7 @@ async function runReviewPagesCheck() {
     for (const set of sets.sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName))) {
       const name = `${set.setName} (${set.year})`;
       if (!set.seoURLSlug) {
-        problems.push({ set: name, page: "(no slug)", problem: "No SEO Friendly URL - add one in the CMS." });
+        problems.push({ set: name, page: "(no slug)", problem: "No page address - add one in the CMS." });
         continue;
       }
       statusEl.textContent = `Checking ${name}...`;
