@@ -1628,6 +1628,175 @@ body:has(.cms-shell) {
   overflow: auto;
 }
 
+/* Hidden on screen, still read by screen readers (the canonical recipe) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* CMS list pages (cms/pickCardSet.html first): heading, filters, table, Load more */
+.cms-list {
+  max-width: 960px;
+  margin-inline: auto;
+  display: grid;
+  gap: 18px;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+}
+
+.cms-list h1 {
+  margin: 0;
+  font-size: 34px;
+  color: var(--color-text-dark);
+}
+
+.cms-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cms-list-filters {
+  display: grid;
+  gap: 18px;
+}
+
+.cms-pills,
+.cms-list-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cms-pills button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--btn-secondary-border);
+  border-radius: 20px;
+  background-color: var(--color-white);
+  color: var(--color-text-dark);
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.cms-pills button:hover {
+  background-color: var(--btn-secondary-hover);
+}
+
+.cms-pills button[aria-pressed="true"] {
+  border-color: var(--color-text-dark);
+  background-color: var(--color-text-dark);
+  color: var(--color-white);
+}
+
+.cms-list-fields {
+  align-items: center;
+  gap: 10px;
+}
+
+.cms-list-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+}
+
+.cms-list-fields input,
+.cms-list-fields select {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  background-color: var(--color-white);
+  font: inherit;
+  font-size: 16px;
+}
+
+.cms-list-fields input[type="search"] {
+  flex: 1 1 280px;
+}
+
+.cms-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  text-align: left;
+}
+
+.cms-list-table th,
+.cms-list-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--color-nav-shelf);
+}
+
+.cms-list-table thead th {
+  padding-block: 10px;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--color-byline);
+}
+
+.cms-list-table thead th:nth-child(1) { width: 38%; }
+.cms-list-table thead th:nth-child(3) { width: 14%; }
+.cms-list-table thead th:is(:nth-child(2), :nth-child(4), :nth-child(5), :nth-child(6)) { width: 12%; }
+
+.cms-list-table tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+/* Row hover: half the page blue, mixed with white */
+.cms-list-table tbody tr:hover > * {
+  background-color: color-mix(in srgb, var(--color-page-bg) 50%, var(--color-white));
+}
+
+.cms-list-table a:link,
+.cms-list-table a:visited {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.cms-badge {
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cms-badge-live {
+  background-color: var(--color-button);
+  color: var(--color-white);
+}
+
+.cms-badge-draft {
+  background-color: var(--color-surface-muted);
+  color: var(--color-grey-dark);
+}
+
+.cms-muted {
+  color: var(--color-byline);
+}
+
+.cms-list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.cms-list-foot .input-button {
+  padding: 8px 14px;
+}
+
 .autobus-mast-table {
   border-collapse: collapse;
   width: 100%;

@@ -28,23 +28,12 @@
     <script src="/scripts/cmsShell.js"></script>
     <script src="/scripts/helper.js"></script>
 
-    <!--  This calls the fetchAllCardSets() function on page load.  
-              It is responsible for calling the underlying AWS web service -->
     <script>
-      window.addEventListener('load', (event) => {
-        fetchAllCardSets();
-        });
-    </script>
-
-    <!--  This calls the fetchAllStagedCardSets() function on page load.  
-              It is responsible for calling the underlying AWS web service -->
-    <script>
-      window.addEventListener('load', (event) => {
-        fetchAllStagedCardSets();
-        // *** Dynamically display the copyright year
+      window.addEventListener('load', () => {
         fetchCopyrightYear();
         renderCmsShell("pickCardSet");
-       });
+        initCardSetList();
+      });
     </script>
   </head>
 
@@ -60,35 +49,56 @@
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
-    <section>
-      <main>
-        <p class="cms-new-link"><a href="/cms/createCardSet.html">+ New card set</a></p>
-        <table class="cms-set-picker">
-          <tr>
-            <td>
-              <div class="header-style">
-                <h1>...edit a live set</h1>
-              </div>
-            </td>
-            <td>
-              <div class="header-style">
-                <h1>...edit a staged set</h1>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td valign="top">
-              <div id="editBlogsDiv"></div>
-              <div id="noBlogsDiv" class="error-msg"></div>
-            </td>
-            <td valign="top">
-              <div id="stagedBlogsDiv"></div>
-              <div id="noStagedBlogsDiv" class="error-msg"></div>
-            </td>
-          </tr>
-        </table>
-      </main>
-    </section>
+        <main class="cms-list">
+          <div class="cms-list-head">
+            <h1>Card Sets</h1>
+            <a class="dash-action dash-action-primary" href="/cms/createCardSet.html">+ New card set</a>
+          </div>
+
+          <search class="cms-list-filters">
+            <div id="categoryPills" class="cms-pills" role="group" aria-label="Category">
+              <button type="button" data-cat="" aria-pressed="true">All</button>
+              <button type="button" data-cat="classicWax" aria-pressed="false">Classic 80s</button>
+              <button type="button" data-cat="junkWax" aria-pressed="false">Junk Wax</button>
+              <button type="button" data-cat="mcd" aria-pressed="false">McDonald's</button>
+              <button type="button" data-cat="timmies" aria-pressed="false">Tim Hortons</button>
+            </div>
+            <div class="cms-list-fields">
+              <label class="visually-hidden" for="setSearch">Search card sets</label>
+              <input type="search" id="setSearch" placeholder="Search card sets" autocomplete="off">
+              <label>Season
+                <select id="seasonFilter">
+                  <option value="">All</option>
+                </select>
+              </label>
+              <label>Status
+                <select id="statusFilter">
+                  <option value="">All</option>
+                  <option value="live">Live</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </label>
+            </div>
+          </search>
+
+          <table class="cms-list-table">
+            <thead>
+              <tr>
+                <th scope="col">Set</th>
+                <th scope="col">Season</th>
+                <th scope="col">Category</th>
+                <th scope="col">Checklist</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="setListBody"></tbody>
+          </table>
+          <div class="cms-list-foot">
+            <p id="setListStatus" class="dash-note" role="status">Loading card sets…</p>
+            <button type="button" id="setListMore" class="input-button btn-secondary" hidden>Load more</button>
+          </div>
+        </main>
     <footer class="page-footer">
       <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
       <div id="copy"></div>

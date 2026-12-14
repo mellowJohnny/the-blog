@@ -107,7 +107,7 @@ async function loadWaxReviews() {
   }
 }
 
-/** One picker entry, built like displayCardSets(): a table holding a link to the edit page. */
+/** One picker entry: a table holding a link to the edit page. */
 function waxPackLink(pack) {
   const table = document.createElement("table");
   table.className = "set-details-table-style";

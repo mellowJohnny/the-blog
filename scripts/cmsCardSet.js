@@ -4,17 +4,6 @@
  * the old cms.js monolith - see cmsBlog.js (blog posts) and
  * cmsImageBrowser.js/cmsFormUI.js (shared image-picker/form helpers). */
 
-/**
- * ---------------------------------------------- GLOBAL MAPPING
- * Used for organising card sets by category on the card set list page
- */
-
-const CARDSET_CATEGORY_LABELS = {
-  reg:  "Regular Sets",
-  tims: "Tim Hortons Sets",
-  mcd:  "McDonald's Sets"
-};
-
 // Where a set's header/footer image names live (a set stores the name, e.g. "v2/x.webp", under this base).
 const CARD_SET_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/cards/";
 
@@ -463,199 +452,119 @@ async function deleteCardSet(setID, setName, year) {
  *********************************************************************************************/
 
 
-//********************************* Fetch All Card Sets For Update **********************************
+//********************************* The Card Sets list (pickCardSet.html) **********************************
 
-/**
- * This Function is used to fetch all records from the Card table in DynamoDB with status="OK"
- * It is used by the CMS users to allow Users to select a single set to be updated
- * Calls the getCardSets API exposed by AWS API Gateway
- */
+const CARD_SET_LIST_URLS = {
+  live: "https://tx7romovbd.execute-api.us-east-2.amazonaws.com/dev", // getCardSets API
+  draft: "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev" // getStagedCardSets API
+};
+// Keyed by the pageName getPageNameForYear() (helper.js) gives a set's blogCat + year.
+const CARD_SET_CATEGORIES = { classicWax: "Classic 80s", junkWax: "Junk Wax", mcd: "McDonald's", timmies: "Tim Hortons" };
+const CARD_SET_PAGE = 25;
+const cardSetList = { rows: [], shown: CARD_SET_PAGE, filters: { cat: "", q: "", season: "", status: "" } };
 
-  async function fetchAllCardSets() {
-  const urlToFetch = `https://tx7romovbd.execute-api.us-east-2.amazonaws.com/dev`;
-
+// One list as an array, whichever shape the Lambda wraps it in; null if it fails.
+async function fetchCardSetList(url) {
   try {
     const token = await getAuthToken();
-    const response = await fetch(urlToFetch, { headers: { "Authorization": token } });
+    const response = await fetch(url, { headers: { "Authorization": token } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-
-    let cardSets = [];
-
-    if (Array.isArray(data)) {
-      cardSets = data;
-    } else if (typeof data.body === "string") {
-      cardSets = JSON.parse(data.body);
-    } else if (Array.isArray(data.body)) {
-      cardSets = data.body;
-    } else if (Array.isArray(data.Items)) {
-      cardSets = data.Items;
-    }
-
-    if (!cardSets || cardSets.length === 0) {
-      document.getElementById("noBlogsDiv").innerHTML =
-        `...no card sets are currently live`;
-      return;
-    }
-
-    // Sort by blogCat first, then by year (optional but recommended)
-    cardSets.sort((a, b) => {
-      if (a.blogCat < b.blogCat) return -1;
-      if (a.blogCat > b.blogCat) return 1;
-      return a.year - b.year;
-    });
-
-
-
-    const container = document.getElementById("editBlogsDiv");
-    container.innerHTML = "";
-
-    let lastCat = null;
-
-    // Render grouped sections
-    cardSets.forEach(set => {
-      const { setID, setName, blogCat } = set;
-
-      // Insert header when category changes
-      if (blogCat !== lastCat) {
-        const header = document.createElement("h2");
-        header.textContent = CARDSET_CATEGORY_LABELS[blogCat] || "Other";
-        header.className = "blog-type-divider";
-        container.appendChild(header);
-
-        lastCat = blogCat;
-      }
-
-      // Render the card set entry
-      displayCardSets(container, setID, setName);
-    });
-
-  } catch (err) {
-    console.log("Something went wrong:", err);
-    document.getElementById("editBlogsDiv").innerHTML =
-      `...Ah, Houston, we've had a problem...`;
+    if (Array.isArray(data)) return data;
+    if (typeof data.body === "string") return JSON.parse(data.body);
+    if (Array.isArray(data.body)) return data.body;
+    if (Array.isArray(data.Items)) return data.Items;
+    return [];
+  } catch (error) {
+    console.log("Card set list error:", url, error);
+    return null;
   }
 }
 
-//********************************* Fetch All Staged Card Sets For Update **********************************
-
-/**
- * Fetches every "staged" card set (name + ID only) so a CMS user can
- * pick one to update - calls the getCardSets API.
- */
-
-
- async function fetchAllStagedCardSets() {
-  const urlToFetch = `https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev`;
-
-  try {
-    const token = await getAuthToken();
-    const response = await fetch(urlToFetch, { headers: { "Authorization": token } });
-    const data = await response.json();
-
-   // console.log("STAGED RAW DATA:", data);
-
-    let stagedSets = [];
-
-    if (Array.isArray(data)) {
-      stagedSets = data;
-    } else if (typeof data.body === "string") {
-      stagedSets = JSON.parse(data.body);
-    } else if (Array.isArray(data.body)) {
-      stagedSets = data.body;
-    } else if (Array.isArray(data.Items)) {
-      stagedSets = data.Items;
-    }
-
-    if (!stagedSets || stagedSets.length === 0) {
-      document.getElementById("noStagedBlogsDiv").innerHTML =
-        `(no staged card sets right now)`;
-      return;
-    }
-
-    // Sets created before blogCat existed have no value - fall back to
-    // "reg" when a manufacturer is present, since the mfg dropdown only
-    // offers real card companies, never "Tim Hortons"/"McDonald's".
-    stagedSets.forEach(set => {
-      if (!set.blogCat && set.mfg) {
-        set.blogCat = "reg";
-      }
-    });
-
-    // Sort by blogCat first, then by year - matches fetchAllCardSets()
-    stagedSets.sort((a, b) => {
-      if (a.blogCat < b.blogCat) return -1;
-      if (a.blogCat > b.blogCat) return 1;
-      return a.year - b.year;
-    });
-
-    const container = document.getElementById("stagedBlogsDiv");
-    container.innerHTML = "";
-
-    let lastCat = null;
-
-    // Render grouped sections - matches fetchAllCardSets()
-    stagedSets.forEach(set => {
-      const { setID, setName, blogCat } = set;
-
-      // Insert header when category changes
-      if (blogCat !== lastCat) {
-        const header = document.createElement("h2");
-        header.textContent = CARDSET_CATEGORY_LABELS[blogCat] || "Other";
-        header.className = "blog-type-divider";
-        container.appendChild(header);
-
-        lastCat = blogCat;
-      }
-
-      displayStagedCardSets(setID, setName);
-    });
-
-  } catch (err) {
-    console.log("Something went wrong:", err);
-    document.getElementById("noStagedBlogsDiv").innerHTML =
-      `...Ah, Houston, we've had a problem...`;
-  }
+// Live and draft sets as one sorted list: drafts first, then by year, then by name.
+function cardSetRows(live, draft) {
+  const row = (set, status) => {
+    // Sets created before blogCat existed have none; a manufacturer means a regular set.
+    const blogCat = set.blogCat || (set.mfg ? "reg" : "");
+    const year = Number(set.year);
+    const pageName = getPageNameForYear(blogCat, year);
+    return { setID: set.setID, setName: set.setName || "(no name)", status, year, blogCat, pageName,
+      season: year ? `${year}-${String(year + 1).slice(-2)}` : "", catLabel: CARD_SET_CATEGORIES[pageName] || "Other",
+      hasChecklist: Boolean(set.hasChecklist) };
+  };
+  return [...(draft || []).map((s) => row(s, "draft")), ...(live || []).map((s) => row(s, "live"))]
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === "draft" ? -1 : 1)
+      || a.year - b.year || a.setName.localeCompare(b.setName));
 }
 
+async function initCardSetList() {
+  const params = new URLSearchParams(location.search);
+  Object.keys(cardSetList.filters).forEach((key) => { cardSetList.filters[key] = params.get(key) || ""; });
 
-//************************************ displayCardSets Helper Function *************************************
+  const [live, draft] = await Promise.all([fetchCardSetList(CARD_SET_LIST_URLS.live), fetchCardSetList(CARD_SET_LIST_URLS.draft)]);
+  cardSetList.rows = cardSetRows(live, draft);
+  cardSetList.failed = [live === null && "live sets", draft === null && "draft sets"].filter(Boolean);
 
-  /** Renders one card set's name as a link to setEdit.html - called by
-   * fetchAllCardSets(). */
+  const seasons = [...new Set(cardSetList.rows.map((r) => r.season).filter(Boolean))].sort();
+  document.getElementById("seasonFilter").insertAdjacentHTML("beforeend",
+    seasons.map((s) => `<option value="${s}">${s}</option>`).join(""));
 
-  function displayCardSets(container, setID, setName) {
-  container.insertAdjacentHTML("beforeend", `
-    <table class="set-details-table-style">
-      <tr>
-        <td style="width:400px;font-size:20px">
-          <a href="setEdit.html?setID=${setID}">
-            <strong>${setName}</strong>
-          </a>
-        </td>
-      </tr>
-    </table>
-  `);
+  const { filters } = cardSetList;
+  document.getElementById("setSearch").value = filters.q;
+  document.getElementById("seasonFilter").value = filters.season;
+  document.getElementById("statusFilter").value = filters.status;
+  document.querySelectorAll("#categoryPills button").forEach((btn) => {
+    btn.addEventListener("click", () => setCardSetFilter("cat", btn.dataset.cat));
+  });
+  let searchTimer;
+  document.getElementById("setSearch").addEventListener("input", (event) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => setCardSetFilter("q", event.target.value.trim()), 200);
+  });
+  document.getElementById("seasonFilter").addEventListener("change", (event) => setCardSetFilter("season", event.target.value));
+  document.getElementById("statusFilter").addEventListener("change", (event) => setCardSetFilter("status", event.target.value));
+  document.getElementById("setListMore").addEventListener("click", () => {
+    cardSetList.shown += CARD_SET_PAGE;
+    renderCardSetList();
+  });
+  renderCardSetList();
 }
 
-//************************************ displayStagedCardSets Helper Function *************************************
+// A filter change starts the list over at one page and is written to the address (Back returns here).
+function setCardSetFilter(key, value) {
+  cardSetList.filters[key] = value;
+  cardSetList.shown = CARD_SET_PAGE;
+  const params = new URLSearchParams(Object.entries(cardSetList.filters).filter(([, v]) => v));
+  history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
+  renderCardSetList();
+}
 
-  /** Renders one staged card set's name as a link to setEdit.html -
-   * called by fetchAllStagedCardSets(). */
+function renderCardSetList() {
+  const { cat, q, season, status } = cardSetList.filters;
+  const needle = q.toLowerCase();
+  const matches = cardSetList.rows.filter((r) => (!cat || r.pageName === cat) && (!season || r.season === season)
+    && (!status || r.status === status) && (!needle || r.setName.toLowerCase().includes(needle)));
+  const shown = matches.slice(0, cardSetList.shown);
+  const enc = encodeURIComponent;
 
-  function displayStagedCardSets(setID, setName) {
-  const blogBody = document.getElementById("stagedBlogsDiv");
+  document.querySelectorAll("#categoryPills button").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.cat === cat));
+  });
+  document.getElementById("setListBody").innerHTML = shown.map((r) => `<tr>
+      <th scope="row"><a href="setEdit.html?setID=${enc(r.setID)}">${escapeHtml(r.setName)}</a></th>
+      <td>${r.season}</td>
+      <td>${r.catLabel}</td>
+      <td>${r.hasChecklist ? "Yes" : `<span class="cms-muted">Not yet</span>`}</td>
+      <td><span class="cms-badge cms-badge-${r.status}">${r.status === "live" ? "Live" : "Draft"}</span></td>
+      <td>${r.status === "live" ? `<a href="/waxReviews.html?year=${r.year}&amp;pageName=${enc(r.pageName || "")}&amp;blogCat=${enc(r.blogCat)}&amp;setID=${enc(r.setID)}" data-review-setid="${escapeHtml(r.setID)}" target="_blank" rel="noopener">View page</a>` : ""}</td>
+    </tr>`).join("");
 
-  blogBody.insertAdjacentHTML("beforeend", `
-    <table class="set-details-table-style">
-      <tr>
-        <td style="width:400px;font-size:20px">
-          <a href="setEdit.html?setID=${setID}">
-            <strong>${setName}</strong>
-          </a>
-        </td>
-      </tr>
-    </table>
-  `);
+  const failed = cardSetList.failed.length ? ` Could not load the ${cardSetList.failed.join(" or ")}.` : "";
+  document.getElementById("setListStatus").textContent = matches.length
+    ? `Showing ${shown.length} of ${matches.length}.${failed}`
+    : `No card sets match.${failed}`;
+  document.getElementById("setListMore").hidden = shown.length >= matches.length;
+  applyReviewLinks();
 }
 
 //**************************** Fetch Card Set by ID - Populates the CMS Form For Update **************************
