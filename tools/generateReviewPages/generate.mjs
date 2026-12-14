@@ -360,16 +360,17 @@ function buildBrowsePage(file, sets, columnHtml) {
   return replaceBetween(withMajor, "browse-fastfood", fastFood, file, true);
 }
 
-// whatsItWorth.html, the hub: the picker with no season chosen, and no list. Cards are linked to sets with a
+// whatsItWorth.html, the hub: it opens on the oldest season, its pill current. Cards are linked to sets with a
 // review page; any other is left out.
 function buildWorthPage(file, sets, cards, browser, warnings) {
   const reviewed = new Set(sets.map((set) => set.setID));
   cards.filter((card) => !reviewed.has(card.setID))
     .forEach((card) => warnings.push(`What's It Worth: "${card.title}" left out (set ${card.setID} has no review page)`));
   const page = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
-  const picker = browser.worthPickerHtml(browser.worthSeasons(cards, sets), null, browser.browseSeasonLabel);
-  const hint = `<p class="worth-empty">Pick a season above to see its cards and sets.</p>`;
-  return replaceBetween(replaceBetween(page, "worth-picker", picker, file, true), "worth-list", hint, file, true);
+  const seasons = browser.worthSeasons(cards, sets);
+  const picker = browser.worthPickerHtml(seasons, seasons[0], browser.browseSeasonLabel);
+  const list = browser.worthPageHtml(cards, sets, seasons[0], (set) => browser.stripYearFromSetName(set.setName));
+  return replaceBetween(replaceBetween(page, "worth-picker", picker, file, true), "worth-list", list, file, true);
 }
 
 // One season's head: title, description, canonical and social tags, and its WebPage JSON-LD.
