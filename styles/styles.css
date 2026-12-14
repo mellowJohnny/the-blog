@@ -5923,14 +5923,15 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   padding-block: 10px;
 }
 
-/* The review pages' image frame and drop shadow (.table-header-img); border-box keeps the border inside the column. */
+/* The review pages' drop shadow, with a lighter, heavier frame: navy reads too dark against these white backdrops.
+   border-box keeps the border inside the column. */
 .worth-img {
   display: block;
   box-sizing: border-box;
   inline-size: 100%;
   block-size: auto;
   aspect-ratio: 3 / 4;
-  border: 1px solid var(--color-image-border);
+  border: 2px solid var(--color-input-border);
   border-radius: 2px;
   box-shadow: 5px 10px 18px #888888;
 }
