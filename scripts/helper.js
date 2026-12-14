@@ -632,11 +632,12 @@ function formatWorthRange(low, high) {
   return low === high ? formatWorthPrice(low) : `${formatWorthPrice(low)}–${formatWorthPrice(high)}`;
 }
 
-// An item's updatedAt ("2026-12-13T04:10:00Z") -> "Dec 13, 2026". Read from the date part, so no time zone shifts the day.
+// An item's updatedAt (UTC, "2026-12-14T01:32:06Z") -> "Dec 13, 2026": the day in Toronto, where it was saved,
+// fixed so the build (pre-rendering in UTC) and every visitor show the same day.
 function formatWorthDate(updatedAt) {
-  const [year, month, day] = String(updatedAt || "").slice(0, 10).split("-").map(Number);
-  const name = getMonthName(month - 1);
-  return name && day ? `${name.slice(0, 3)} ${day}, ${year}` : "";
+  const date = new Date(updatedAt || "");
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 
 // A set's MoneyWax items: cards by card number ("2" before "10"), then whole-set ones (no card number) last.
