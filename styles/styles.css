@@ -814,52 +814,6 @@ h1 {
   color: var(--color-grey);
 }
 
-.cms-field-note {
-  margin: 6px 0 0 0;
-  font-size: 14px;
-  color: var(--color-grey);
-}
-
-/* The Money Wax form (renderMoneyWaxForm(), cmsMoneyWax.js). The element in each selector
-   outranks the global input[type=text] and select widths. */
-.cms-form-table select.cms-worth-set {
-  width: 450px;
-}
-
-.cms-form-table input.cms-worth-short {
-  width: 120px;
-}
-
-.cms-form-table input.cms-worth-price {
-  width: 100px;
-  margin-inline-end: 12px;
-}
-
-/* nowrap keeps each low/high pair on one line; its table column widens to fit. */
-.cms-worth-range {
-  white-space: nowrap;
-  margin: 0;
-  padding: 4px 12px 8px;
-  border: 1px solid var(--color-grey-light);
-  border-radius: 4px;
-}
-
-.cms-worth-range legend {
-  padding: 0 4px;
-  font-weight: 700;
-}
-
-/* The chosen image, at the page's own 100px width. */
-.cms-worth-preview {
-  display: block;
-  inline-size: 100px;
-  block-size: auto;
-  margin-block-start: 8px;
-}
-
-.cms-worth-preview[hidden] {
-  display: none;
-}
 /* Plain divs (not a <table>), so flex-wrap/justify-content behave
    predictably everywhere - wraps onto as many lines as the current total
    needs, at any viewport width, with no JS split to maintain as ranges
@@ -2557,6 +2511,191 @@ body:has(.cms-shell) {
 .cms-form-foot a.input-button:is(:link, :visited) {
   color: var(--color-text-dark);
   text-decoration: none;
+}
+
+/* Money Wax list (cms/pickMoneyWax.html): links beside the heading, Expand/Collapse all pushed to the right */
+.cms-list-head-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  font-size: 15px;
+}
+
+.cms-list-head-links a:not(.dash-action):is(:link, :visited),
+.cms-mw-add:is(:link, :visited) {
+  color: var(--color-link);
+}
+
+.cms-mw-fold {
+  display: flex;
+  gap: 16px;
+  margin-inline-start: auto;
+}
+
+/* One <details> per set: a bordered card whose summary row has a chevron that turns when it's open */
+.cms-mw-sets {
+  display: grid;
+  gap: 12px;
+}
+
+.cms-mw-set {
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 12px;
+  background-color: var(--color-white);
+}
+
+.cms-mw-set summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  list-style: none;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  cursor: pointer;
+}
+
+.cms-mw-set summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron is decoration (empty alt text after the slash): details already says open or closed */
+.cms-mw-set summary::before {
+  content: "›" / "";
+  display: inline-block;
+  width: 12px;
+  font-size: 22px;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-byline);
+}
+
+.cms-mw-set[open] summary::before {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cms-mw-set summary::before {
+    transition: rotate 0.15s ease;
+  }
+}
+
+.cms-mw-set summary:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: -2px;
+}
+
+.cms-mw-set-body {
+  display: grid;
+  gap: 4px;
+  padding: 0 16px 6px;
+}
+
+.cms-mw-add {
+  justify-self: start;
+  font-size: 15px;
+}
+
+.cms-list-table-mw thead th:nth-child(1) { width: 36px; }
+.cms-list-table-mw thead th:nth-child(2) { width: auto; }
+.cms-list-table-mw thead th:is(:nth-child(3), :nth-child(4), :nth-child(5)) { width: 15%; }
+
+.cms-list-table-mw :is(th, td) {
+  vertical-align: middle;
+}
+
+.cms-list-table-mw tbody th {
+  font-weight: 600;
+}
+
+/* 36 x 48: the entry image's 3:4 shape, small; an empty one is a dashed box saying None */
+.cms-mw-thumb {
+  padding-block: 6px;
+}
+
+.cms-mw-thumb img,
+.cms-mw-noimg {
+  display: block;
+  box-sizing: border-box;
+  width: 36px;
+  height: 48px;
+  border-radius: 3px;
+}
+
+.cms-mw-thumb img {
+  border: 1px solid var(--color-grey-light);
+  object-fit: cover;
+}
+
+.cms-mw-noimg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--color-grey-light);
+  font-size: 11px;
+  color: var(--color-byline);
+}
+
+/* Money Wax forms: a wider side column, so the preview fits What's It Worth?'s 100px image and details */
+.cms-form-mw .cms-form-side {
+  flex-basis: 340px;
+}
+
+/* Card # in one of three columns, Title in the other two */
+.cms-mw-name-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cms-mw-name-grid > :last-child {
+  grid-column: span 2;
+}
+
+/* A price range: its Low and High boxes side by side under the legend */
+.cms-mw-range {
+  flex-direction: row;
+  gap: 12px;
+}
+
+.cms-mw-range label {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The image: a 120px 3:4 slot, its button and file name beside it */
+.cms-mw-img {
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: end;
+  column-gap: 16px;
+}
+
+.cms-mw-img .cms-img-slot {
+  aspect-ratio: 3 / 4;
+}
+
+.cms-card-danger {
+  border-color: color-mix(in srgb, var(--color-red) 45%, var(--color-white));
+}
+
+.cms-card-danger .cms-btn-danger {
+  justify-self: start;
+}
+
+/* "On the page": the public entry markup; only its outer spacing changes inside the card.
+   .cms-card is in the selector to outrank .worth-items, which comes later in this file. */
+.cms-card .cms-mw-preview {
+  margin: 0;
+}
+
+.cms-mw-preview .worth-item {
+  padding-block: 0;
 }
 
 /* The card set Preview dialog: header, editor toolbar, the review in a white frame on grey, footnote */

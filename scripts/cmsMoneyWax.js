@@ -1,66 +1,37 @@
-/** Money Wax CMS (cards and sets worth money, shown on whatsItWorth.html): newMoneyWax.html (add),
- *  pickMoneyWax.html (list as links) and moneyWaxEdit.html (update/delete). */
+/** Money Wax CMS (cards and sets worth money, shown on whatsItWorth.html): pickMoneyWax.html (the list),
+ *  newMoneyWax.html (add) and moneyWaxEdit.html (update/delete). Both forms are static HTML in their page. */
 
 const MONEY_WAX_SAVE_URL = "https://8ul66e5wm0.execute-api.us-east-2.amazonaws.com/prod"; // saveMoneyWax API
 const MONEY_WAX_DELETE_URL = "https://gznof2yl2b.execute-api.us-east-2.amazonaws.com/prod"; // deleteMoneyWax API
 const MONEY_WAX_GET_URL = "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod"; // getMoneyWax API
 const MONEY_WAX_SETS_URL = "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod"; // getPublicCardSets API
 
-const MONEY_WAX_PICKER_URL = "/cms/pickMoneyWax.html";
-const MONEY_WAX_HOME_URL = "/cms/wlcms.html";
+const MONEY_WAX_LIST_URL = "/cms/pickMoneyWax.html";
+const MONEY_WAX_PRICE_IDS = ["mwUngradedLow", "mwUngradedHigh", "mwGradedLow", "mwGradedHigh"];
 
 let _moneyWaxBeingEdited = null;
+let moneyWaxDirty = false;
+
+// The list page's data and filters; closed holds the setIDs folded by hand, kept across re-renders.
+const moneyWaxList = { groups: [], filters: { q: "", season: "", noImage: false }, closed: new Set() };
 
 function moneyWaxField(id) {
   return document.getElementById(id);
 }
 
-/************************************* Page entry points *************************************/
-
-async function initNewMoneyWaxPage() {
-  renderMoneyWaxForm("create");
-  fillMoneyWaxSetSelect(await loadMoneyWaxSets());
+/** "#16 Joe Nieuwendyk RC", or just the title for a whole set, box or pack. */
+function moneyWaxEntryName(item) {
+  return `${item.cardNumber ? `#${item.cardNumber} ` : ""}${item.title}`;
 }
 
-async function initPickMoneyWaxPage() {
-  const [items, sets] = await Promise.all([loadMoneyWax(), loadMoneyWaxSets()]);
-  if (!items) return;
-  if (!items.length) {
-    moneyWaxField("noMoneyWaxDiv").textContent = "...nothing listed yet";
-    return;
-  }
-
-  // One heading per set, oldest season first; a set that isn't live any more is listed by its setID.
-  const setsById = new Map(sets.map((set) => [set.setID, set]));
-  const setIDs = [...new Set(items.map((item) => item.setID))].sort((a, b) =>
-    (setsById.get(a)?.year ?? 9999) - (setsById.get(b)?.year ?? 9999) || moneyWaxSetName(setsById, a).localeCompare(moneyWaxSetName(setsById, b)));
-  const container = moneyWaxField("moneyWaxLinksDiv");
-  setIDs.forEach((setID) => {
-    const header = document.createElement("h2");
-    header.className = "blog-type-divider";
-    header.textContent = moneyWaxSetName(setsById, setID);
-    container.appendChild(header);
-    sortMoneyWax(items.filter((item) => item.setID === setID)).forEach((item) => container.appendChild(moneyWaxLink(item)));
-  });
+// A set's stored year is its season's first year: 1990 -> "1990-91" (browseSeasonLabel(), browseBySet.js).
+function moneyWaxSeason(year) {
+  return typeof year === "number" ? `${year}-${String((year + 1) % 100).padStart(2, "0")}` : "";
 }
 
-async function initEditMoneyWaxPage() {
-  renderMoneyWaxForm("edit");
-  const [items, sets] = await Promise.all([loadMoneyWax(), loadMoneyWaxSets()]);
-  fillMoneyWaxSetSelect(sets);
+/************************************* Loading *************************************/
 
-  const params = new URLSearchParams(document.location.search);
-  const item = (items || []).find((entry) => entry.setID === params.get("setID") && entry.itemKey === params.get("itemKey"));
-  if (!item) {
-    moneyWaxField("errorDiv").textContent = "these aren't the Droids you're looking for...";
-    return;
-  }
-  populateMoneyWaxForm(item);
-}
-
-/************************************* Loading and listing *************************************/
-
-/** Every item, or null (after an alert) if the request fails. no-store: the public endpoint is browser-cached for 30 minutes. */
+/** Every item, or null if the request fails. no-store: the public endpoint is browser-cached for 30 minutes. */
 async function loadMoneyWax() {
   try {
     const response = await fetch(MONEY_WAX_GET_URL, { cache: "no-store" });
@@ -68,12 +39,11 @@ async function loadMoneyWax() {
     return await response.json();
   } catch (error) {
     console.log("Money Wax load error:", error);
-    await cmsAlert("Could not load the Money Wax list.");
     return null;
   }
 }
 
-/** Live sets with a review page, oldest season first, for the Set dropdown; [] (after an alert) if the request fails. */
+/** Live sets with a review page, oldest season first; [] if the request fails. */
 async function loadMoneyWaxSets() {
   try {
     const response = await fetch(MONEY_WAX_SETS_URL);
@@ -82,141 +52,264 @@ async function loadMoneyWaxSets() {
     return sets.filter((set) => set.seoURLSlug).sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName));
   } catch (error) {
     console.log("Money Wax set list error:", error);
-    await cmsAlert("Could not load the card sets.");
     return [];
   }
 }
 
-function moneyWaxSetName(setsById, setID) {
-  return setsById.get(setID)?.setName || `Set ${setID} (not live)`;
+/************************************* The list (pickMoneyWax.html) *************************************/
+
+async function initMoneyWaxList() {
+  const status = moneyWaxField("moneyWaxListStatus");
+  const [items, sets] = await Promise.all([loadMoneyWax(), loadMoneyWaxSets()]);
+  if (!items) {
+    status.textContent = "Could not load the Money Wax list. Reload the page to try again.";
+    return;
+  }
+
+  // One group per set, oldest season first, as the public page orders them; a set that isn't live is listed last.
+  const setsById = new Map(sets.map((set) => [set.setID, set]));
+  const bySet = new Map();
+  items.forEach((item) => {
+    if (!bySet.has(item.setID)) bySet.set(item.setID, []);
+    bySet.get(item.setID).push(item);
+  });
+  moneyWaxList.groups = [...bySet].map(([setID, entries]) => {
+    const set = setsById.get(setID);
+    return { setID, live: Boolean(set), year: set?.year, season: moneyWaxSeason(set?.year),
+      setName: set?.setName || `Set ${setID} (not live)`, entries: sortMoneyWax(entries) };
+  }).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.setName.localeCompare(b.setName));
+
+  const seasonSelect = moneyWaxField("moneyWaxSeason");
+  [...new Set(moneyWaxList.groups.map((group) => group.season).filter(Boolean))]
+    .forEach((season) => seasonSelect.add(new Option(season, season)));
+
+  moneyWaxField("moneyWaxSearch").addEventListener("input", (event) => setMoneyWaxFilter("q", event.target.value));
+  seasonSelect.addEventListener("change", (event) => setMoneyWaxFilter("season", event.target.value));
+  moneyWaxField("moneyWaxNoImage").addEventListener("click", (event) => {
+    const pressed = event.currentTarget.getAttribute("aria-pressed") !== "true";
+    event.currentTarget.setAttribute("aria-pressed", String(pressed));
+    setMoneyWaxFilter("noImage", pressed);
+  });
+  moneyWaxField("moneyWaxExpand").addEventListener("click", () => setMoneyWaxExpanded(true));
+  moneyWaxField("moneyWaxCollapse").addEventListener("click", () => setMoneyWaxExpanded(false));
+  // toggle doesn't bubble, so it's caught on the way down; it records hand-folded sets.
+  moneyWaxField("moneyWaxSets").addEventListener("toggle", (event) => {
+    const setID = event.target.dataset?.setId;
+    if (setID === undefined) return;
+    if (event.target.open) moneyWaxList.closed.delete(setID);
+    else moneyWaxList.closed.add(setID);
+  }, true);
+
+  renderMoneyWaxList();
 }
 
-/** One picker entry, built like sportspickLink(): a table holding a link to the edit page. */
-function moneyWaxLink(item) {
-  const table = document.createElement("table");
-  table.className = "set-details-table-style";
-  const cell = table.insertRow().insertCell();
-  cell.style.cssText = "width:400px;font-size:20px";
-
-  const link = document.createElement("a");
-  link.href = `moneyWaxEdit.html?setID=${encodeURIComponent(item.setID)}&itemKey=${encodeURIComponent(item.itemKey)}`;
-  const label = document.createElement("strong");
-  label.textContent = `${item.cardNumber ? `#${item.cardNumber} ` : ""}${item.title}`;
-  link.appendChild(label);
-  link.append(` - ${formatWorthRange(item.ungradedLow, item.ungradedHigh)} / ${formatWorthRange(item.gradedLow, item.gradedHigh)}` +
-    (item.updatedAt ? ` (updated ${formatWorthDate(item.updatedAt)})` : ""));
-  cell.appendChild(link);
-  return table;
+function setMoneyWaxFilter(key, value) {
+  moneyWaxList.filters[key] = value;
+  renderMoneyWaxList();
 }
 
-/************************************* The form (built once, used by new and edit) *************************************/
-
-function renderMoneyWaxForm(mode) {
-  const buttons = mode === "edit"
-    ? `<div style="display:grid; grid-template-columns: 1fr auto; align-items:center;">
-         <div style="justify-self:start;">
-           <button class="input-button" type="button" onclick="submitMoneyWax()">Update</button>&nbsp;&nbsp;&nbsp;&nbsp;
-           <button class="input-button btn-secondary" type="button" onclick="cmsCancelEdit('${MONEY_WAX_PICKER_URL}')">Cancel</button>
-         </div>
-         <button class="input-button delete-btn" type="button" style="justify-self:end;" onclick="deleteMoneyWax()">Delete</button>
-       </div>`
-    : `<button class="input-button" type="button" onclick="submitMoneyWax()">Save</button>`;
-
-  moneyWaxField("moneyWaxFormHost").innerHTML = `
-    <form id="moneyWaxForm">
-      <table class="cms-form-table">
-        <tr>
-          <td colspan="2">
-            <label for="mwSet">Set <sup>*</sup></label> <small>live sets with a review page</small><br>
-            <select id="mwSet" class="cms-worth-set" required></select>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <label for="mwCardNumber">Card #</label> <small>blank for a whole set, box or pack</small><br>
-            <input type="text" id="mwCardNumber" class="cms-worth-short" maxlength="20">
-          </td>
-          <td>
-            <label for="mwTitle">Title <sup>*</sup></label> <small>e.g. Jaromir Jagr RC, Factory set</small><br>
-            <input type="text" id="mwTitle" maxlength="100" required>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <fieldset class="cms-worth-range">
-              <legend>Ungraded</legend>
-              <label for="mwUngradedLow">Low $</label>
-              <input type="text" id="mwUngradedLow" class="cms-worth-price" inputmode="decimal">
-              <label for="mwUngradedHigh">High $</label>
-              <input type="text" id="mwUngradedHigh" class="cms-worth-price" inputmode="decimal">
-            </fieldset>
-          </td>
-          <td>
-            <fieldset class="cms-worth-range">
-              <legend>PSA Graded 9+</legend>
-              <label for="mwGradedLow">Low $</label>
-              <input type="text" id="mwGradedLow" class="cms-worth-price" inputmode="decimal">
-              <label for="mwGradedHigh">High $</label>
-              <input type="text" id="mwGradedHigh" class="cms-worth-price" inputmode="decimal">
-            </fieldset>
-          </td>
-        </tr>
-        <tr>
-          <td colspan="2">
-            <p class="cms-field-note">Dollars, e.g. 0.50 or 12. Fill one range or both; same low and high shows one price.</p>
-          </td>
-        </tr>
-        <tr>
-          <td colspan="2">
-            <label for="mwNotes">Notes</label> <small>optional, one short line</small><br>
-            <input type="text" id="mwNotes" maxlength="200">
-          </td>
-        </tr>
-        <tr>
-          <td colspan="2">
-            <label for="mwImage">Image</label> <small>photo on a white backdrop; it's cropped and saved as WebP</small><br>
-            <input type="text" id="mwImage" readonly><br>
-            <button class="input-button" type="button" onclick="browseMoneyWaxImage()">Browse</button><br>
-            <img id="mwImagePreview" class="cms-worth-preview" alt="The chosen image" hidden>
-          </td>
-        </tr>
-        <tr>
-          <td colspan="2">
-            <p class="cms-field-note" id="mwUpdatedNote">Updated On is set to the date of each save, and shown on the page.</p>
-          </td>
-        </tr>
-        <tr>
-          <td colspan="2" align="left">${buttons}</td>
-        </tr>
-      </table>
-    </form>`;
+/** The groups and entries the filters leave; a set-name match keeps all of that set's entries. */
+function moneyWaxFilteredGroups() {
+  const { q, season, noImage } = moneyWaxList.filters;
+  const query = q.trim().toLowerCase().replace(/^#/, "");
+  return moneyWaxList.groups.filter((group) => !season || group.season === season).map((group) => {
+    const setMatches = query && group.setName.toLowerCase().includes(query);
+    const entries = group.entries.filter((item) => (!noImage || !item.image) && (!query || setMatches ||
+      `${item.cardNumber || ""} ${item.title}`.toLowerCase().includes(query)));
+    return { ...group, entries };
+  }).filter((group) => group.entries.length);
 }
 
-function fillMoneyWaxSetSelect(sets) {
+function renderMoneyWaxList() {
+  const status = moneyWaxField("moneyWaxListStatus");
+  const groups = moneyWaxFilteredGroups();
+  const filtering = Boolean(moneyWaxList.filters.q.trim() || moneyWaxList.filters.noImage);
+  moneyWaxField("moneyWaxSets").innerHTML = groups.map((group) => moneyWaxSetHtml(group, filtering)).join("");
+
+  const total = moneyWaxList.groups.length;
+  status.textContent = !total ? "Nothing listed yet. Add the first entry with “+ New entry”."
+    : !groups.length ? "No entries match."
+    : `Showing ${groups.length} of ${total} ${total === 1 ? "set" : "sets"}`;
+}
+
+/** One set: a <details> (open unless folded by hand; always open while a search or filter narrows it). */
+function moneyWaxSetHtml(group, filtering) {
+  const open = filtering || !moneyWaxList.closed.has(group.setID);
+  const count = `${group.entries.length} ${group.entries.length === 1 ? "entry" : "entries"}`;
+  const add = group.live
+    ? `<a class="cms-mw-add" href="newMoneyWax.html?setID=${encodeURIComponent(group.setID)}">+ Add to this set</a>` : "";
+  return `<details class="cms-mw-set" data-set-id="${escapeHtml(group.setID)}"${open ? " open" : ""}>` +
+    `<summary><span class="cms-mw-set-name">${escapeHtml(group.setName)}</span> <span class="cms-list-sub">${count}</span></summary>` +
+    `<div class="cms-mw-set-body">${add}` +
+    `<table class="cms-list-table cms-list-table-mw"><caption class="visually-hidden">Entries in ${escapeHtml(group.setName)}</caption>` +
+    `<thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Entry</th>` +
+    `<th scope="col" class="cms-num">Ungraded</th><th scope="col" class="cms-num">PSA 9+</th><th scope="col">Updated</th></tr></thead>` +
+    `<tbody>${group.entries.map(moneyWaxRowHtml).join("")}</tbody></table></div></details>`;
+}
+
+/** One entry's row; its thumb has empty alt text, as the entry's name sits beside it. */
+function moneyWaxRowHtml(item) {
+  const href = `moneyWaxEdit.html?setID=${encodeURIComponent(item.setID)}&itemKey=${encodeURIComponent(item.itemKey)}`;
+  const thumb = item.image
+    ? `<img src="${worthImageUrl(item.image)}" alt="" width="36" height="48" loading="lazy" decoding="async">`
+    : `<span class="cms-mw-noimg">None</span>`;
+  return `<tr><td class="cms-mw-thumb">${thumb}</td>` +
+    `<th scope="row"><a href="${href}">${escapeHtml(moneyWaxEntryName(item))}</a></th>` +
+    `<td class="cms-num">${formatWorthRange(item.ungradedLow, item.ungradedHigh)}</td>` +
+    `<td class="cms-num">${formatWorthRange(item.gradedLow, item.gradedHigh)}</td>` +
+    `<td>${formatWorthDate(item.updatedAt)}</td></tr>`;
+}
+
+/** Expand all / Collapse all: sets every shown set, and remembers it for the next re-render. */
+function setMoneyWaxExpanded(open) {
+  document.querySelectorAll(".cms-mw-set").forEach((details) => { details.open = open; });
+  moneyWaxList.closed = open ? new Set() : new Set(moneyWaxList.groups.map((group) => group.setID));
+}
+
+/************************************* The form (newMoneyWax.html, moneyWaxEdit.html) *************************************/
+
+/** Shared wiring: submit (both buttons), live preview, dirty tracking and the leave-page prompt. */
+function initMoneyWaxForm() {
+  const form = moneyWaxField("moneyWaxForm");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitMoneyWax(event.submitter?.value === "another");
+  });
+  form.addEventListener("input", (event) => {
+    moneyWaxDirty = true;
+    if (event.target.id === "mwNotes") autosizeTextarea(event.target);
+    if (MONEY_WAX_PRICE_IDS.includes(event.target.id)) moneyWaxField("mwSaveStatus").textContent = "";
+    updateMoneyWaxPreview();
+  });
+  form.addEventListener("change", () => { moneyWaxDirty = true; });
+  window.addEventListener("beforeunload", (event) => {
+    if (moneyWaxDirty) event.preventDefault();
+  });
+}
+
+async function initNewMoneyWaxPage() {
+  initMoneyWaxForm();
+  updateMoneyWaxPreview();
+  const sets = await loadMoneyWaxSets();
   const select = moneyWaxField("mwSet");
-  select.innerHTML = "";
-  select.add(new Option("Choose a set", ""));
+  if (!sets.length) {
+    moneyWaxField("errorDiv").textContent = "Could not load the card sets. Reload the page to try again.";
+    return;
+  }
   sets.forEach((set) => select.add(new Option(set.setName, set.setID)));
+  // "+ Add to this set" on the list passes its set.
+  const setID = new URLSearchParams(document.location.search).get("setID");
+  if (setID && sets.some((set) => set.setID === setID)) select.value = setID;
 }
 
-/** Fills the edit form from a saved item; the set (the table's partition key) is locked. */
-function populateMoneyWaxForm(item) {
-  _moneyWaxBeingEdited = item;
+async function initEditMoneyWaxPage() {
+  initMoneyWaxForm();
+  const [items, sets] = await Promise.all([loadMoneyWax(), loadMoneyWaxSets()]);
+  const params = new URLSearchParams(document.location.search);
+  const item = (items || []).find((entry) => entry.setID === params.get("setID") && entry.itemKey === params.get("itemKey"));
+  if (!item) {
+    moneyWaxField("errorDiv").textContent = items
+      ? "Couldn't find that entry. It may have been deleted."
+      : "Could not load the Money Wax list. Reload the page to try again.";
+    moneyWaxField("mwHeading").textContent = "Not found";
+    moneyWaxField("mwCrumbEntry").textContent = "Not found";
+    moneyWaxField("moneyWaxForm").hidden = true;
+    return;
+  }
+  const set = sets.find((entry) => entry.setID === item.setID);
+  populateMoneyWaxForm(item, set);
+}
 
-  const select = moneyWaxField("mwSet");
-  // A set that is no longer live stays selectable by its ID, so the item can still be edited or deleted.
-  if (![...select.options].some((option) => option.value === item.setID)) select.add(new Option(`Set ${item.setID} (not live)`, item.setID));
-  select.value = item.setID;
-  select.disabled = true;
+/** Fills the edit form from a saved item; the set (the table's partition key) can't change. */
+function populateMoneyWaxForm(item, set) {
+  _moneyWaxBeingEdited = item;
+  const setName = set?.setName || `Set ${item.setID} (not live)`;
+  const name = moneyWaxEntryName(item);
+  document.title = `cardStack cms - ${name}`;
+  moneyWaxField("mwHeading").textContent = name;
+  moneyWaxField("mwCrumbSet").textContent = setName;
+  moneyWaxField("mwCrumbEntry").textContent = name;
+  moneyWaxField("mwSetName").value = setName;
 
   moneyWaxField("mwCardNumber").value = item.cardNumber || "";
   moneyWaxField("mwTitle").value = item.title;
-  [["mwUngradedLow", item.ungradedLow], ["mwUngradedHigh", item.ungradedHigh], ["mwGradedLow", item.gradedLow], ["mwGradedHigh", item.gradedHigh]]
-    .forEach(([id, value]) => { moneyWaxField(id).value = value ?? ""; });
+  [item.ungradedLow, item.ungradedHigh, item.gradedLow, item.gradedHigh]
+    .forEach((value, i) => { moneyWaxField(MONEY_WAX_PRICE_IDS[i]).value = value ?? ""; });
   moneyWaxField("mwNotes").value = item.notes || "";
+  autosizeTextarea(moneyWaxField("mwNotes"));
   moneyWaxField("mwImage").value = item.image || "";
   showMoneyWaxImage();
-  if (item.updatedAt) moneyWaxField("mwUpdatedNote").textContent = `Last updated ${formatWorthDate(item.updatedAt)}. Saving sets it to today.`;
+
+  if (item.updatedAt) {
+    moneyWaxField("mwLastUpdated").textContent =
+      `Last updated ${formatWorthDate(item.updatedAt)}. Saving sets it to today and starts a site build.`;
+  }
+  // Its season's page on What's It Worth? (dark-deployed under /cms for now).
+  if (set) moneyWaxField("mwPreviewLink").href = worthSeasonPath(set.year, moneyWaxSeason);
+  updateMoneyWaxPreview();
+}
+
+/** The form's values, prices still as typed. */
+function moneyWaxFormValues() {
+  const value = (id) => moneyWaxField(id).value.trim();
+  return {
+    setID: _moneyWaxBeingEdited ? _moneyWaxBeingEdited.setID : value("mwSet"),
+    cardNumber: value("mwCardNumber"),
+    title: value("mwTitle"),
+    ungradedLow: moneyWaxPriceValue("mwUngradedLow"),
+    ungradedHigh: moneyWaxPriceValue("mwUngradedHigh"),
+    gradedLow: moneyWaxPriceValue("mwGradedLow"),
+    gradedHigh: moneyWaxPriceValue("mwGradedHigh"),
+    notes: value("mwNotes"),
+    image: value("mwImage")
+  };
+}
+
+/** A price box's value for the payload: "$1,200" -> "1200"; the Lambda checks it's a number. */
+function moneyWaxPriceValue(id) {
+  return moneyWaxField(id).value.replace(/[$,\s]/g, "");
+}
+
+// A typed price as a number, undefined when blank, NaN when not a usable price.
+function moneyWaxPrice(text) {
+  if (text === "") return undefined;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 ? value : NaN;
+}
+
+/** The Lambda's range rules, checked first: { problem, field } for the first one broken, or null. */
+function moneyWaxRangeProblem(values) {
+  const ranges = [["Ungraded", "mwUngradedLow", values.ungradedLow, values.ungradedHigh],
+    ["PSA Graded 9+", "mwGradedLow", values.gradedLow, values.gradedHigh]];
+  for (const [label, lowId, lowText, highText] of ranges) {
+    const [low, high] = [moneyWaxPrice(lowText), moneyWaxPrice(highText)];
+    const highId = lowId.replace("Low", "High");
+    if (Number.isNaN(low)) return { problem: `${label}: the low price must be a number, like 0.50 or 12.`, field: lowId };
+    if (Number.isNaN(high)) return { problem: `${label}: the high price must be a number, like 0.50 or 12.`, field: highId };
+    if ((low === undefined) !== (high === undefined)) {
+      return { problem: `${label} needs both a low and a high price, or neither.`, field: low === undefined ? lowId : highId };
+    }
+    if (low > high) return { problem: `${label}: the low price is above the high price.`, field: lowId };
+  }
+  if (values.ungradedLow === "" && values.gradedLow === "") {
+    return { problem: "Give an Ungraded or a PSA Graded 9+ range.", field: "mwUngradedLow" };
+  }
+  return null;
+}
+
+/** "On the page": the entry as What's It Worth? shows it, through the public page's own worthItemHtml(). */
+function updateMoneyWaxPreview() {
+  const values = moneyWaxFormValues();
+  const range = (low, high) => {
+    const [a, b] = [moneyWaxPrice(low), moneyWaxPrice(high)];
+    return Number.isFinite(a) && Number.isFinite(b) ? [a, b] : [undefined, undefined];
+  };
+  const [ungradedLow, ungradedHigh] = range(values.ungradedLow, values.ungradedHigh);
+  const [gradedLow, gradedHigh] = range(values.gradedLow, values.gradedHigh);
+  // Saving stamps today's date, so that's the date shown.
+  const card = { cardNumber: values.cardNumber, title: values.title || "Title appears here…", notes: values.notes,
+    image: values.image, ungradedLow, ungradedHigh, gradedLow, gradedHigh, updatedAt: new Date().toISOString() };
+  moneyWaxField("mwPreview").innerHTML = worthItemHtml(card, 0);
 }
 
 /************************************* Image *************************************/
@@ -225,44 +318,47 @@ function populateMoneyWaxForm(item) {
 function browseMoneyWaxImage() {
   openImageBrowser("mwImage", (fileName) => {
     moneyWaxField("mwImage").value = fileName;
+    moneyWaxDirty = true;
     showMoneyWaxImage();
+    updateMoneyWaxPreview();
   }, WORTH_IMAGE_DIR, processWaxPackImage);
 }
 
+/** Fills the slot: the image (hidden when empty or broken), its file name and the button's label. */
 function showMoneyWaxImage() {
-  const name = moneyWaxField("mwImage").value;
+  const name = moneyWaxField("mwImage").value.trim();
   const img = moneyWaxField("mwImagePreview");
-  img.hidden = !name;
-  if (name) img.src = worthImageUrl(name);
-  else img.removeAttribute("src");
+  moneyWaxField("mwImageName").textContent = name;
+  moneyWaxField("mwImageButton").textContent = name ? "Change" : "Choose or upload";
+  img.onerror = () => { img.hidden = true; };
+  img.onload = () => { img.hidden = false; };
+  if (name) {
+    img.src = worthImageUrl(name);
+  } else {
+    img.hidden = true;
+    img.removeAttribute("src");
+  }
 }
 
 /************************************* Save and delete *************************************/
 
-/** A price box's value for the payload: "$1,200" -> "1200"; the Lambda checks it's a number. */
-function moneyWaxPriceValue(id) {
-  return moneyWaxField(id).value.replace(/[$,\s]/g, "");
-}
-
-/** Creates an item (new page) or updates the loaded one (edit page); both return to the picker. */
-async function submitMoneyWax() {
-  const payload = {
-    setID: moneyWaxField("mwSet").value,
-    cardNumber: moneyWaxField("mwCardNumber").value.trim(),
-    title: moneyWaxField("mwTitle").value.trim(),
-    ungradedLow: moneyWaxPriceValue("mwUngradedLow"),
-    ungradedHigh: moneyWaxPriceValue("mwUngradedHigh"),
-    gradedLow: moneyWaxPriceValue("mwGradedLow"),
-    gradedHigh: moneyWaxPriceValue("mwGradedHigh"),
-    notes: moneyWaxField("mwNotes").value.trim(),
-    image: moneyWaxField("mwImage").value.trim()
-  };
-  if (!payload.setID) {
-    await cmsAlert("Choose a set.");
+/** Creates an item (new page) or updates the loaded one (edit page). "Save and add another" stays on the
+ *  new page with the set kept; every other save returns to the list. */
+async function submitMoneyWax(addAnother = false) {
+  const status = moneyWaxField("mwSaveStatus");
+  const values = moneyWaxFormValues();
+  const range = moneyWaxRangeProblem(values);
+  if (range) {
+    status.textContent = range.problem;
+    moneyWaxField(range.field).focus();
     return;
   }
+  const payload = { ...values };
   if (_moneyWaxBeingEdited) payload.itemKey = _moneyWaxBeingEdited.itemKey;
 
+  const buttons = [...document.querySelectorAll("#moneyWaxForm [type=submit]")];
+  buttons.forEach((button) => { button.disabled = true; });
+  status.textContent = "Saving…";
   try {
     const token = await getAuthToken();
     const response = await fetch(MONEY_WAX_SAVE_URL, {
@@ -271,17 +367,36 @@ async function submitMoneyWax() {
       body: JSON.stringify(payload)
     });
     const data = await response.json();
-
     if (!response.ok) {
+      status.textContent = "";
       await cmsAlert(data.error || "An unknown error occurred.");
       return;
     }
+    moneyWaxDirty = false;
+    if (addAnother) {
+      resetMoneyWaxForm();
+      status.textContent = `Saved ${moneyWaxEntryName(payload)}. The site rebuilds in a few minutes. Add the next one.`;
+      return;
+    }
+    status.textContent = "";
     await cmsAlert(_moneyWaxBeingEdited ? "Updated. The site rebuilds in a few minutes." : "Saved. The site rebuilds in a few minutes.");
-    window.location.href = _moneyWaxBeingEdited ? MONEY_WAX_PICKER_URL : MONEY_WAX_HOME_URL;
+    window.location.href = MONEY_WAX_LIST_URL;
   } catch (error) {
     console.log("Money Wax save error:", error);
+    status.textContent = "";
     await cmsAlert("Network error saving the item.");
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
   }
+}
+
+/** After "Save and add another": every field but the set is cleared, and focus goes back to Card #. */
+function resetMoneyWaxForm() {
+  ["mwCardNumber", "mwTitle", "mwNotes", "mwImage", ...MONEY_WAX_PRICE_IDS].forEach((id) => { moneyWaxField(id).value = ""; });
+  autosizeTextarea(moneyWaxField("mwNotes"));
+  showMoneyWaxImage();
+  updateMoneyWaxPreview();
+  moneyWaxField("mwCardNumber").focus();
 }
 
 async function deleteMoneyWax() {
@@ -296,13 +411,13 @@ async function deleteMoneyWax() {
       body: JSON.stringify({ setID: _moneyWaxBeingEdited.setID, itemKey: _moneyWaxBeingEdited.itemKey })
     });
     const data = await response.json();
-
     if (!response.ok) {
       await cmsAlert(data.error || "An unknown error occurred.");
       return;
     }
+    moneyWaxDirty = false;
     await cmsAlert(data.message || "Item deleted.");
-    window.location.href = MONEY_WAX_PICKER_URL;
+    window.location.href = MONEY_WAX_LIST_URL;
   } catch (error) {
     console.log("Money Wax delete error:", error);
     await cmsAlert("Network error deleting the item.");
