@@ -22,43 +22,73 @@ used to be defined identically in both `cms.js` and `scripts/helper.js`
 now the only implementation anywhere; every page below that calls it
 resolves to `helper.js`, with no load-order ambiguity left to call out.
 
-## `cms/wlcms.html` — CMS home
+## The shell on every cardStack page
 
-This page's entire job is orientation, not data: it's the landing page
-after Cognito login, and exists purely to route the logged-in user to
-whichever of the other pages they actually want, via a dropdown nav.
-Nothing here needs to know about blogs, card sets, or subscribers.
+Sixteen cardStack pages (the Dashboard and every list, edit and create
+page) share the shell described in `CMS_GUIDE.md`'s "The cardStack
+shell": a header bar, the left rail and the working area. Each loads
+`scripts/cmsShell.js` and calls `renderCmsShell("<pageId>")` from its
+`window load` handler, which writes the rail's links into
+`#cmsRail` and marks the current section with `aria-current="page"`.
+No API call is involved: the rail is a fixed list. Every rail and
+header link is an ordinary `<a href>` navigation. The per-page sections
+below say "the shell" rather than repeating this. `rinkRunner.html` and
+`smsAdmin.html` don't use the shell.
 
-**What loads**: `auth.js`, `helper.js`.
+## `cms/wlcms.html` — the Dashboard
 
-**On `window load`**: `fetchCopyrightYear()` and `fetchCmsNav("wlcms")`
-(both `helper.js`).
+The landing page after Cognito login. Its job is to start the day's
+work: links to every create page, a list of what was saved most
+recently (so you can pick up where you left off), and the on-demand
+site-health checks (formerly the separate `admin.html`).
 
-**No API calls happen on this page at all** — it's a pure navigation
-hub, because its whole purpose is routing rather than reading or
-writing any data. (Rink Runner, which used to sit under this page's nav,
-moved to its own page on 2026-11-25 — see the next section.)
+**What loads**: `auth.js`, `cmsBlog.js`, `adminTools.js`,
+`cmsDashboard.js`, `cmsShell.js`, `helper.js`. Nothing here calls
+`cmsBlog.js` directly: `adminTools.js` needs its `BLOG_TYPE_LABELS`
+constant. `adminTools.js` also leans on `getAuthToken()` (`auth.js`)
+for the orphaned-checklist delete, and `cmsConfirm()`/`cmsAlert()`
+(`helper.js`) for its dialogs.
+
+**On `window load`**: `fetchCopyrightYear()` (`helper.js`), the shell,
+then `initDashboardPage()` (`cmsDashboard.js`), which writes today's
+date (Toronto time), paints each Site health row's summary from
+`readHealthResults()` (localStorage `cmsHealthChecks`, entries under 7
+days old; older ones are pruned) and calls `loadRecentlyEdited()`.
+
+**Recently edited** → `loadRecentlyEdited()` calls four public GETs in
+parallel, each with `cache: "no-store"` (the endpoints are
+browser-cached for 30 minutes, and the point is to see a save made
+moments ago):
+- **Get all live sets (public)** → `getPublicCardSets` → `Cards`
+  (live sets only; staged sets don't appear);
+- **Get wax packs (public)** → `getWaxPacks` → `WaxPacks`;
+- **Get sportspicks (public)** → `getSportspicks` → `Sportspicks`;
+- the getMoneyWax API → `getMoneyWax` → `MoneyWax` (a full-table scan;
+  not yet in `API_ENDPOINTS.md`).
+
+`recentItems()` turns every item into a title, type, edit link and
+`updatedAt` (Money Wax items show the item's own title), then the 5
+newest are shown, dated with `dashShortDate()` ("Dec 13"). A source that fails is left out and named under the
+table; the rest still show. Core Content isn't included: its list
+endpoint needs auth and returns no update time.
 
 **User interactions**:
-- Cards / Wax Packs / Sports Picks / Blogs / Admin dropdown buttons →
-  the shared nav code in `helper.js` (the same as the public site's):
-  hover or keyboard focus opens a group through CSS alone, and a click
-  toggles it through `toggleNavGroup()`, closing any other open group.
-  An outside click or Escape closes it. See `CMS_GUIDE.md`'s "The CMS
-  nav" for how `fetchCmsNav()` builds it.
-- Every link inside a dropdown (New Card Set, Edit a Card Set, Manage
-  Checklists, New Wax Pack, Edit a Wax Pack, New Figure, Edit a Figure,
-  New Blog Post, Edit a Blog Post, Admin Tools, AMP SMS) and the plain
-  Rink Runner and Exit links are
-  all ordinary `<a href>` navigations to another page — no JS, no API
-  call, since this page's job ends the moment a destination is chosen.
+- The "Start something" links and each Recently edited row are
+  ordinary `<a href>` navigations to a create or edit page.
+- Each check's **Run** button and **Run all checks** — see "Site
+  health checks (on the Dashboard)" below. Nothing in that panel runs
+  on load.
+- A check row's **Details** (`<details>`, shown once the check has run
+  this visit) opens the full results under the row; a long list scrolls
+  inside it.
 
 ## `cms/rinkRunner.html` — Rink Runner
 
 A page with one job: the CMS's 8-bit hockey runner game, purely for fun.
-It's the top-level "Rink Runner" item in the CMS nav, after the Admin
-dropdown and before Exit (`CMS_NAV_ITEMS`/`CMS_NAV_ORDER` in
-`helper.js`).
+It's reached from the rail's Tools group. The page itself keeps the
+old banner and the old dropdown nav (`CMS_NAV_ITEMS`/`CMS_NAV_ORDER` in
+`helper.js`), where it's the top-level "Rink Runner" item, after the
+Admin dropdown and before Exit.
 
 **What loads**: `auth.js`, `helper.js`, `cmsRinkRunner.js`.
 
@@ -767,7 +797,7 @@ only `DeleteRequest` in the codebase was the one inside
 `cards` array, making "replace with nothing" inexpressible.
 
 - "Delete Checklist..." link → opens the modal: resets it (clears the field, status, results and any open suggestion list) and focuses the Set Name input, so the type-ahead is usable straight away. Close, or a click on the dark backdrop, hides and resets it the same way — the same open/close behaviour as the upload modal. Escape inside the field only closes the suggestion dropdown, not the modal. The modal's results list scrolls on its own (`max-height`), so a set with many insert groups never pushes the Close button off the screen.
-- Typing in the Set Name input → `onDeleteSetNameInput()` (`checklistUpload.js`) — a type-ahead, so a long punctuated name like "2006-07 McDonald's Upper Deck Ice Heroes" doesn't have to be typed exactly. On the **first** keystroke past two characters, `loadCardSetNameIndex()` builds the suggestion list by calling **Get all live card sets (for the edit picker)** (`getCardSets`) and **Get all staged (draft) card sets** (`getStagedCardSets`) in parallel, each with the Authorization header, and keeping only sets whose `hasChecklist` flag is set — so every suggestion has something to delete. The index comes from `Cards` rather than `Checklists` deliberately: this section manages the checklists of real card sets, and orphaned checklists are already surfaced by the Checklist Integrity Check on `cms/admin.html`. Staged sets are included so a checklist uploaded while its review is still staged can be reached; that is why `getStagedCardSets` now projects `hasChecklist` (see `LAMBDA_FUNCTIONS.md`). The index is cached in memory for the page load — built at most once, and not at all if the field is never touched, since most visits here are uploads. If one endpoint fails the other's names still populate the list. Picking a suggestion (click, or ArrowDown/Enter) fills the input and runs the load below; suggestions are built with `textContent`, not `innerHTML`, because set names contain apostrophes. The field stays free text, so a set whose flag is stale — a checklist that saved but whose `Cards`-linking step failed — isn't suggested but can still be typed by hand. When a delete removes a set's last group, that set is also spliced out of the cached index (`removeFromSetNameIndex()`), so it stops being suggested.
+- Typing in the Set Name input → `onDeleteSetNameInput()` (`checklistUpload.js`) — a type-ahead, so a long punctuated name like "2006-07 McDonald's Upper Deck Ice Heroes" doesn't have to be typed exactly. On the **first** keystroke past two characters, `loadCardSetNameIndex()` builds the suggestion list by calling **Get all live card sets (for the edit picker)** (`getCardSets`) and **Get all staged (draft) card sets** (`getStagedCardSets`) in parallel, each with the Authorization header, and keeping only sets whose `hasChecklist` flag is set — so every suggestion has something to delete. The index comes from `Cards` rather than `Checklists` deliberately: this section manages the checklists of real card sets, and orphaned checklists are already surfaced by the Checklist Integrity Check on the Dashboard. Staged sets are included so a checklist uploaded while its review is still staged can be reached; that is why `getStagedCardSets` now projects `hasChecklist` (see `LAMBDA_FUNCTIONS.md`). The index is cached in memory for the page load — built at most once, and not at all if the field is never touched, since most visits here are uploads. If one endpoint fails the other's names still populate the list. Picking a suggestion (click, or ArrowDown/Enter) fills the input and runs the load below; suggestions are built with `textContent`, not `innerHTML`, because set names contain apostrophes. The field stays free text, so a set whose flag is stale — a checklist that saved but whose `Cards`-linking step failed — isn't suggested but can still be typed by hand. When a delete removes a set's last group, that set is also spliced out of the cached index (`removeFromSetNameIndex()`), so it stops being suggested.
 - Picking a suggestion, or Enter in the field with no suggestion highlighted → `loadChecklistGroups()`. There is no Load button: picking a set is the action. The first time a set is loaded on this page it GETs
   **Get a checklist by set name** (`getChecklistBySetName`), the same
   *public, unauthenticated* read endpoint `waxReviews.html`'s checklist
@@ -801,31 +831,37 @@ only `DeleteRequest` in the codebase was the one inside
   return the rows just deleted. Because the list is only edited after
   `response.ok`, a failed delete leaves the group in place.
 
-## `cms/admin.html`
+## Site health checks (on the Dashboard)
 
-A growing collection of self-service, on-demand site-health checks —
-distinct from every other CMS page in that nothing here runs
-automatically on load; each check only runs when its own button is
-clicked, since each is relatively expensive (see below) and there's
-no value in running them on every page visit.
+The Dashboard's Site health panel (until December 2026 the separate
+`cms/admin.html` page): a growing collection of self-service, on-demand
+checks. Nothing here runs on load; each check runs only when its own
+button is pressed, since each is relatively expensive (see below) and
+there's no value in running them on every visit. What the page loads
+is under "`cms/wlcms.html` — the Dashboard" above.
 
-**What loads**: `auth.js` and an inline `window load` listener
-(`fetchCopyrightYear()` only) in `<head>`; then `cmsBlog.js`,
-`adminTools.js`, `helper.js` after `</head>`, in that order. Notably,
-`admin.html` itself never calls anything in `cmsBlog.js` directly — it's
-loaded because `adminTools.js` internally references the global
-`BLOG_TYPE_LABELS` constant, which used to arrive for free via the old
-`cms.js` and now lives in `cmsBlog.js`. A non-obvious cross-file
-dependency, not a direct function call from this page.
-
-**No automatic API calls on load** — the four checks below only run
-when their button is clicked. `adminTools.js` also leans on two globals
-from other files: `getAuthToken()` (`auth.js`) for the orphaned-checklist
-delete, and `cmsConfirm()`/`cmsAlert()` (`helper.js`) for its warning and
-result dialogs.
+Every row's **Run** button calls `runDashboardCheck(key)`
+(`cmsDashboard.js`), which labels the button "Running…" and awaits the
+check's own function below; the check disables and re-enables the
+button itself. The row's summary (a `role="status"` line) is only
+written when the result is in: when a check finishes, `adminTools.js`
+calls `reportCheck(key, problems)` → `reportCheckResult()`
+(`cmsDashboard.js`), which stores `{ at, problems }` in localStorage
+(`cmsHealthChecks`), unhides the row's Details and paints "Last run Dec
+14 · All clear" or "· N problems". An error reports `null`: "Last run
+failed", not stored. The detailed progress and results go to the
+check's own status line and results area inside Details, as before.
 
 **User interactions**:
-- "Run Check" (Broken Image Check) exists to catch images that 404 on
+- "Run all checks" exists to run the whole panel in one go →
+  `runAllHealthChecks()` (`cmsDashboard.js`, `async`) — disables its
+  button, then awaits `runDashboardCheck()` for each check below in turn (broken images, alt and
+  size, review pages, checklist integrity), never in parallel, so the
+  image checks' many `getCardSetsByYear` calls don't land on the
+  throughput-capped `Cards` table at the same time as another check's.
+  It only runs the checks: the orphaned-checklist Delete still needs
+  its own confirmed click.
+- "Run" (Broken images) exists to catch images that 404 on
   the live site (a deleted/moved S3 object, a typo'd filename) before a
   visitor stumbles onto one → `runBrokenImageCheck()`
   (`adminTools.js`, `async`) — disables its button, clears prior
@@ -863,7 +899,7 @@ result dialogs.
   This single check makes by far the most total API calls of anything
   on the site — potentially dozens in one run, which is exactly why
   it's gated behind a manual button rather than running automatically.
-- "Run Check" (Image Alt & Size Check) exists because the images inside
+- "Run" (Image alt text & sizes) exists because the images inside
   a review's body are typed in by hand through the editor: they can be
   saved with no alt text (an accessibility and image-search loss) or
   with no `width`/`height` (the page jumps as the picture loads)
@@ -876,7 +912,7 @@ result dialogs.
   are a table of set, image filename and problem. Header and footer
   images aren't checked: `buildCardSetMarkup()` writes their markup. A
   GIF or SVG logo is flagged as "not WebP" by design and is usually fine.
-- "Run Check" (Review Pages Check, added 2026-10-30) exists because each
+- "Run" (Review pages deployed, added 2026-10-30) exists because each
   review's `/reviews/<slug>/` page is generated by an Amplify build that
   a CMS save starts, so a failed build leaves a live set with no page
   → `runReviewPagesCheck()` (`adminTools.js`, `async`) — calls
@@ -890,7 +926,7 @@ result dialogs.
   miss right after saving a set is normal for about three minutes; one
   that persists means the build failed, and the Amplify build email names
   the step. See `REVIEW_PAGES.md`.
-- "Run Check" (Checklist Integrity Check) exists to catch checklists
+- "Run" (Checklist integrity) exists to catch checklists
   whose `setName` matches no `Cards` review — the `setName` is the only
   link between the two tables, and nothing enforces it, so a typo, a
   renamed review or a deleted review silently leaves an **orphaned

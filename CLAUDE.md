@@ -149,7 +149,7 @@ speed").
 `seoURLSlug` is a required CMS field, enforced by `seoSlugProblem()` and
 by the `createCardPost`/`updateCardSet` Lambdas (which also reject a slug
 another live set uses; their roles need `dynamodb:Query` on the
-`blogStatus-year-index` GSI). The admin page's "Review Pages Check" lists
+`blogStatus-year-index` GSI). The CMS Dashboard's "Review Pages Check" lists
 live sets whose page isn't deployed. See `Documentation/REVIEW_PAGES.md`
 and `Documentation/FRONTEND.md` ("Sitemap", "Linking to one specific
 set").
@@ -185,7 +185,9 @@ first and is then recorded in the guide. Before calling a UI change
 done, run its pre-flight checklist and `node tools/styleCheck/check.mjs`
 (checks lines changed since the last commit; it must report nothing;
 `--all` lists the whole backlog). The check is a local tool, never a
-build step. `/cms` pages are out of scope.
+build step. `/cms` pages aren't bound by the public rules or checked by
+the tool; the guide's own "The CMS" section is their design reference
+(the shell, rail, Dashboard components, colours and type).
 
 **New public pages: dark deploy first, always.** A new public page ships
 behind the CMS login while it's iterated on: the file lives under `/cms`
@@ -257,8 +259,8 @@ real data.
 - **Images**: served from S3 bucket `mellowjohnny.cc.files` (`img/blog/`, `img/cards/`, `img/wax-packs/`, `img/sportspicks/`, `img/cms/`). The CMS uploads new images via a Lambda-issued presigned URL, PUT directly from the browser to S3 (wax pack and figure photos are cropped and converted to WebP in the browser first; card set images are resized, sharpened and converted to WebP into `img/cards/v2/`, with a 750px `-sm.webp` phone copy that the live pages serve at 600px and below — see `Documentation/CMS_GUIDE.md`).
 - **Fonts**: four families, all self-hosted from `fonts/` and declared once at the top of `styles/styles.css` — Nunito (nav, footer, picker), Source Sans 3 (all text, with real italics), Bebas Neue (masthead), Special Elite (review set details). No page loads Google Fonts. `customHttp.yml` gives `.woff2` files a one-year immutable cache, so a font update needs a new filename. See `Documentation/FRONTEND.md` ("Typography / fonts").
 - **Auth**: Cognito Hosted UI gates page access to everything under `/cms` (`scripts/auth.js`). Note that this only gates the *page*. All four Autobus SMS endpoints, all 12 cardStack create/update/delete/list endpoints (blog posts, card sets — `scripts/cmsBlog.js` and `scripts/cmsCardSet.js`), and both checklist-upload endpoints (`scripts/checklistUpload.js`) attach a bearer token via `getAuthToken()`, and (confirmed 2026-08-20 for the first 15, checklist endpoints added after) genuinely enforce it server-side too, via a Cognito Authorizer on each of their API Gateway routes — not just a client-side courtesy. The wax pack and Sportspicks save/delete endpoints (`scripts/cmsWaxPack.js`, `scripts/cmsSportspicks.js`) also send the token, and their authorizers were verified 2026-11-10 (401 with no token). Image upload/list (`cmsImageUploader`, `cmsImagePicker`) are the one remaining *gap* — no token sent, no authorizer. `getChecklistBySetName` (public checklist display on `waxReviews.html`) and `searchPlayerName` (public player search, `playerSearch.html`, including its `?audit=1` data-integrity mode) also have no auth, but that's *by design*, not a gap — same public trust level as the other read-only public GETs (`getBlogs`, `getCardSetsByYear`), not a CMS endpoint. `robots.txt` + a `noindex, nofollow` meta tag on every `/cms` page reduce discoverability but don't affect any of the above. See `Documentation/AUTH.md`.
-- **Two unrelated tools share `/cms`**: the "cardStack" content CMS (blog posts + card set reviews, TinyMCE-based, plus a separate checklist-PDF-upload page not TinyMCE-based) and the "Autobus Messaging Platform" (Twilio SMS broadcast tool for a cycling club, nothing to do with blog/card content). A third page, `cms/admin.html`, holds a growing set of self-service site-health checks (broken images, checklist-to-review linkage) that run client-side against the site's own public read APIs — no new backend involved. See `Documentation/CMS_GUIDE.md`.
-- **`/cms` HTML page conventions**: all 17 pages under `/cms` follow a
+- **Two unrelated tools share `/cms`**: the "cardStack" content CMS (blog posts + card set reviews, TinyMCE-based, plus a separate checklist-PDF-upload page not TinyMCE-based) and the "Autobus Messaging Platform" (Twilio SMS broadcast tool for a cycling club, nothing to do with blog/card content). cardStack's pages share one shell (a header bar plus a left rail built by `scripts/cmsShell.js`'s `CMS_RAIL`); `cms/wlcms.html` is its Dashboard, which also holds a growing set of self-service site-health checks (broken images, checklist-to-review linkage; formerly the separate `cms/admin.html`) that run client-side against the site's own public read APIs — no new backend involved. See `Documentation/CMS_GUIDE.md`.
+- **`/cms` HTML page conventions**: all 20 pages under `/cms` follow a
   consistent `<head>` element order, script-tag placement (everything
   in `<head>`, nothing after it or at the bottom of `<body>`), and
   markup hygiene (no dead script tags/commented-out markup/unused

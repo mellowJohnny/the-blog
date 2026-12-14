@@ -1,10 +1,11 @@
-# Style guide — public pages
+# Style guide — public pages and the CMS
 
 **Scope:** the public pages at the repo root (Home, About, the review pages,
 Player Search, Lockout, The Junk Wax Years, Timeline, Browse By Set, The Wax
 Museum) and the parts of `styles/styles.css` and `scripts/*.js` that draw
-them. The `/cms` pages follow their own conventions (`CMS_GUIDE.md`, "HTML
-conventions for `/cms` pages").
+them. The CardStack CMS under `/cms` has its own section, "The CMS", near the
+end; everything before it is about the public pages. The `/cms` HTML
+conventions (head order, script placement) are in `CMS_GUIDE.md`.
 
 **This guide is binding.** Any new or changed public-page markup, CSS or
 script-built HTML follows it. A deviation needs the site owner's approval
@@ -204,6 +205,105 @@ gtag('js', new Date());
 - **`#pageHeader`** is shared by the review pages and Lockout; a rule for one
   hits the other.
 - **Form controls** fall back to the system font unless given one (see Fonts).
+
+## The CMS
+
+**Scope:** the 16 CardStack CMS pages that use the shell (the Dashboard and
+every list, edit and create page; see `CMS_GUIDE.md`, "The cardStack
+shell"). Not covered: `smsAdmin.html` (the Autobus tool, with its own
+brand), `rinkRunner.html` (the game) and `whatsItWorth.html` (a public page
+in its dark deploy, so it follows the public rules above).
+
+The public-page rules above don't bind the CMS, and the style check skips
+CMS selectors. This section is the reference for the CMS redesign and for
+any new CMS page, and the same rule applies: **reuse what's here before
+writing anything new**, and record a new pattern here when the owner
+approves it. The visual reference is the owner's "CardStack CMS home – left
+rail mock-ups" design canvas (a private claude.ai artifact).
+
+**Desktop only.** The CMS is designed for windows 1280px and wider. There is
+no tablet or phone layout, and none is planned.
+
+### The frame
+
+| Part | Element | Look |
+|---|---|---|
+| Header bar | `<header class="cms-bar">` | `--color-masthead-bg` band, 10px 24px padding. "CardStack CMS" (`.cms-bar-name`) in Bebas Neue 30px, linking to the Dashboard; "View live site" and "Exit" (`.cms-bar-links`) in Nunito 600 15px, both `--color-masthead-text` |
+| Shell | `<div class="cms-shell">` | A grid with named areas `"rail work"`: a 260px rail and the rest for the work area; at least the window's height |
+| Rail | `<nav class="cms-rail">` | The page background (`--color-page-bg`) shows through. Sticky, scrolls on its own if it's taller than the window. Nunito 600 16px |
+| Work area | `<div class="cms-work">` | White, 24px 32px 48px padding. Holds the page's `<main>` and footer |
+| Below 1360px | | Rail 180px, work-area side padding 20px, so the 1000px TinyMCE editor fits at 1280px |
+
+The rail's entries are 8px 14px pills with 8px corners in
+`--color-text-dark`; hover fills them with `--color-nav-shelf`. The current
+section has `aria-current="page"` and the filled pill (`--color-button`,
+white text), the same idea as the public year picker, with a 2px outline
+under `forced-colors: active`. Group headings (Content, Tools, Previews) are
+12px uppercase `<p class="cms-rail-heading">` in `--color-byline`, with 1px
+letter spacing.
+
+### Colours and type
+
+- **Colours** come from the same `:root` tokens as the public pages. The CMS
+  uses: `--color-masthead-bg` and `--color-masthead-text` (the bar),
+  `--color-page-bg` (the rail; panels use it mixed 30% with white),
+  `--color-white` (work area, text on filled buttons), `--color-nav-shelf`
+  (hover, panel, row and table borders), `--color-button` (primary
+  actions, the current rail entry, "All clear"), `--color-text-dark`
+  (headings, rail text, outlined buttons), `--color-byline` (dates, notes,
+  rail group headings, table headers), `--btn-secondary-border` (outlined
+  action and Run buttons), `--color-link` (record links),
+  `--color-input-border` (form fields) and `--color-red` (required marks,
+  delete buttons, problem counts).
+- **Source Sans 3** for everything in the work area: headings, labels,
+  forms, tables. **Nunito 600** for wayfinding: the bar links, the rail, the
+  "+ New …" links and the Dashboard's action buttons. **Bebas Neue** for the
+  CardStack CMS name only. Nunito is self-hosted at 200 and 600 only: don't
+  ask for 700 (the browser fakes a bold).
+- **Sizes** in px, from the public type scale: h1 34px, h2 20px in Dashboard
+  panels, body and form text 16–18px, table headers 13px.
+
+### Components
+
+| Need | Use |
+|---|---|
+| Page heading | One `h1` per page, then `h2`, `h3`; no skipped level. On the Dashboard, `.dash h1` (34px) and `.dash h2` (20px), both navy |
+| Link to a section's create page | `<p class="cms-new-link">` under the list page's heading, "+ New …" (Nunito 600) |
+| Dashboard content width | `.dash`: at most 960px, centred in the work area |
+| Two blocks side by side | `.dash-columns`: a wrapping flex row, 24px gap, each child `flex: 1 1 400px` (border-box), so they share the width and wrap rather than squeeze |
+| A row of start/create actions | `.dash-actions` holding `a.dash-action` (outlined: `--btn-secondary-border` 1px, 10px corners, at least 44px tall, Nunito 600 16px); one `.dash-action-primary` (filled `--color-button`, white) per row, first |
+| A boxed group of tools | `.dash-panel`: `--color-page-bg` mixed 30% with white, 1px `--color-nav-shelf` border, 12px corners, 20px padding; its heading row (`.dash-panel-head`) puts the h2 left and one button right |
+| A list of runnable checks | `ul.dash-checks` of `li.dash-check` rows: an h3 (16px, black) over a 14px `--color-byline` summary (`role="status"`; `.dash-ok` / `.dash-bad` for the result), a compact `.input-button.btn-secondary` "Run" on the right, and a `<details>` ("Details") under the row for the full results, scrolling past 420px |
+| A list of records | `table.dash-recent`: full width, 15px; uppercase 13px `--color-byline` column headers; 1px `--color-nav-shelf` row dividers, none under the last row; each row's title is a `th scope="row"` holding an underlined `--color-link` link to its edit page |
+| Header bar links | "View live site" and "Exit" are underlined |
+| A small note or status line | `.dash-note` (16px `--color-byline`); a status that updates gets `role="status"` |
+| Button | `.input-button`, as on the public pages |
+| Alert or confirm | `cmsAlert()` / `cmsConfirm()` (`helper.js`), never the browser's `alert()`/`confirm()` |
+| Pop-up | `.modal` or `.preview-modal`: `position: fixed`, so it covers the whole window from inside the shell |
+
+### Markup
+
+- The shell markup is the same on every page: copy it from
+  `cms/wlcms.html`. The skip link goes to `#content` (the work area) with
+  no `tabindex`, so a click inside the work area doesn't reset the Tab
+  start point.
+- Landmarks: the header bar, the two navs (the bar's `aria-label="Site"`,
+  the rail's `aria-label="CMS"`), one `<main>` and the footer. Don't add
+  `aria-labelledby` to a `<section>`: it turns each one into a landmark.
+- New CMS markup uses classes, not inline `style=""`. Older pages still have
+  some (the pickers' link tables, for example); each goes when its section
+  is redesigned.
+- Rail entries come only from `CMS_RAIL` in `cmsShell.js`; a page never
+  writes its own rail links.
+
+### Before calling a CMS change done
+
+1. Colours are tokens, fonts and weights are from the list above, sizes are
+   px on the scale.
+2. Checked in a browser at 1280px and 1440px: nothing scrolls sideways
+   (including the pages with the editor), and the current rail entry is
+   right.
+3. The page still has one `<main>` and no skipped heading level.
 
 ## The style check
 

@@ -1,6 +1,11 @@
 /** adminTools.js - client-side site-health checks for the Dashboard's Site health panel
  * (cms/wlcms.html), run against existing public read APIs (no new backend). Add a new
- * check as its own function + card on that page, and to runAllHealthChecks() (cmsDashboard.js). */
+ * check as its own function + row on that page, and to HEALTH_CHECKS (cmsDashboard.js). */
+
+// Tells the Dashboard's row how a check ended: a problem count, or null on error.
+function reportCheck(key, problems) {
+  if (typeof reportCheckResult === "function") reportCheckResult(key, problems);
+}
 
 const GET_BLOGS_URL = "https://qeb63ean2e.execute-api.us-east-2.amazonaws.com/dev";
 const GET_CARD_SETS_BY_YEAR_URL = "https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev";
@@ -165,6 +170,7 @@ async function runBrokenImageCheck() {
     if (broken.length === 0) {
       statusEl.textContent = `Done — checked ${urls.length} unique image(s), none broken.`;
       resultsEl.innerHTML = fetchErrorsHtml;
+      reportCheck("image", 0);
       return;
     }
 
@@ -183,8 +189,10 @@ async function runBrokenImageCheck() {
       </table>
       ${fetchErrorsHtml}
     `;
+    reportCheck("image", broken.length);
   } catch (err) {
     statusEl.textContent = `Error: ${err.message}`;
+    reportCheck("image", null);
   } finally {
     btn.disabled = false;
   }
@@ -250,6 +258,7 @@ async function runImageAltCheck() {
     if (flagged.length === 0) {
       statusEl.textContent = `Done — checked ${imageCount} image(s) across ${sets.length} set(s), no problems.`;
       resultsEl.innerHTML = fetchErrorsHtml;
+      reportCheck("alt", 0);
       return;
     }
 
@@ -269,8 +278,10 @@ async function runImageAltCheck() {
       </table>
       ${fetchErrorsHtml}
     `;
+    reportCheck("alt", flagged.length);
   } catch (err) {
     statusEl.textContent = `Error: ${err.message}`;
+    reportCheck("alt", null);
   } finally {
     btn.disabled = false;
   }
@@ -309,6 +320,7 @@ async function runReviewPagesCheck() {
 
     if (problems.length === 0) {
       statusEl.textContent = `Done — all ${sets.length} live set(s) have a review page.`;
+      reportCheck("pages", 0);
       return;
     }
 
@@ -327,8 +339,10 @@ async function runReviewPagesCheck() {
         </tbody>
       </table>
     `;
+    reportCheck("pages", problems.length);
   } catch (err) {
     statusEl.textContent = `Error: ${err.message}`;
+    reportCheck("pages", null);
   } finally {
     btn.disabled = false;
   }
@@ -373,12 +387,13 @@ function renderChecklistOrphans() {
   const resultsEl = document.getElementById("checklistCheckResults");
   resultsEl.innerHTML = "";
 
-  if (checklistOrphans.length === 0) {
+  const count = checklistOrphans.length;
+  reportCheck("checklist", count);
+  if (count === 0) {
     statusEl.textContent = "Done — no orphaned checklists.";
     return;
   }
 
-  const count = checklistOrphans.length;
   statusEl.textContent = `Done — ${count} orphaned checklist${count === 1 ? "" : "s"} (no matching Cards review):`;
   checklistOrphans.forEach((orphan) => resultsEl.appendChild(buildOrphanRow(orphan)));
 
@@ -408,6 +423,7 @@ async function runChecklistIntegrityCheck() {
 
     if (!res.ok) {
       statusEl.textContent = data.error || "Something went wrong running the audit.";
+      reportCheck("checklist", null);
       return;
     }
 
@@ -415,6 +431,7 @@ async function runChecklistIntegrityCheck() {
 
     if (unlinkedSetNames.length === 0) {
       statusEl.textContent = `Done — all ${totalDistinctSetNames} uploaded checklist(s) are correctly linked to a Cards review.`;
+      reportCheck("checklist", 0);
       return;
     }
 
@@ -426,6 +443,7 @@ async function runChecklistIntegrityCheck() {
           ${unlinkedSetNames.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
         </ul>
       `;
+      reportCheck("checklist", unlinkedSetNames.length);
       return;
     }
 
@@ -433,6 +451,7 @@ async function runChecklistIntegrityCheck() {
     renderChecklistOrphans();
   } catch (err) {
     statusEl.textContent = `Error: ${err.message}`;
+    reportCheck("checklist", null);
   } finally {
     btn.disabled = false;
   }

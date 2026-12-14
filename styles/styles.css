@@ -1300,8 +1300,12 @@ body:has(.cms-mast-table) > :not(:has(.cms-mast-table, .nav-container), .rink-ru
   display: flex;
   gap: 20px;
   font-family: 'Nunito', 'Nunito Fallback', sans-serif;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 15px;
+}
+
+.cms-bar-links a {
+  text-decoration: underline;
 }
 
 body:has(.cms-shell) {
@@ -1338,7 +1342,6 @@ body:has(.cms-shell) {
 .cms-rail-heading {
   margin: 18px 14px 6px;
   font-size: 12px;
-  font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--color-byline);
@@ -1402,12 +1405,13 @@ body:has(.cms-shell) {
 .cms-new-link {
   margin: 0 0 16px;
   font-family: 'Nunito', 'Nunito Fallback', sans-serif;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* The Dashboard (cms/wlcms.html, scripts/cmsDashboard.js) */
 .dash {
-  max-width: 1000px;
+  max-width: 960px;
+  margin-inline: auto;
   display: grid;
   gap: 28px;
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
@@ -1417,6 +1421,14 @@ body:has(.cms-shell) {
 .dash h2 {
   margin: 0;
   color: var(--color-text-dark);
+}
+
+.dash h1 {
+  font-size: 34px;
+}
+
+.dash h2 {
+  font-size: 20px;
 }
 
 .dash-head {
@@ -1449,11 +1461,12 @@ body:has(.cms-shell) {
   align-items: center;
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid var(--color-input-border);
+  border: 1px solid var(--btn-secondary-border);
   border-radius: 10px;
   color: var(--color-text-dark);
   font-family: 'Nunito', 'Nunito Fallback', sans-serif;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -1473,11 +1486,33 @@ body:has(.cms-shell) {
   background-color: var(--color-text-dark);
 }
 
+/* Site health and Recently edited side by side; they wrap rather than squeeze */
+.dash-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.dash-columns > * {
+  flex: 1 1 400px;
+  min-width: 0;
+  box-sizing: border-box; /* the panel's padding counts inside the 400px, so the two columns match */
+}
+
 .dash-recent {
   width: 100%;
   border-collapse: collapse;
-  font-size: 16px;
+  font-size: 15px;
   text-align: left;
+}
+
+.dash-recent thead th:nth-child(1) {
+  width: 50%;
+}
+
+.dash-recent thead th:nth-child(2) {
+  width: 26%;
 }
 
 .dash-recent th,
@@ -1494,14 +1529,26 @@ body:has(.cms-shell) {
 }
 
 .dash-recent tbody th {
-  font-weight: 600;
+  font-weight: 700;
 }
 
+.dash-recent tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+/* :link/:visited, so the site-wide link rule doesn't win; underlined, as in the mock-up */
+.dash-recent a:link,
+.dash-recent a:visited {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+/* A paler tint of the page blue, mixed from tokens (the mock-up's panel colour) */
 .dash-panel {
-  padding: 20px 24px;
+  padding: 20px;
   border: 1px solid var(--color-nav-shelf);
   border-radius: 12px;
-  background-color: var(--color-page-bg);
+  background-color: color-mix(in srgb, var(--color-page-bg) 30%, var(--color-white));
 }
 
 .dash-panel-head {
@@ -1511,10 +1558,74 @@ body:has(.cms-shell) {
   gap: 12px;
 }
 
-.dash-panel .admin-tool-card:last-child {
-  margin-bottom: 0;
-  padding-bottom: 0;
+.dash-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-nav-shelf);
+}
+
+.dash-check:last-child {
   border-bottom: none;
+}
+
+.dash-check-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.dash h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-text);
+}
+
+.dash-check-summary {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-byline);
+}
+
+.dash-ok,
+.dash-bad {
+  font-weight: 600;
+}
+
+.dash-ok {
+  color: var(--color-button);
+}
+
+.dash-bad {
+  color: var(--color-red);
+}
+
+/* The mock-up's compact Run button */
+.dash-check .input-button {
+  padding: 8px 14px;
+}
+
+/* The full results sit under the row; a long list scrolls inside rather than stretching the panel */
+.dash-check-detail {
+  flex: 1 1 100%;
+  font-size: 14px;
+}
+
+.dash-check-detail summary {
+  cursor: pointer;
+  color: var(--color-link);
+}
+
+.dash-check-detail[open] {
+  max-height: 420px;
+  overflow: auto;
 }
 
 .autobus-mast-table {

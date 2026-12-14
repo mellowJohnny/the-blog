@@ -163,14 +163,14 @@ the same `Cards` table, so a staged review counts as a match). Put
 another way, `setName` is the foreign key from `Checklists` to `Cards`
 without any enforcement: DynamoDB has no constraint, so a checklist can
 point at nothing. The audit's `orphans` list names each such checklist
-individually (set, group, type, card count) and is what the admin page's
-delete list is built from. Two such
+individually (set, group, type, card count) and is what the Dashboard's
+Checklist Integrity Check builds its delete list from. Two such
 mismatches were found and fixed this way on 2026-08-24 (a hyphenation
 difference and a double-space filename typo, both requiring every item
 under that stale `setName` partition to be deleted, not just one row -
 `Checklists` is one item *per card*, not one item per set, so a
 "delete the bad set" cleanup means deleting every card row sharing that
-`setName`). The Checklist Integrity Check on `cms/admin.html` is a
+`setName`). The Checklist Integrity Check on the CMS Dashboard is a
 second entry point into this same `?audit=1` mode - see `CMS_GUIDE.md`.
 
 **Sort-key collision guard**: `parseChecklistPdf` intentionally keeps

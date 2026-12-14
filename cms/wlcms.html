@@ -69,76 +69,104 @@
             </div>
           </section>
 
-          <section class="dash-section">
-            <h2>Recently edited</h2>
-            <table class="dash-recent">
-              <thead>
-                <tr>
-                  <th scope="col">Title</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Updated</th>
-                </tr>
-              </thead>
-              <tbody id="recentBody"></tbody>
-            </table>
-            <p id="recentStatus" class="dash-note" role="status"></p>
-          </section>
+          <div class="dash-columns">
+            <section class="dash-section dash-panel">
+              <div class="dash-panel-head">
+                <h2>Site health</h2>
+                <button type="button" id="runAllChecksBtn" class="input-button" onclick="runAllHealthChecks()">Run all checks</button>
+              </div>
+              <p class="dash-note">Checks run only when you press Run. Each shows its last result until you run it again.</p>
 
-          <section class="dash-section dash-panel">
-            <div class="dash-panel-head">
-              <h2>Site health</h2>
-              <button type="button" id="runAllChecksBtn" class="input-button" onclick="runAllHealthChecks()">Run all checks</button>
-            </div>
-            <p class="dash-note">Checks run only when you press Run. Results last until you leave the page.</p>
+              <ul class="dash-checks">
+                <li class="dash-check">
+                  <div class="dash-check-text">
+                    <h3>Broken images</h3>
+                    <p id="imageCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                  </div>
+                  <button type="button" id="imageCheckBtn" class="input-button btn-secondary" onclick="runDashboardCheck('image')">Run</button>
+                  <details id="imageCheckDetail" class="dash-check-detail" hidden>
+                    <summary>Details</summary>
+                    <p>
+                      Loads every image the live public site references and checks whether each one actually loads.
+                      Only covers published/live content, not staged drafts. Takes a minute or two.
+                    </p>
+                    <p id="imageCheckStatus" class="admin-status-msg"></p>
+                    <div id="imageCheckResults"></div>
+                  </details>
+                </li>
 
-            <div class="admin-tool-card">
-              <h3>Broken Image Check</h3>
-              <p>
-                Loads every image the live public site references and checks whether each one actually loads.
-                Only covers published/live content, not staged drafts. Takes a minute or two.
-              </p>
-              <button type="button" id="imageCheckBtn" class="input-button" onclick="runBrokenImageCheck()">Run Check</button>
-              <p id="imageCheckStatus" class="admin-status-msg"></p>
-              <div id="imageCheckResults"></div>
-            </div>
+                <li class="dash-check">
+                  <div class="dash-check-text">
+                    <h3>Image alt text &amp; sizes</h3>
+                    <p id="altCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                  </div>
+                  <button type="button" id="altCheckBtn" class="input-button btn-secondary" onclick="runDashboardCheck('alt')">Run</button>
+                  <details id="altCheckDetail" class="dash-check-detail" hidden>
+                    <summary>Details</summary>
+                    <p>
+                      Checks the images inside every live review for missing or filename-style alt text,
+                      a missing width or height (which makes the page jump as it loads), and non-WebP files.
+                      Takes about a minute.
+                    </p>
+                    <p id="altCheckStatus" class="admin-status-msg"></p>
+                    <div id="altCheckResults"></div>
+                  </details>
+                </li>
 
-            <div class="admin-tool-card">
-              <h3>Image Alt &amp; Size Check</h3>
-              <p>
-                Checks the images inside every live review for missing or filename-style alt text,
-                a missing width or height (which makes the page jump as it loads), and non-WebP files.
-                Takes about a minute.
-              </p>
-              <button type="button" id="altCheckBtn" class="input-button" onclick="runImageAltCheck()">Run Check</button>
-              <p id="altCheckStatus" class="admin-status-msg"></p>
-              <div id="altCheckResults"></div>
-            </div>
+                <li class="dash-check">
+                  <div class="dash-check-text">
+                    <h3>Review pages deployed</h3>
+                    <p id="pagesCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                  </div>
+                  <button type="button" id="reviewPagesBtn" class="input-button btn-secondary" onclick="runDashboardCheck('pages')">Run</button>
+                  <details id="pagesCheckDetail" class="dash-check-detail" hidden>
+                    <summary>Details</summary>
+                    <p>
+                      Checks that every live review has an SEO Friendly URL and that its page under
+                      /reviews/ is on the site. Saving a set starts a site build that creates the page
+                      (about three minutes), so a missing page right after a save is normal; one that
+                      stays missing means the build failed. Takes a few seconds.
+                    </p>
+                    <p id="reviewPagesStatus" class="admin-status-msg"></p>
+                    <div id="reviewPagesResults"></div>
+                  </details>
+                </li>
 
-            <div class="admin-tool-card">
-              <h3>Review Pages Check</h3>
-              <p>
-                Checks that every live review has an SEO Friendly URL and that its page under
-                /reviews/ is on the site. Saving a set starts a site build that creates the page
-                (about three minutes), so a missing page right after a save is normal; one that
-                stays missing means the build failed. Takes a few seconds.
-              </p>
-              <button type="button" id="reviewPagesBtn" class="input-button" onclick="runReviewPagesCheck()">Run Check</button>
-              <p id="reviewPagesStatus" class="admin-status-msg"></p>
-              <div id="reviewPagesResults"></div>
-            </div>
+                <li class="dash-check">
+                  <div class="dash-check-text">
+                    <h3>Checklist integrity</h3>
+                    <p id="checklistCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                  </div>
+                  <button type="button" id="checklistCheckBtn" class="input-button btn-secondary" onclick="runDashboardCheck('checklist')">Run</button>
+                  <details id="checklistCheckDetail" class="dash-check-detail" hidden>
+                    <summary>Details</summary>
+                    <p>
+                      Every live checklist should link to exactly one card set review.
+                      This checks every uploaded checklist and lists any orphans that don't have a matching review.
+                      Tick the ones to remove and press Delete (this cannot be undone).
+                    </p>
+                    <p id="checklistCheckStatus" class="admin-status-msg"></p>
+                    <div id="checklistCheckResults"></div>
+                  </details>
+                </li>
+              </ul>
+            </section>
 
-            <div class="admin-tool-card">
-              <h3>Checklist Integrity Check</h3>
-              <p>
-                Every live checklist should link to exactly one card set review.
-                This checks every uploaded checklist and lists any orphans that don't have a matching review.
-                Tick the ones to remove and press Delete (this cannot be undone).
-              </p>
-              <button type="button" id="checklistCheckBtn" class="input-button" onclick="runChecklistIntegrityCheck()">Run Check</button>
-              <p id="checklistCheckStatus" class="admin-status-msg"></p>
-              <div id="checklistCheckResults"></div>
-            </div>
-          </section>
+            <section class="dash-section">
+              <h2>Recently edited</h2>
+              <table class="dash-recent">
+                <thead>
+                  <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="recentBody"></tbody>
+              </table>
+              <p id="recentStatus" class="dash-note" role="status"></p>
+            </section>
+          </div>
         </main>
         <footer class="page-footer">
           <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->

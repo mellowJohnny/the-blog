@@ -655,7 +655,7 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   those groups for just the unlinked sets: `{ setName, insertSetName,
   type, count }` per **checklist**, sorted by set name then group name
   with the main set (`insertSetName` of `""`) first. It exists so the
-  admin page can list, tick and delete individual orphaned checklists
+  CMS Dashboard can list, tick and delete individual orphaned checklists
   (see `CMS_GUIDE.md`); the three older fields are unchanged, so
   `playerSearch.html`'s own audit entry point is unaffected. One Query
   per distinct `setName` against `Cards` decides "linked", since a
@@ -702,8 +702,8 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   `@aws-sdk/client-dynamodb`/`@aws-sdk/lib-dynamodb`, which ship with
   the Lambda Node.js runtime.
 - **What it does**: backs `browseBySet.html`, the review-page generator
-  (`tools/generateReviewPages`, run by every Amplify build) and the admin
-  Review Pages Check with a public list of every live card set:
+  (`tools/generateReviewPages`, run by every Amplify build), the CMS
+  Dashboard's Review Pages Check and its Recently edited list with a public list of every live card set:
   `setID`, `setName`, `blogCat`, `year` and `hasChecklist`, plus `now`
   (publish date) and `updatedAt` (last CMS save) for the sitemap's
   `<lastmod>`, and, since 2026-10-30, `stars` (decides a year's default

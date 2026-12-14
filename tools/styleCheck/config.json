@@ -4,7 +4,7 @@
             "tools/generateReviewPages/checklistTemplate.html"],
   "scripts": ["helper", "wax", "ticker", "blogs", "playerSearch", "browseBySet", "timeline", "waxMuseum", "mcfarlanesGarage"],
   "stylesheet": "styles/styles.css",
-  "cmsSelectorPrefixes": [".cms-", ".autobus-", "#autobus-", ".admin-", ".bulk-", "#previewContainer", ".preview-modal",
+  "cmsSelectorPrefixes": [".cms-", ".dash", ".autobus-", "#autobus-", ".admin-", ".bulk-", "#previewContainer", ".preview-modal",
                           ".star-rating", "#wlcms", ".pick-", ".checklist-upload", ".checklist-review",
                           ".checklist-delete", "#checklist-", ".add-subscriber", ".list-subscribers", ".input-label", ".help-",
                           "#helpModal", ".modal", ".sms-", ".seo-", ".preview-", "#previewModal",

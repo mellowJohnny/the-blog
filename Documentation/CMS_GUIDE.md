@@ -5,18 +5,22 @@ Cognito login (see `AUTH.md`): **cardStack** (blog posts + card set
 reviews) and the **Autobus Messaging Platform** (SMS broadcast tool,
 unrelated to blog content, for a cycling club).
 
-Both tools' pages (including `wlcms.html`'s nav menu and
-`smsAdmin.html`'s two-column form/results layout) now have mobile
-support via the site's shared `@media (max-width: 600px)` breakpoint —
-see `FRONTEND.md`'s "Mobile / responsive design" section for the
-gotchas encountered doing that pass (missing viewport meta tags, a
-descendant-selector CSS trap, table display-role quirks) before
-changing layout CSS on these pages.
+The CMS is used at desktop widths only. The cardStack shell (below) is
+designed for 1280px and wider and has no phone layout. `smsAdmin.html`'s
+two-column form/results layout still has the mobile support it got via
+the site's shared `@media (max-width: 600px)` breakpoint — see
+`FRONTEND.md`'s "Mobile / responsive design" section for the gotchas
+from that pass (missing viewport meta tags, a descendant-selector CSS
+trap, table display-role quirks).
+
+The CMS's look (shell, rail, Dashboard, colours and type) is described
+in `STYLE_GUIDE.md`'s "The CMS" section.
 
 ## HTML conventions for `/cms` pages
 
-All the pages under `/cms` (10 at the time; 17 now, after the wax pack,
-Sportspicks and Rink Runner pages were added in November 2026) were brought into a consistent structure on
+All the pages under `/cms` (10 at the time; 20 now, after the wax pack,
+Sportspicks, Money Wax and Rink Runner pages were added and `admin.html`
+was folded into the Dashboard in late 2026) were brought into a consistent structure on
 2026-09-03 (script placement, `<head>` element order, dead code). This
 is the convention to follow for any new `/cms` page or edit to an
 existing one. **This is scoped to `/cms` specifically** — the public
@@ -26,7 +30,7 @@ image preload, `lang="en-ca"`) that wasn't part of this pass and
 shouldn't be forced to match.
 
 **`<head>` element order** (see any current `/cms/*.html` file as a
-reference, e.g. `cms/admin.html`):
+reference, e.g. `cms/wlcms.html`):
 
 1. `<script src="/scripts/auth.js"></script>` — first, so the
    Cognito-gate redirect fires as early as possible.
@@ -57,8 +61,8 @@ reference, e.g. `cms/admin.html`):
    after `</head>` or at the bottom of `<body>` anymore (`smsAdmin.html`
    and `wlcms.html` both used to do this before the cleanup).
 
-An inline script that touches the DOM (e.g. the `fetchCmsNav()` call
-that fills the nav) still needs to run *after* the DOM is parsed even
+An inline script that touches the DOM (e.g. the `renderCmsShell()` call
+that fills the rail) still needs to run *after* the DOM is parsed even
 though it now lives in `<head>` — wrap it in
 `window.addEventListener('load', () => { ... })`, the same pattern
 already used for `fetchCopyrightYear()` on every page.
@@ -71,12 +75,15 @@ already used for `fetchCopyrightYear()` on every page.
   not self-closed — no trailing `/>`. `smsAdmin.html` was the one
   holdout using XHTML-style self-closing tags; it's been normalized to
   match the other 9.
-- Every page except `smsAdmin.html` opens with `<header class="cms-masthead">`
-  holding a single full-width `images/cms-masthead.webp` (1500x300,
-  edge to edge like the public Home banner; `.cms-masthead` in
-  `styles.css` cancels the body margin). `smsAdmin.html` keeps its own
-  separate Autobus masthead table. The CMS is only used at desktop
-  widths, so the banner has no narrow-screen handling.
+- Every cardStack page uses the shell markup described in "The cardStack
+  shell" below (skip link, `.cms-bar` header, `.cms-shell` with the rail
+  and the `.cms-work` area). The exceptions are `smsAdmin.html` (its own
+  Autobus masthead and links), `rinkRunner.html` (the old banner and
+  CMS nav) and `whatsItWorth.html` (a dark-deployed public page, so it
+  keeps the public page's own skeleton).
+- One `<main>` per page. Pop-ups (`.modal`, `.preview-modal`) are
+  `position: fixed`, so they can sit inside `.cms-work` and still cover
+  the whole window.
 - No dead `<script src="...">` tags for scripts the page doesn't
   actually call into, no commented-out markup left in place "just in
   case," no `id="..."` attributes with no CSS rule or JS reference
@@ -103,46 +110,98 @@ sed -E 's#<(meta|link|br|img|input|hr)([^>]*)\s*/>#<\1\2>#g'
 
 ## cardStack — blog & card set authoring
 
-Entry point: `cms/wlcms.html`, the landing page after login. It holds
-just the banner and the CMS nav, centred under the banner by
-`.cms-home-nav`.
+Entry point: `cms/wlcms.html`, the **Dashboard** and the landing page
+after login (see "The Dashboard" below).
 
-**The CMS nav** is the same on every cardStack page. It's the public
-site's nav (same markup, CSS and behaviour) filled with CMS links: each
-page calls `fetchCmsNav("<pageName>")` (`helper.js`) on load, which
-writes it into the page's `#global-nav`. Three tables in `helper.js`
-define it:
+### The cardStack shell
 
-- `CMS_NAV_ITEMS`: every link, keyed by page name (label and href).
-- `CMS_NAV_GROUPS`: the dropdowns — Cards (New Card Set, Edit a Card
-  Set, Manage Checklists), Wax Packs (New, Edit), Sports Picks (New
-  Figure, Edit a Figure), Blogs (New, Edit) and Admin (Admin Tools, AMP
-  SMS). Wax Packs and Sports Picks have no links to the public Wax
-  Museum or McFarlane's Garage pages.
-- `CMS_NAV_ORDER`: the top-level order — CMS Home, the five groups,
-  Rink Runner (after Admin since 2026-11-25), then Exit (back to the
-  public site).
+Every cardStack page (16 of them: the Dashboard plus each section's
+list, edit and create pages) shares one frame, added in December 2026 as
+phase 1 of the CMS redesign:
 
-Because the ids are page names, `fetchCmsNav()` leaves the current page
-out: its top-level item is skipped and its link is dropped from its
-dropdown. To add a page, add it to `CMS_NAV_ITEMS`, then to a group or
-to `CMS_NAV_ORDER`.
+1. A skip link (`.skip-link`, "Skip to content") pointing at `#content`.
+2. `<header class="cms-bar">`: "CardStack CMS" (links to the Dashboard),
+   then "View live site" (opens `/` in a new tab) and "Exit" (`/`).
+3. `<div class="cms-shell">`, a two-column grid: `<nav class="cms-rail"
+   id="cmsRail" aria-label="CMS">` on the left, and `<div
+   class="cms-work" id="content">` holding the page's own `<main>` and
+   its footer on the right.
 
-The cells come from the public nav's own builders, `buildNavCell()` and
-`buildNavGroupCell()`, so the dropdowns behave exactly as on the public
-site:
-- **Desktop (1221px and up):** a group opens on hover or keyboard focus
-  (CSS: `.nav-group:hover` / `:focus-within`), or on a click, which
-  toggles an `open` class through the shared `toggleNavGroup()`. A click
-  elsewhere or Escape closes it.
-- **Narrower:** the ☰ button (`toggleMenu()`) opens the whole menu with
-  every group expanded. The CMS is only used on desktop, though.
+The page markup between `<main>` and the footer is unchanged from
+before the shell; each section gets its own redesign later.
 
-Changing the shared nav's CSS or `helper.js` nav code therefore changes
-the CMS nav too.
+**The rail** is built by `renderCmsShell("<pageId>")` in
+`scripts/cmsShell.js`, called from the page's `load` handler (the
+script does no DOM work at load). One list, `CMS_RAIL`, defines it:
+
+- Dashboard;
+- **Content:** Card Sets, Checklists, Wax Packs, Figures, Money Wax,
+  Core Content (the old "Blogs": the About and Home Page entries);
+- **Tools:** Rink Runner, AMP SMS;
+- **Previews:** What's It Worth?.
+
+Each entry links to its section's list page and lists the page ids it
+owns (`pages`), so on `newWaxPack` or `waxPackEdit` the Wax Packs entry
+is the current one (`aria-current="page"`). To add a page, add its id to
+its section's `pages`; to add a section, add an entry to `CMS_RAIL`.
+`cmsShell.js` is a CMS-only script, so it isn't minified and doesn't add
+to the public `helper.js` bundle.
+
+**Reaching the create pages**: each list page has a "+ New …" link
+(`.cms-new-link`) under its heading, and the Dashboard's "Start
+something" row links to all six.
+
+**Width**: the rail is 260px, or 180px below 1360px wide. The narrower
+rail leaves room for the TinyMCE editor, which is a fixed 1000px
+(`initTinyEditor()` in `cmsFormUI.js`, matching the live review
+column), so the card set and Core Content forms fit at 1280px without
+sideways scrolling.
+
+**The old CMS nav** (`fetchCmsNav()` and the `CMS_NAV_ITEMS`,
+`CMS_NAV_GROUPS` and `CMS_NAV_ORDER` tables in `helper.js`) is still
+used by `rinkRunner.html`, which keeps the public-style banner and nav.
+`smsAdmin.html` has its own links and uses neither. Its "Admin" group
+holds only AMP SMS now that `admin.html` is gone.
+
+### The Dashboard
+
+`cms/wlcms.html`, driven by `scripts/cmsDashboard.js`
+(`initDashboardPage()`), with `adminTools.js` (the checks) and
+`cmsBlog.js` (which `adminTools.js` needs) loaded alongside:
+
+- **Dashboard** heading and today's date (Toronto time).
+- **Start something**: links to the six create pages (card set, Money
+  Wax entry, checklist upload, wax pack, figure, Core Content entry).
+- Below that, two columns (`.dash-columns`, wrapping rather than
+  squeezing), laid out as in the approved mock-up:
+- **Site health** (left): the four checks that used to live on
+  `admin.html` (see "Site health checks" below), one compact row each:
+  the check's name, a one-line summary ("Not run yet", "Last run Dec 13
+  · All clear" or "· 3 problems") and a **Run** button. The full
+  results open under the row in a `<details>` ("Details"), which also
+  holds the check's description. Each runs only when its button is
+  pressed. **Run all checks** (`runAllHealthChecks()`) runs them one
+  after another, not in parallel, so they don't compete for the same
+  public endpoints (see `ARCHITECTURE.md`'s throughput-cap note).
+  - The last result is remembered **in this browser** (localStorage
+    key `cmsHealthChecks`: the time and problem count per check, not
+    the details) for **7 days** (`HEALTH_TTL_MS`, the owner's choice
+    in December 2026); older entries are dropped on load and the row
+    goes back to "Not run yet". A failed run shows "Last run failed"
+    for that visit and isn't stored.
+- **Recently edited** (right): the 5 most recently saved items, newest
+  first, each linking to its edit page, dated "Dec 13". It merges
+  `updatedAt` from four public GETs fetched once on load:
+  `getPublicCardSets` (live sets only), `getWaxPacks`, `getSportspicks`
+  and `getMoneyWax` (Money Wax items show the item's own title, so two
+  sets' "Factory Set" rows can read the same; the link still opens the
+  right one). Core Content isn't included: its list endpoint needs auth
+  and returns no update time. If one source fails, the others still
+  show and a line names the one that didn't load.
+
 **Rink Runner**, an 8-bit hockey runner game, has its own page,
-`cms/rinkRunner.html`, reached from the top-level "Rink Runner" nav item
-after the Admin dropdown (`scripts/cmsRinkRunner.js`, styled by
+`cms/rinkRunner.html`, reached from the rail's Tools group
+(`scripts/cmsRinkRunner.js`, styled by
 `.rink-runner` in `styles.css`). It used to sit under the nav on the CMS
 home until 2026-11-25, when it moved to keep the home a plain landing
 page. Jump over hockey and arena obstacles as the game speeds up, with
@@ -162,7 +221,7 @@ Grouped page links:
 | `cms/blogEdit.html` | Edit form for a single blog post, reached via `?blogID=&blogType=`. |
 | `cms/setEdit.html` | Edit form for a single card set, reached via `?setID=`. |
 | `cms/uploadChecklist.html` | Upload a card set checklist PDF, review/correct the parsed result, save to the `Checklists` table — see "Checklist upload" below. |
-| `cms/admin.html` | Self-service site-health checks (broken images, review-image alt text and size, review pages deployed, orphaned checklists) — see "Admin Tools" below. |
+| `cms/wlcms.html` | The Dashboard: create links, recently edited items and the site-health checks (broken images, review-image alt text and size, review pages deployed, orphaned checklists) — see "The Dashboard" above and "Site health checks" below. |
 | `cms/newWaxPack.html` | Add a wax pack to The Wax Museum — see "Wax packs" below. |
 | `cms/pickWaxPack.html` | Every wax pack, as links to its edit page. |
 | `cms/waxPackEdit.html` | Edit or delete one wax pack, reached via `?year=&packKey=`. |
@@ -315,7 +374,7 @@ header and footer images; the phone rule fixes that.
   changes only the editor, not the saved set: click **Update Post** to
   keep it. It is not an undo step, and it leaves images that already
   have both attributes, wrap logos and unreachable images alone. The
-  admin page's Image Alt & Size Check lists which sets still need the
+  Dashboard's Image Alt & Size Check lists which sets still need the
   update.
 
 **Why non-editable, and why it has to be stripped before saving**: the
@@ -432,7 +491,8 @@ run or push. Vote counts and checklist uploads don't start one. A new set's
 page, and an edited set's title, description and social tags in the raw
 HTML, appear when the build finishes; the review text itself is always
 live (the page's JavaScript fetches it). See `REVIEW_PAGES.md`, and the
-**Review Pages Check** under "Admin Tools" if a page seems to be missing.
+**Review Pages Check** in the Dashboard's Site health panel if a page
+seems to be missing.
 
 ### Star Rating widget
 
@@ -892,8 +952,8 @@ edit pickers already use — `getCardSets` (live) and `getStagedCardSets`
 suggestion has something to manage. It comes from `Cards` rather than
 `Checklists` on purpose: the point is managing the checklists of real
 card sets, and orphaned checklists (a `setName` matching no review) are
-already surfaced by the Checklist Integrity Check on `cms/admin.html`,
-which can also delete them (see "Admin Tools" below): that is the
+already surfaced by the Checklist Integrity Check on the Dashboard,
+which can also delete them (see "Site health checks" below): that is the
 second route to the same `saveChecklist` delete, for checklists that
 this modal's type-ahead can't suggest.
 The field stays free text, so a set whose flag is stale — a checklist
@@ -933,18 +993,23 @@ Once a checklist is uploaded and linked, `waxReviews.html` displays it
 in a print-friendly modal — see `FRONTEND.md`'s "Checklist display"
 section for that half of the feature.
 
-### Admin Tools
+### Site health checks
 
-`cms/admin.html` is a growing collection of self-service site-health
-checks, run entirely client-side by `scripts/adminTools.js` against the
+The Dashboard's Site health panel (`cms/wlcms.html`; until December 2026
+a separate `cms/admin.html` page) is a growing collection of
+self-service site-health checks, run entirely client-side by `scripts/adminTools.js` against the
 site's existing public read APIs — no new backend endpoints, no auth
 needed for the checks themselves (they're just page-gated like every
 other `/cms` page). The one exception is the orphaned-checklist Delete,
 which writes: it sends the Cognito token to `saveChecklist`, like the
-Upload Checklist page. Each check is its own card on the page: a short
-description, a "Run Check" button, a status line, and a results area.
-Adding a new one means adding a function to `adminTools.js` and a
-matching card here — not growing this into one do-everything script.
+Upload Checklist page. Each check is its own row in the panel (see "The
+Dashboard" above). When a check finishes, `adminTools.js` calls
+`reportCheck(key, problems)`, which hands the problem count (or `null`
+on an error) to the Dashboard's `reportCheckResult()` to store and show;
+deleting orphaned checklists reports the new count too. Adding a new one
+means adding a function to `adminTools.js` that reports this way, a
+matching row in the panel and an entry in `HEALTH_CHECKS`
+(`cmsDashboard.js`) — not growing this into one do-everything script.
 
 Four checks exist today:
 

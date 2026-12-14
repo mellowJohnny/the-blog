@@ -612,8 +612,8 @@ The step this section once listed as "not planned", running
   so the generator's own check should never trip.
 - **Build in progress or failed:** a freshly saved set's page does not
   exist for about three minutes. The links come from the manifest, so no
-  link points at it before it exists. The admin page's **Review Pages
-  Check** (`cms/admin.html`) requests every live set's page and lists any
+  link points at it before it exists. The CMS Dashboard's **Review Pages
+  Check** (Site health, `cms/wlcms.html`) requests every live set's page and lists any
   that are missing; a miss that persists means a failed build.
 - **Stale static page** (a set changed but the build has not finished, or
   failed): the raw HTML (social previews, crawlers that don't run
