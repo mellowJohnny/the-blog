@@ -41,7 +41,8 @@ const SITE_ORIGIN = "https://www.junkwaxhockey.com";
 const SETS_URL = "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod";
 // getMoneyWax (Lambdas/getMoneyWax/): every MoneyWax item (card or set), pre-rendered into whatsItWorth.html.
 const MONEY_WAX_URL = "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod";
-// Dark-deployed behind the CMS login, so not in STATIC_PAGES (the sitemap). At launch: "whatsItWorth.html" and a sitemap entry.
+// Dark-deployed behind the CMS login, so not in STATIC_PAGES (the sitemap). At launch: "whatsItWorth.html", sitemap entries
+// for it and each season page, and WORTH_SEASON_BASE in scripts/helper.js becomes "/whats-it-worth/".
 const WORTH_PAGE_FILE = "cms/whatsItWorth.html";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REVIEWS_DIR = path.join(REPO_ROOT, "reviews");
@@ -308,7 +309,8 @@ function loadBrowserFunctions(categoryRanges) {
     fs.readFileSync(BROWSE_SCRIPT_PATH, "utf8")
   ].join("\n"), context);
   for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "yearPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
-    "renderChecklistGroups", "checklistFilterAvailability", "worthPageHtml", "browseSeasonLabel", "stripYearFromSetName"]) {
+    "renderChecklistGroups", "checklistFilterAvailability", "worthPageHtml", "worthPickerHtml", "worthSeasons", "worthListedSets",
+    "worthSeasonPath", "browseSeasonLabel", "stripYearFromSetName"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
   return context;
@@ -358,15 +360,62 @@ function buildBrowsePage(file, sets, columnHtml) {
   return replaceBetween(withMajor, "browse-fastfood", fastFood, file, true);
 }
 
-// whatsItWorth.html with its list filled in. Cards are linked to sets with a review page; any other is left out.
+// whatsItWorth.html, the hub: the picker with no season chosen, and no list. Cards are linked to sets with a
+// review page; any other is left out.
 function buildWorthPage(file, sets, cards, browser, warnings) {
   const reviewed = new Set(sets.map((set) => set.setID));
   cards.filter((card) => !reviewed.has(card.setID))
     .forEach((card) => warnings.push(`What's It Worth: "${card.title}" left out (set ${card.setID} has no review page)`));
   const page = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
-  // The season heading shows the year, so the set names drop it, as on All Sets.
-  const list = browser.worthPageHtml(cards, sets, browser.browseSeasonLabel, (set) => browser.stripYearFromSetName(set.setName));
-  return replaceBetween(page, "worth-list", list, file, true);
+  const picker = browser.worthPickerHtml(browser.worthSeasons(cards, sets), null, browser.browseSeasonLabel);
+  const hint = `<p class="worth-empty">Pick a season above to see its cards and sets.</p>`;
+  return replaceBetween(replaceBetween(page, "worth-picker", picker, file, true), "worth-list", hint, file, true);
+}
+
+// One season's head: title, description, canonical and social tags, and its WebPage JSON-LD.
+function worthSeasonHead(label, setNames, url) {
+  const title = `What Are ${label} Hockey Cards Worth? | Junk Wax Hockey`;
+  const named = setNames.length > 3 ? `${setNames.slice(0, 3).join(", ")} and more` : setNames.join(", ");
+  const description = `What are ${label} hockey cards worth? Price ranges for the ${label} cards and sets that still sell ` +
+    `(${named}), raw and PSA graded 9 or higher.`;
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org", "@type": "WebPage", name: `What Are ${label} Hockey Cards Worth?`, url,
+    isPartOf: { "@type": "WebSite", name: "Junk Wax Hockey", url: `${SITE_ORIGIN}/` }
+  }).replace(/</g, "\\u003c");
+  const [t, d, u] = [title, description, url].map(escapeAttr);
+  return `<title>${t}</title>
+    <meta name="description" content="${d}">
+    <link rel="canonical" href="${u}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="${t}">
+    <meta property="og:description" content="${d}">
+    <meta property="og:url" content="${u}">
+    <meta property="og:image" content="${DEFAULT_IMAGE}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${t}">
+    <meta name="twitter:description" content="${d}">
+    <meta name="twitter:image" content="${DEFAULT_IMAGE}">
+    <script type="application/ld+json">${jsonLd}</script>
+    `;
+}
+
+// One page per season with items, from the hub's file: its head, h1, picker (that season current) and list.
+// canonical and og:url name the launch URL (/whats-it-worth/<season>/), not the dark-deployed /cms one.
+function buildWorthSeasonPages(sets, cards, browser) {
+  const template = fs.readFileSync(path.join(REPO_ROOT, WORTH_PAGE_FILE), "utf8");
+  const seasons = browser.worthSeasons(cards, sets);
+  // The h1 names the season, so the set names drop the year, as on All Sets.
+  const setLabel = (set) => browser.stripYearFromSetName(set.setName);
+  return seasons.map((year) => {
+    const label = browser.browseSeasonLabel(year);
+    const setNames = browser.worthListedSets(cards, sets).filter(({ set }) => set.year === year).map(({ set }) => setLabel(set));
+    const url = `${SITE_ORIGIN}/whats-it-worth/${label}/`;
+    let html = replaceBetween(template, "worth-head", worthSeasonHead(label, setNames, url), WORTH_PAGE_FILE, true);
+    html = replaceBetween(html, "worth-heading", `What Are ${label} Hockey Cards Worth?`, WORTH_PAGE_FILE, true);
+    html = replaceBetween(html, "worth-picker", browser.worthPickerHtml(seasons, year, browser.browseSeasonLabel), WORTH_PAGE_FILE, true);
+    html = replaceBetween(html, "worth-list", browser.worthPageHtml(cards, sets, year, setLabel), WORTH_PAGE_FILE, true);
+    return { file: path.join(REPO_ROOT, browser.worthSeasonPath(year, browser.browseSeasonLabel).slice(1), "index.html"), html };
+  });
 }
 
 // phoneImageUrl() from scripts/helper.js, set once the browser functions load (loadBrowserFunctions()).
@@ -680,6 +729,9 @@ try {
     if (!match) throw new Error(`${file} needs data-nav-page on #global-nav`);
     return { file: path.join(REPO_ROOT, file), html: fillNav(source, match[1], navHtml(match[1], undefined, navLinkFor), footerMarkup, file) };
   }));
+  const worthNav = navHtml("whatsItWorth", undefined, navLinkFor);
+  const worthPages = buildWorthSeasonPages(sets, moneyWax, browser)
+    .map(({ file, html }) => ({ file, html: fillNav(html, "whatsItWorth", worthNav, footerMarkup, WORTH_PAGE_FILE) }));
   const urls = buildUrls(sets, indexedChecklists);
 
   let written = 0;
@@ -692,6 +744,7 @@ try {
   writeIfChanged(path.join(REVIEWS_DIR, "index.json"), buildManifest(sets));
   writeIfChanged(path.join(REPO_ROOT, "sitemap.xml"), buildSitemapXml(urls));
   for (const { file, html } of navPages) writeIfChanged(file, html);
+  for (const { file, html } of worthPages) writeIfChanged(file, html);
 
   warnings.forEach((warning) => console.warn(`warning: ${warning}`));
   console.log(`${sets.length} review pages (${prerendered} with the review pre-rendered), ${checklistPages.length} checklist pages ` +

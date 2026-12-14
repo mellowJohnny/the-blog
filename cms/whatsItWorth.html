@@ -23,6 +23,8 @@
       rel="apple-touch-icon"
       href="/images/icons/apple-touch-icon.png">
 
+    <!-- The worth-head markers: tools/generateReviewPages replaces this block for each season's page -->
+    <!-- worth-head:start -->
     <title>
       What Are Junk Wax Hockey Cards Worth? | Junk Wax Hockey
     </title>
@@ -51,6 +53,7 @@
         "isPartOf": { "@type": "WebSite", "name": "Junk Wax Hockey", "url": "https://www.junkwaxhockey.com/" }
       }
     </script>
+    <!-- worth-head:end -->
     <!-- The masthead uses Bebas Neue -->
     <link rel="preload" href="/fonts/bebas-neue-latin-v16.woff2" as="font" type="font/woff2" crossorigin>
 
@@ -123,7 +126,7 @@
     <main id="main">
       <section>
         <div class="header-style">
-          <h1>What's It Worth?</h1>
+          <h1><!-- worth-heading:start -->What's It Worth?<!-- worth-heading:end --></h1>
         </div>
         <div class="flex-container">
           <div class="intro">
@@ -135,9 +138,12 @@
 
           </div>
         </div>
+        <!-- The Set-O-Matic picker, one season page per pill (worthPickerHtml(), helper.js), pre-rendered by the build -->
+        <!-- worth-picker:start --><!-- worth-picker:end -->
       </section>
 
-      <!-- Pre-rendered by tools/generateReviewPages from the MoneyWax table (worthPageHtml(), helper.js) -->
+      <!-- Pre-rendered by tools/generateReviewPages from the MoneyWax table (worthPageHtml(), helper.js); the season pages
+           are written from this file into cms/whats-it-worth/<season>/ -->
       <section class="worth-list"><!-- worth-list:start --><p class="worth-empty">The list is added when the site is built.</p><!-- worth-list:end --></section>
     </main>
 

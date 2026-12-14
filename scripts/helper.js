@@ -653,7 +653,7 @@ function worthImageUrl(fileName) {
   return `https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/${WORTH_IMAGE_DIR}${encodeURIComponent(fileName)}`;
 }
 
-// One entry: its image (900x1200 WebP; lazy past the first two on the page) left, its h4 and details right.
+// One entry: its image (900x1200 WebP; lazy past the first two on the page) left, its h3 and details right.
 function worthItemHtml(card, index) {
   const name = `${card.cardNumber ? `#${card.cardNumber} ` : ""}${card.title}`;
   const image = card.image
@@ -666,33 +666,58 @@ function worthItemHtml(card, index) {
     ["Updated On", formatWorthDate(card.updatedAt) || "—"]
   ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
   return `<li class="worth-item">${image}<div class="worth-item-body">` +
-    `<h4 class="worth-item-name">${escapeHtml(name)}</h4><dl class="worth-details">${details}</dl></div></li>`;
+    `<h3 class="worth-item-name">${escapeHtml(name)}</h3><dl class="worth-details">${details}</dl></div></li>`;
 }
 
-// One set: its h3 (name, linked to its review), then its entries. nextIndex() counts images across the page.
+// One set: its h2 (name, linked to its review), then its entries. nextIndex() counts images across the page.
 function worthSetHtml(set, cards, setLabel, nextIndex) {
-  return `<h3 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h3>` +
+  return `<h2 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h2>` +
     `<ul class="worth-items">${sortMoneyWax(cards).map((card) => worthItemHtml(card, nextIndex())).join("")}</ul>`;
 }
 
-// The whole list: an h2 per season, oldest first, then each set, A to Z. Items whose set isn't in sets
-// (not live, no slug) are left out. seasonLabel(year) gives "1990-91"; setLabel(set) the name shown under it.
-function worthPageHtml(cards, sets, seasonLabel, setLabel = (set) => set.setName) {
+// The sets with listed items (live, with a slug), oldest season first then A to Z, each with its items.
+function worthListedSets(cards, sets) {
   const setsById = new Map(sets.filter((set) => set.seoURLSlug).map((set) => [set.setID, set]));
   const bySet = new Map();
   cards.filter((card) => setsById.has(card.setID)).forEach((card) => {
     if (!bySet.has(card.setID)) bySet.set(card.setID, []);
     bySet.get(card.setID).push(card);
   });
-  if (!bySet.size) return `<p class="worth-empty">Nothing listed yet. Check back soon.</p>`;
-  const listed = [...bySet.keys()].map((id) => setsById.get(id))
-    .sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName));
+  return [...bySet].map(([id, items]) => ({ set: setsById.get(id), items }))
+    .sort((a, b) => a.set.year - b.set.year || a.set.setName.localeCompare(b.set.setName));
+}
+
+// The seasons with listed items, oldest first.
+function worthSeasons(cards, sets) {
+  return [...new Set(worthListedSets(cards, sets).map(({ set }) => set.year))];
+}
+
+// A season's page. Dark-deployed under /cms; at launch the base becomes "/whats-it-worth/".
+const WORTH_SEASON_BASE = "/cms/whats-it-worth/";
+
+function worthSeasonPath(year, seasonLabel) {
+  return `${WORTH_SEASON_BASE}${seasonLabel(year)}/`;
+}
+
+// One season's list: per set an h2, then its entries (the page's h1 names the season).
+function worthPageHtml(cards, sets, year, setLabel = (set) => set.setName) {
+  const listed = worthListedSets(cards, sets).filter(({ set }) => set.year === year);
+  if (!listed.length) return `<p class="worth-empty">Nothing listed yet. Check back soon.</p>`;
   let shown = 0;
   const nextIndex = () => shown++;
-  return [...new Set(listed.map((set) => set.year))].map((year) =>
-    `<section class="worth-season"><h2 class="worth-season-heading">${escapeHtml(seasonLabel(year))}</h2>` +
-    listed.filter((set) => set.year === year).map((set) => worthSetHtml(set, bySet.get(set.setID), setLabel, nextIndex)).join("") +
-    `</section>`).join("");
+  return listed.map(({ set, items }) => worthSetHtml(set, items, setLabel, nextIndex)).join("");
+}
+
+// The Set-O-Matic year picker (yearPickerHtml()'s markup), one pill per season with items. Its own cells,
+// not yearCellHtml(): their data-review-* attributes would let applyReviewLinks() repoint them at reviews.
+function worthPickerHtml(years, currentYear, seasonLabel) {
+  const cells = years.map((y) => y === currentYear
+    ? `<div class="junk-set-nav-td" aria-current="page">${seasonLabel(y)}</div>`
+    : `<div class="junk-set-nav-td"><a href="${worthSeasonPath(y, seasonLabel)}">${seasonLabel(y)}</a></div>`).join("");
+  return `<nav aria-label="Seasons"><div class="set-o-matic-picker" id="year-picker">the set-o-matic year picker</div>
+        <div class="flex-container">
+          <div id="set-picker"><div class="card-set-nav">${cells}</div></div>
+        </div></nav>`;
 }
 // worth-block:end
 

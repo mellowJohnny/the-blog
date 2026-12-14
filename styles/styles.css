@@ -2339,7 +2339,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 .blog-title,
 #timelineTitle,
 .browse-col-heading,
-.worth-season-heading {
+.worth-set-name {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-weight: 700;
   font-size: 26px;
@@ -2347,8 +2347,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 }
 
 .player-search-set-name,
-.browse-season-heading,
-.worth-set-name {
+.browse-season-heading {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-weight: 700;
   font-size: 20px;
@@ -2359,7 +2358,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   .blog-title,
   #timelineTitle,
   .browse-col-heading,
-  .worth-season-heading {
+  .worth-set-name {
     font-size: 22px;
   }
 }
@@ -5897,15 +5896,9 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   }
 }
 
-/* The All Sets season divider (.browse-season-heading's underline), at the h2 size. */
-.worth-season-heading {
-  margin: 28px 0 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--color-text-dark);
-}
-
+/* Each set's h2 (a season page's h1 names the season): no divider, as its link is already underlined. */
 .worth-set-name {
-  margin: 14px 0 8px;
+  margin: 28px 0 8px;
 }
 
 .worth-items {
