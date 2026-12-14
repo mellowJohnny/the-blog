@@ -15,11 +15,11 @@ const CMS_RAIL = [
     { label: "Core Content", href: "/cms/pickBlog.html", pages: ["pickBlog", "blogEdit", "createBlogPost"] }
   ] },
   { heading: "Tools", items: [
-    { label: "Rink Runner", href: "/cms/rinkRunner.html", pages: ["rinkRunner"] },
     { label: "AMP SMS", href: "/cms/smsAdmin.html", pages: ["smsAdmin"] }
   ] },
   { heading: "Previews", items: [
-    { label: "What's It Worth?", href: "/cms/whatsItWorth.html", pages: ["whatsItWorth"] }
+    { label: "What's It Worth?", href: "/cms/whatsItWorth.html", pages: ["whatsItWorth"] },
+    { label: "Rink Runner", href: "/cms/rinkRunner.html", pages: ["rinkRunner"] }
   ] }
 ];
 

@@ -1,10 +1,11 @@
 /*
- * cms/uploadChecklist.html ("New checklist"): choose a PDF -> parseChecklistPdf turns it into rows
- * -> check and fix them -> saveChecklist writes the group (full replace). cmsChecklists.js supplies
- * SAVE_CHECKLIST_URL and the existing sets and groups (fetchChecklistGroups()).
+ * cms/uploadChecklist.html: "New checklist" (PDF -> parseChecklistPdf -> check the rows -> saveChecklist,
+ * a full replace of the group), or with ?mode=edit, "Edit checklist" (a stored group's rows, fixed and
+ * saved the same way). cmsChecklists.js supplies SAVE_CHECKLIST_URL and fetchChecklistGroups().
  */
 
 const PARSE_CHECKLIST_URL = "https://uurjs2v7i0.execute-api.us-east-2.amazonaws.com/dev";
+const CHECKLIST_READ_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev";
 const CARD_SETS_URL = "https://tx7romovbd.execute-api.us-east-2.amazonaws.com/dev";
 const STAGED_CARD_SETS_URL = "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev";
 
@@ -14,10 +15,11 @@ const CHECKLIST_KIND_TEXT = {
   extendedSet: { label: "Extended set name", placeholder: "e.g. Rookie and Traded", hint: "Shown as its own group in the checklist." }
 };
 
-// Set by ?set=&group=&type= (Add a group / Replace from PDF); wins over the parser's guesses.
+// Set by ?set=&group=&type= (Add Cards / Replace from PDF); wins over the parser's guesses.
 let checklistPrefill = null;
 let checklistSkippedCount = 0;
 let checklistShowOnlyCheck = false;
+let checklistDirty = false; // edit mode: unsaved changes, so leaving asks first
 
 const checklistById = (id) => document.getElementById(id);
 const checklistKind = () => document.querySelector('input[name="checklistKind"]:checked').value;
@@ -40,29 +42,127 @@ function initChecklistUpload() {
   });
 
   checklistById("checklistChooseAnother").addEventListener("click", showChecklistPicker);
-  document.querySelectorAll('input[name="checklistKind"]').forEach((radio) => radio.addEventListener("change", updateChecklistKind));
+  document.querySelectorAll('input[name="checklistKind"]').forEach((radio) => radio.addEventListener("change", () => {
+    checklistDirty = true;
+    updateChecklistKind();
+  }));
   checklistById("checklistSetName").addEventListener("input", updateChecklistSaveSummary);
   checklistById("checklistInsertSetName").addEventListener("input", updateChecklistSaveSummary);
 
   const tbody = checklistById("checklistTableBody");
-  tbody.addEventListener("input", flagRowsToCheck);
-  tbody.addEventListener("click", (e) => {
-    const remove = e.target.closest("button");
-    if (!remove) return;
-    const row = remove.closest("tr");
-    (row.nextElementSibling || row.previousElementSibling)?.querySelector("input")?.focus();
-    row.remove();
+  tbody.addEventListener("input", () => {
+    checklistDirty = true;
     flagRowsToCheck();
   });
+  tbody.addEventListener("click", onChecklistRowButton);
   checklistById("checklistAddRow").addEventListener("click", addChecklistRow);
   checklistById("checklistShowAll").addEventListener("click", () => setChecklistFilter(false));
   checklistById("checklistShowCheck").addEventListener("click", () => setChecklistFilter(true));
   checklistById("cmsSubmitButton").addEventListener("click", saveChecklist);
+  window.addEventListener("beforeunload", (e) => {
+    if (checklistDirty) e.preventDefault();
+  });
 
-  initChecklistSetTypeahead();
   applyChecklistPrefill();
+  if (new URLSearchParams(location.search).get("mode") === "edit") {
+    initChecklistEdit();
+    return;
+  }
+  initChecklistSetTypeahead();
   updateChecklistKind();
   fetchChecklistGroups().then(updateChecklistSaveSummary).catch((error) => console.log("Checklist groups error:", error));
+}
+
+// A row's "+" adds an empty row below it; "×" removes the row.
+function onChecklistRowButton(e) {
+  const button = e.target.closest("button");
+  if (!button) return;
+  const row = button.closest("tr");
+  checklistDirty = true;
+  if (button.classList.contains("cms-row-add")) {
+    const newRow = buildChecklistRow({});
+    row.after(newRow);
+    newRow.querySelector("input").focus();
+  } else {
+    (row.nextElementSibling || row.previousElementSibling)?.querySelector("input")?.focus();
+    row.remove();
+  }
+  flagRowsToCheck();
+}
+
+// Edit mode: the set and group come from the URL and stay locked; only the cards (and Insert <-> Extended) change.
+async function initChecklistEdit() {
+  document.title = "cardStack cms - edit checklist";
+  checklistById("checklistCrumb").textContent = "Edit checklist";
+  checklistById("checklistTitle").textContent = "Edit checklist";
+  checklistById("checklistSteps").hidden = true;
+  checklistById("checklistPickSection").hidden = true;
+  checklistById("checklistFileBar").hidden = true;
+  checklistById("cmsSubmitButton").textContent = "Save changes";
+  const status = checklistById("checklistEditStatus");
+
+  if (!checklistPrefill || checklistPrefill.group === null) {
+    showChecklistEditProblem("No checklist was chosen to edit.");
+    return;
+  }
+  const { set, group, type } = checklistPrefill;
+  const note = checklistById("checklistReplaceNote");
+  note.textContent = `Editing ${group ? `the ${group} group` : "the main set"} of ${set}. Saving replaces this group's cards with the rows below.`;
+
+  const setInput = checklistById("checklistSetName");
+  const groupInput = checklistById("checklistInsertSetName");
+  setInput.value = set;
+  groupInput.value = group;
+  setInput.readOnly = true;
+  checklistById("checklistSetNameHint").textContent = "The set and group names can't be changed here.";
+  document.querySelectorAll('input[name="checklistKind"]').forEach((radio) => {
+    radio.checked = radio.value === type;
+    radio.disabled = (radio.value === "main") !== (type === "main");
+  });
+  updateChecklistKind();
+  groupInput.disabled = false;
+  groupInput.readOnly = true;
+
+  status.textContent = "Loading the checklist…";
+  let cards;
+  try {
+    cards = await loadChecklistGroupForEdit(set, group);
+  } catch (error) {
+    console.log("Load checklist error:", error);
+    showChecklistEditProblem("Couldn't load this checklist. Try reloading the page.");
+    return;
+  }
+  if (cards.length === 0) {
+    showChecklistEditProblem(`No cards were found for ${group ? `the ${group} group` : "the main set"} of ${set}.`);
+    return;
+  }
+
+  status.textContent = "";
+  checklistById("checklistTableBody").replaceChildren(...cards.map(buildChecklistRow));
+  checklistById("checklistCheckSection").hidden = false;
+  flagRowsToCheck();
+  setChecklistFilter(false);
+  fetchChecklistGroups().then(updateChecklistSaveSummary).catch((error) => console.log("Checklist groups error:", error));
+}
+
+function showChecklistEditProblem(message) {
+  const status = checklistById("checklistEditStatus");
+  const back = document.createElement("a");
+  back.href = "/cms/checklists.html";
+  back.textContent = "Back to Checklists";
+  status.replaceChildren(`${message} `, back);
+}
+
+// One group's stored cards in display order. "reload" skips the endpoint's 30-minute browser cache.
+async function loadChecklistGroupForEdit(setName, insertSetName) {
+  const response = await fetch(`${CHECKLIST_READ_URL}?setName=${encodeURIComponent(setName)}`, { cache: "reload" });
+  if (!response.ok) throw new Error(`status ${response.status}`);
+  const data = await response.json();
+  const items = Array.isArray(data) ? data : data.Items || data.items || [];
+  return items
+    .filter((item) => (item.insertSetName || "") === insertSetName)
+    .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0))
+    .map((item) => ({ cardNumber: item.cardNumberDisplay ?? "", playerName: item.playerName ?? "", notes: item.notes ?? "" }));
 }
 
 function applyChecklistPrefill() {
@@ -74,7 +174,7 @@ function applyChecklistPrefill() {
 
   const note = checklistById("checklistReplaceNote");
   note.textContent = group === null
-    ? `Adding a group to ${set}.`
+    ? `Adding cards to ${set}.`
     : `Replacing ${group ? `the ${group} group` : "the main set"} of ${set}. Saving swaps its cards for the ones in your PDF.`;
   note.hidden = false;
 }
@@ -159,6 +259,7 @@ function showChecklistCards(fileName, data) {
   checklistById("checklistInsertSetName").value = insertSetName;
   document.querySelector(`input[name="checklistKind"][value="${kind}"]`).checked = true;
   checklistSkippedCount = data.skippedDuplicates?.length || 0;
+  checklistDirty = false;
 
   const tbody = checklistById("checklistTableBody");
   tbody.replaceChildren(...data.cards.map(buildChecklistRow));
@@ -188,25 +289,33 @@ function checklistCellInput(className, label, value) {
   return td;
 }
 
+function checklistRowButton(className, label, text) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.setAttribute("aria-label", label);
+  button.textContent = text;
+  return button;
+}
+
 function buildChecklistRow(card) {
   const tr = document.createElement("tr");
-  const removeTd = document.createElement("td");
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "cms-row-remove";
-  remove.setAttribute("aria-label", "Remove row");
-  remove.textContent = "×";
-  removeTd.append(remove);
+  const toolsTd = document.createElement("td");
+  const tools = document.createElement("span");
+  tools.className = "cms-row-tools";
+  tools.append(checklistRowButton("cms-row-add", "Add a row below", "+"), checklistRowButton("cms-row-remove", "Remove row", "×"));
+  toolsTd.append(tools);
   tr.append(
     checklistCellInput("checklist-cardnumber-input", "Card number", card.cardNumber),
     checklistCellInput("checklist-playername-input", "Player name", card.playerName),
     checklistCellInput("checklist-notes-input", "Notes", card.notes),
-    removeTd
+    toolsTd
   );
   return tr;
 }
 
 function addChecklistRow() {
+  checklistDirty = true;
   const row = buildChecklistRow({});
   checklistById("checklistTableBody").append(row);
   setChecklistFilter(false);
@@ -241,7 +350,7 @@ function flagRowsToCheck() {
   checklistById("checklistShowCheck").textContent = `To check · ${toCheck}`;
   const skipped = checklistSkippedCount ? ` · ${checklistSkippedCount} repeated line${checklistSkippedCount === 1 ? "" : "s"} skipped` : "";
   checklistById("checklistFileSummary").textContent =
-    `${cards.length} cards found · ${rookies} marked RC · ${toCheck} to check${skipped}`;
+    `${cards.length} cards${checklistById("checklistFileBar").hidden ? "" : " found"} · ${rookies} marked RC · ${toCheck} to check${skipped}`;
   updateChecklistSaveSummary();
 }
 
@@ -330,6 +439,7 @@ async function saveChecklist() {
 
   const extended = kind === "extendedSet";
   const saveButton = checklistById("cmsSubmitButton");
+  const saveLabel = saveButton.textContent;
   saveButton.disabled = true;
   saveButton.textContent = "Saving…";
   setUploadStep(3);
@@ -355,6 +465,7 @@ async function saveChecklist() {
     }
 
     setUploadStep(4);
+    checklistDirty = false;
     await cmsAlert(data.message || "Saved.");
     window.location.href = "/cms/checklists.html";
   } catch (error) {
@@ -362,7 +473,7 @@ async function saveChecklist() {
     await cmsAlert("Network error saving the checklist.");
   } finally {
     saveButton.disabled = false;
-    saveButton.textContent = "Save checklist";
+    saveButton.textContent = saveLabel;
     if (!checklistById("stepSave").classList.contains("is-done")) setUploadStep(2);
   }
 }

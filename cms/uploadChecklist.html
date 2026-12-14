@@ -53,17 +53,18 @@
       <div class="cms-work" id="content">
         <main class="cms-form">
           <nav class="cms-crumbs" aria-label="Breadcrumb">
-            <a href="/cms/checklists.html">Checklists</a> <span aria-hidden="true">›</span> New checklist
+            <a href="/cms/checklists.html">Checklists</a> <span aria-hidden="true">›</span> <span id="checklistCrumb">New checklist</span>
           </nav>
-          <h1>New checklist</h1>
+          <h1 id="checklistTitle">New checklist</h1>
 
-          <ol class="cms-steps" aria-label="Steps">
+          <ol class="cms-steps" id="checklistSteps" aria-label="Steps">
             <li id="stepPick" aria-current="step">1 · Choose the PDF<span class="visually-hidden" hidden> (done)</span></li>
             <li id="stepCheck">2 · Check the cards<span class="visually-hidden" hidden> (done)</span></li>
             <li id="stepSave">3 · Save<span class="visually-hidden" hidden> (done)</span></li>
           </ol>
 
           <p class="cms-form-callout" id="checklistReplaceNote" hidden></p>
+          <p class="cms-form-status" id="checklistEditStatus" role="status"></p>
 
           <section class="cms-form-sec" id="checklistPickSection" aria-labelledby="secPick">
             <h2 id="secPick">Choose the PDF</h2>
@@ -77,11 +78,10 @@
           </section>
 
           <div class="cms-upload-check" id="checklistCheckSection" hidden>
-            <section class="cms-filebar" aria-labelledby="checklistFileName">
+            <section class="cms-filebar" id="checklistFileBar" aria-labelledby="checklistFileName">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path></svg>
               <div>
                 <h2 id="checklistFileName"></h2>
-                <p id="checklistFileSummary"></p>
               </div>
               <button type="button" class="input-button btn-secondary" id="checklistChooseAnother">Choose another PDF</button>
             </section>
@@ -120,7 +120,8 @@
                   <button type="button" id="checklistShowCheck" aria-pressed="false">To check</button>
                 </div>
               </div>
-              <p class="cms-form-note">Click any cell to fix it. Rows that need a look are tinted: a missing card number or name, a card number used twice, or a number in a name.</p>
+              <p class="cms-form-status" id="checklistFileSummary"></p>
+              <p class="cms-form-note">Click any cell to fix it. Use + to add a missing card below a row. Rows that need a look are tinted: a missing card number or name, a card number used twice, or a number in a name.</p>
               <div class="cms-cards-scroll">
                 <table class="cms-cards-table">
                   <caption class="visually-hidden">Cards in this checklist</caption>
@@ -129,7 +130,7 @@
                       <th scope="col">Card #</th>
                       <th scope="col">Player name</th>
                       <th scope="col">Notes</th>
-                      <th scope="col"><span class="visually-hidden">Remove</span></th>
+                      <th scope="col"><span class="visually-hidden">Add or remove</span></th>
                     </tr>
                   </thead>
                   <tbody id="checklistTableBody"></tbody>

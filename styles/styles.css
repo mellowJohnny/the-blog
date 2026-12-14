@@ -2447,9 +2447,9 @@ body:has(.cms-shell) {
 }
 
 .cms-cards-table th:nth-child(1) { width: 14%; }
-.cms-cards-table th:nth-child(2) { width: 48%; }
-.cms-cards-table th:nth-child(3) { width: 30%; }
-.cms-cards-table th:nth-child(4) { width: 8%; }
+.cms-cards-table th:nth-child(2) { width: 46%; }
+.cms-cards-table th:nth-child(3) { width: 28%; }
+.cms-cards-table th:nth-child(4) { width: 12%; }
 
 .cms-cards-table td {
   padding: 4px 6px;
@@ -2484,6 +2484,14 @@ body:has(.cms-shell) {
   background-color: color-mix(in srgb, var(--color-starburst) 22%, var(--color-white));
 }
 
+/* Each row's "+" (add a row below) and "×" (remove) */
+.cms-row-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.cms-row-add,
 .cms-row-remove {
   min-width: 32px;
   min-height: 32px;
@@ -2494,6 +2502,14 @@ body:has(.cms-shell) {
   line-height: 1;
   color: var(--color-red);
   cursor: pointer;
+}
+
+.cms-row-add {
+  color: var(--color-link);
+}
+
+.cms-row-add:hover {
+  background-color: var(--color-page-bg);
 }
 
 .cms-row-remove:hover {

@@ -407,6 +407,7 @@ async function generateSeoDescription() {
   } else {
     button.disabled = true;
     label.textContent = "Generating...";
+    button.setAttribute("aria-label", "Generating with Claude");
     try {
       description = await requestSeoDescription(reviewText);
     } catch (error) {
@@ -414,7 +415,8 @@ async function generateSeoDescription() {
       fallbackReason = "Claude couldn't write the description, so the basic one was used instead.";
     } finally {
       button.disabled = false;
-      label.textContent = "Generate with Claude";
+      label.textContent = "Claude";
+      button.setAttribute("aria-label", "Generate with Claude");
     }
   }
 

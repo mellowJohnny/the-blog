@@ -30,13 +30,14 @@ const seasonOfSetName = (setName) => setName.match(/^\d{4}-\d{2}/)?.[0] || "";
 const checklistCardTotal = (set) => set.groups.reduce((sum, group) => sum + group.count, 0);
 const checklistGroupName = (group) => group.insertSetName || "Main set";
 
-// A link to the upload page, filled in for one set (and one of its groups, to replace it).
-function checklistUploadHref(setName, group) {
+// A link to the upload page, filled in for one set (and one of its groups, to replace or edit it).
+function checklistUploadHref(setName, group, mode) {
   const params = new URLSearchParams({ set: setName });
   if (group) {
     params.set("group", group.insertSetName);
     params.set("type", group.type);
   }
+  if (mode) params.set("mode", mode);
   return `/cms/uploadChecklist.html?${params}`;
 }
 
@@ -109,12 +110,12 @@ function checklistRow(set) {
   const actionsCell = checklistEl("td");
   const actions = checklistEl("span", "cms-row-actions");
   const isOpen = set.setName === openChecklistSet;
-  const openBtn = checklistEl("button", "cms-link-btn cms-open-btn", "Open");
+  const openBtn = checklistEl("button", "cms-link-btn cms-open-btn", "Edit");
   openBtn.type = "button";
   openBtn.setAttribute("aria-expanded", String(isOpen));
   if (isOpen) openBtn.setAttribute("aria-controls", "checklistDetail");
   openBtn.addEventListener("click", () => toggleChecklistDetail(set.setName));
-  const addLink = checklistEl("a", "", "Add a group");
+  const addLink = checklistEl("a", "", "Add Cards");
   addLink.href = checklistUploadHref(set.setName);
   actions.append(openBtn, addLink);
   actionsCell.append(actions);
@@ -139,12 +140,14 @@ function checklistDetailRow(set) {
       `${kind ? ` · ${kind}` : ""} · ${group.count} card${group.count === 1 ? "" : "s"}`);
 
     const actions = checklistEl("span", "cms-row-actions");
+    const edit = checklistEl("a", "", "Edit cards");
+    edit.href = checklistUploadHref(set.setName, group, "edit");
     const replace = checklistEl("a", "", "Replace from PDF");
     replace.href = checklistUploadHref(set.setName, group);
     const del = checklistEl("button", "cms-btn-danger", "Delete");
     del.type = "button";
     del.addEventListener("click", () => deleteChecklistGroup(del, set.setName, group.insertSetName));
-    actions.append(replace, del);
+    actions.append(edit, replace, del);
 
     li.append(label, actions);
     list.append(li);
@@ -157,7 +160,7 @@ function checklistDetailRow(set) {
   return tr;
 }
 
-// Re-renders the table, then puts focus back on that set's Open button (aria-expanded holds the state).
+// Re-renders the table, then puts focus back on that set's Edit button (aria-expanded holds the state).
 function toggleChecklistDetail(setName) {
   openChecklistSet = openChecklistSet === setName ? "" : setName;
   renderChecklistList();
