@@ -138,10 +138,10 @@ function moneyWaxSetHtml(group, filtering) {
   const open = filtering || !moneyWaxList.closed.has(group.setID);
   const count = `${group.entries.length} ${group.entries.length === 1 ? "entry" : "entries"}`;
   const add = group.live
-    ? `<a class="cms-mw-add" href="newMoneyWax.html?setID=${encodeURIComponent(group.setID)}">+ Add to this set</a>` : "";
-  return `<details class="cms-mw-set" data-set-id="${escapeHtml(group.setID)}"${open ? " open" : ""}>` +
-    `<summary><span class="cms-mw-set-name">${escapeHtml(group.setName)}</span> <span class="cms-list-sub">${count}</span></summary>` +
-    `<div class="cms-mw-set-body">${add}` +
+    ? `<a class="cms-group-add" href="newMoneyWax.html?setID=${encodeURIComponent(group.setID)}">+ Add to this set</a>` : "";
+  return `<details class="cms-group" data-set-id="${escapeHtml(group.setID)}"${open ? " open" : ""}>` +
+    `<summary><span class="cms-group-name">${escapeHtml(group.setName)}</span> <span class="cms-list-sub">${count}</span></summary>` +
+    `<div class="cms-group-body">${add}` +
     `<table class="cms-list-table cms-list-table-mw"><caption class="visually-hidden">Entries in ${escapeHtml(group.setName)}</caption>` +
     `<thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Entry</th>` +
     `<th scope="col" class="cms-num">Ungraded</th><th scope="col" class="cms-num">PSA 9+</th><th scope="col">Updated</th></tr></thead>` +
@@ -153,8 +153,8 @@ function moneyWaxRowHtml(item) {
   const href = `moneyWaxEdit.html?setID=${encodeURIComponent(item.setID)}&itemKey=${encodeURIComponent(item.itemKey)}`;
   const thumb = item.image
     ? `<img src="${worthImageUrl(item.image)}" alt="" width="36" height="48" loading="lazy" decoding="async">`
-    : `<span class="cms-mw-noimg">None</span>`;
-  return `<tr><td class="cms-mw-thumb">${thumb}</td>` +
+    : `<span class="cms-thumb-none">None</span>`;
+  return `<tr><td class="cms-thumb">${thumb}</td>` +
     `<th scope="row"><a href="${href}">${escapeHtml(moneyWaxEntryName(item))}</a></th>` +
     `<td class="cms-num">${formatWorthRange(item.ungradedLow, item.ungradedHigh)}</td>` +
     `<td class="cms-num">${formatWorthRange(item.gradedLow, item.gradedHigh)}</td>` +
@@ -163,7 +163,7 @@ function moneyWaxRowHtml(item) {
 
 /** Expand all / Collapse all: sets every shown set, and remembers it for the next re-render. */
 function setMoneyWaxExpanded(open) {
-  document.querySelectorAll(".cms-mw-set").forEach((details) => { details.open = open; });
+  document.querySelectorAll(".cms-group").forEach((details) => { details.open = open; });
   moneyWaxList.closed = open ? new Set() : new Set(moneyWaxList.groups.map((group) => group.setID));
 }
 

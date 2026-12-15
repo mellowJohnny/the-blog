@@ -9,7 +9,7 @@
     <script src="/scripts/auth.js"></script>
     <meta charset="utf-8">
     <meta name="robots" content="noindex, nofollow">
-    <title>cardStack cms - wax pack edit</title>
+    <title>cardStack cms - edit wax pack</title>
     <link
       rel="icon"
       href="/favicon.ico"
@@ -24,6 +24,7 @@
       href="/images/icons/apple-touch-icon.png">
     <link rel="stylesheet" type="text/css" href="/styles/styles.css">
 
+    <script src="/scripts/waxMuseum.js"></script>
     <script src="/scripts/cmsWaxPack.js"></script>
     <script src="/scripts/cmsImageBrowser.js"></script>
     <script src="/scripts/cmsImageProcessor.js"></script>
@@ -52,24 +53,145 @@
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
-    <section>
-      <main>
-        <div class="header-style">
-          <h1>...wax pack edit</h1>
-        </div>
-        <br>
-        <section>
-          <!-- The form is built by renderWaxPackForm() in cmsWaxPack.js, shared with newWaxPack.html -->
-          <div id="waxPackFormHost"></div>
-          <!-- This div is rendered if an error occurs... -->
-          <div id="errorDiv"></div>
-        </section>
-      </main>
-    </section>
-    <footer class="page-footer">
-      <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
-      <div id="copy"></div>
-    </footer>
+        <main class="cms-form cms-form-wide-side">
+          <nav class="cms-crumbs" aria-label="Breadcrumb">
+            <a href="/cms/pickWaxPack.html">Wax Packs</a> <span aria-hidden="true">›</span> <span id="wpCrumbSeason">Loading…</span> <span aria-hidden="true">›</span> <span id="wpCrumbPack">Loading…</span>
+          </nav>
+          <div class="cms-form-head">
+            <div class="cms-form-title">
+              <h1><span>Editing:</span> <span id="wpHeading">Loading…</span></h1>
+            </div>
+          </div>
+          <!-- Rendered if the pack fails to load -->
+          <p id="errorDiv" role="status"></p>
+
+          <!-- Same fields as newWaxPack.html; cmsWaxPack.js drives both -->
+          <form class="cms-form-cols" id="waxPackForm">
+            <div class="cms-form-main">
+              <section class="cms-form-sec" aria-labelledby="secPack">
+                <h2 id="secPack">Pack</h2>
+                <div class="cms-field-grid cms-grid-3">
+                  <label class="cms-field">Season
+                    <input type="text" id="wpSeason" readonly>
+                    <small>Fixed once saved</small>
+                  </label>
+                  <label class="cms-field">
+                    <span>Pack name <span class="cms-req" aria-hidden="true">*</span></span>
+                    <input type="text" id="wpName" maxlength="100" required autocomplete="off">
+                  </label>
+                </div>
+                <fieldset class="cms-field">
+                  <legend>Type <span class="cms-req" aria-hidden="true">*</span></legend>
+                  <div class="cms-seg">
+                    <label><input type="radio" name="wpType" value="main" required>Main</label>
+                    <label><input type="radio" name="wpType" value="fast food">Fast Food</label>
+                  </div>
+                  <small>Sets which shelf of The Wax Museum it sits on.</small>
+                </fieldset>
+                <label class="cms-field">Related review
+                  <select id="wpReviewSlug"></select>
+                  <small>Live reviews only. The pack's card in The Wax Museum links to it.</small>
+                </label>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secDetails">
+                <h2 id="secDetails">Details</h2>
+                <div class="cms-field-grid">
+                  <label class="cms-field">
+                    <span>Manufacturer <span class="cms-req" aria-hidden="true">*</span></span>
+                    <select id="wpManufacturer" required></select>
+                  </label>
+                  <label class="cms-field">
+                    <span>Packaging <span class="cms-req" aria-hidden="true">*</span></span>
+                    <select id="wpPackaging" required></select>
+                  </label>
+                  <label class="cms-field">
+                    <span>Cards per pack <span class="cms-req" aria-hidden="true">*</span></span>
+                    <input type="number" id="wpNumCards" min="1" max="200" step="1" required>
+                  </label>
+                  <label class="cms-field">Price
+                    <input type="text" id="wpPrice" maxlength="20" autocomplete="off">
+                    <small>As printed, e.g. 50¢ or $1.99</small>
+                  </label>
+                </div>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secImages">
+                <h2 id="secImages">Images</h2>
+                <div class="cms-field-grid">
+                  <div class="cms-img-field cms-img-portrait">
+                    <h3 class="cms-img-title">Front</h3>
+                    <div class="cms-img-slot">
+                      <img id="wpFrontPreview" alt="Front of the pack" hidden>
+                      <p>No image</p>
+                    </div>
+                    <div class="cms-img-actions">
+                      <span class="cms-img-name" id="wpFrontName"></span>
+                      <button type="button" class="input-button btn-secondary" id="wpFrontButton" onclick="browseWaxPackImage('Front')">Choose or upload</button>
+                      <button type="button" class="cms-link-btn cms-link-danger" id="wpFrontRemove" onclick="removeWaxPackImage('Front')" hidden>Remove</button>
+                    </div>
+                    <input type="hidden" id="wpFrontImg">
+                  </div>
+                  <div class="cms-img-field cms-img-portrait">
+                    <h3 class="cms-img-title">Back</h3>
+                    <div class="cms-img-slot">
+                      <img id="wpBackPreview" alt="Back of the pack" hidden>
+                      <p>No image</p>
+                    </div>
+                    <div class="cms-img-actions">
+                      <span class="cms-img-name" id="wpBackName"></span>
+                      <button type="button" class="input-button btn-secondary" id="wpBackButton" onclick="browseWaxPackImage('Back')">Choose or upload</button>
+                      <button type="button" class="cms-link-btn cms-link-danger" id="wpBackRemove" onclick="removeWaxPackImage('Back')" hidden>Remove</button>
+                    </div>
+                    <input type="hidden" id="wpBackImg">
+                  </div>
+                </div>
+                <p class="cms-form-note">Choose or upload opens the image picker on the wax pack folder. New photos are cropped to the pack and saved as WebP before upload.</p>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secNotes">
+                <h2 id="secNotes">Notes</h2>
+                <label class="cms-field">
+                  <span class="cms-field-row"><span>Front of the pack</span><span class="char-count" id="wpNotesFrontCount"></span></span>
+                  <textarea id="wpNotesFront" rows="2" maxlength="1000"></textarea>
+                  <small>About two lines on a desktop card. Going over is allowed, just flagged.</small>
+                </label>
+                <p class="cms-form-warn" id="wpPriceWarning" role="status"></p>
+                <label class="cms-field">
+                  <span class="cms-field-row"><span>Back of the pack</span><span class="char-count" id="wpNotesBackCount"></span></span>
+                  <textarea id="wpNotesBack" rows="4" maxlength="1000" placeholder="Optional: what's printed on the reverse, odds, offers"></textarea>
+                </label>
+              </section>
+            </div>
+
+            <aside class="cms-form-side" aria-label="Saving and preview">
+              <section class="cms-card cms-card-publish" aria-labelledby="secSave">
+                <h2 id="secSave">Save</h2>
+                <p id="wpLastUpdated">The Wax Museum picks up changes within 30 minutes.</p>
+                <button type="submit" class="input-button" id="cmsSubmitButton">Save</button>
+                <p class="cms-form-status" id="wpSaveStatus" role="status"></p>
+                <a href="/waxMuseum.html" target="_blank" rel="noopener">View on The Wax Museum <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a>
+              </section>
+
+              <section class="cms-card" aria-labelledby="secInMuseum">
+                <h2 id="secInMuseum">In The Wax Museum</h2>
+                <div class="cms-wp-preview" id="wpPreview"></div>
+                <p class="cms-form-note">Updates as you type. Click the photo to flip it, as on the page.</p>
+              </section>
+
+              <section class="cms-card cms-card-danger" aria-labelledby="secDelete">
+                <h2 id="secDelete">Delete</h2>
+                <p>Removes the pack from The Wax Museum. The images stay in Images. Can't be undone.</p>
+                <button type="button" class="cms-btn-danger" onclick="deleteWaxPack()">Delete pack</button>
+              </section>
+            </aside>
+          </form>
+        </main>
+
+        <footer class="page-footer">
+          <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
+          <div id="copy"></div>
+        </footer>
       </div>
     </div>
 

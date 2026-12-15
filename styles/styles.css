@@ -2530,7 +2530,7 @@ body:has(.cms-shell) {
   text-decoration: none;
 }
 
-/* Money Wax list (cms/pickMoneyWax.html): links beside the heading, Expand/Collapse all pushed to the right */
+/* Grouped lists (Money Wax by set, Wax Packs by season): links beside the heading, Expand/Collapse all at the right */
 .cms-list-head-links {
   display: flex;
   flex-wrap: wrap;
@@ -2540,29 +2540,29 @@ body:has(.cms-shell) {
 }
 
 .cms-list-head-links a:not(.dash-action):is(:link, :visited),
-.cms-mw-add:is(:link, :visited) {
+.cms-group-add:is(:link, :visited) {
   color: var(--color-link);
 }
 
-.cms-mw-fold {
+.cms-list-fold {
   display: flex;
   gap: 16px;
   margin-inline-start: auto;
 }
 
-/* One <details> per set: a bordered card whose summary row has a chevron that turns when it's open */
-.cms-mw-sets {
+/* One <details> per group: a bordered card whose summary row has a chevron that turns when it's open */
+.cms-groups {
   display: grid;
   gap: 12px;
 }
 
-.cms-mw-set {
+.cms-group {
   border: 1px solid var(--color-nav-shelf);
   border-radius: 12px;
   background-color: var(--color-white);
 }
 
-.cms-mw-set summary {
+.cms-group summary {
   display: flex;
   align-items: baseline;
   gap: 10px;
@@ -2575,12 +2575,12 @@ body:has(.cms-shell) {
   cursor: pointer;
 }
 
-.cms-mw-set summary::-webkit-details-marker {
+.cms-group summary::-webkit-details-marker {
   display: none;
 }
 
 /* The chevron is decoration (empty alt text after the slash): details already says open or closed */
-.cms-mw-set summary::before {
+.cms-group summary::before {
   content: "›" / "";
   display: inline-block;
   width: 12px;
@@ -2590,28 +2590,28 @@ body:has(.cms-shell) {
   color: var(--color-byline);
 }
 
-.cms-mw-set[open] summary::before {
+.cms-group[open] summary::before {
   rotate: 90deg;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cms-mw-set summary::before {
+  .cms-group summary::before {
     transition: rotate 0.15s ease;
   }
 }
 
-.cms-mw-set summary:focus-visible {
+.cms-group summary:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: -2px;
 }
 
-.cms-mw-set-body {
+.cms-group-body {
   display: grid;
   gap: 4px;
   padding: 0 16px 6px;
 }
 
-.cms-mw-add {
+.cms-group-add {
   justify-self: start;
   font-size: 15px;
 }
@@ -2629,12 +2629,12 @@ body:has(.cms-shell) {
 }
 
 /* 36 x 48: the entry image's 3:4 shape, small; an empty one is a dashed box saying None */
-.cms-mw-thumb {
+.cms-thumb {
   padding-block: 6px;
 }
 
-.cms-mw-thumb img,
-.cms-mw-noimg {
+.cms-thumb img,
+.cms-thumb-none {
   display: block;
   box-sizing: border-box;
   width: 36px;
@@ -2642,12 +2642,12 @@ body:has(.cms-shell) {
   border-radius: 3px;
 }
 
-.cms-mw-thumb img {
+.cms-thumb img {
   border: 1px solid var(--color-grey-light);
   object-fit: cover;
 }
 
-.cms-mw-noimg {
+.cms-thumb-none {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2656,17 +2656,17 @@ body:has(.cms-shell) {
   color: var(--color-byline);
 }
 
-/* Money Wax forms: a wider side column, so the preview fits What's It Worth?'s 100px image and details */
-.cms-form-mw .cms-form-side {
+/* Money Wax and Wax Pack forms: a wider side column, so each preview fits its public layout */
+.cms-form-wide-side .cms-form-side {
   flex-basis: 340px;
 }
 
-/* Card # in one of three columns, Title in the other two */
-.cms-mw-name-grid {
+/* Three columns, the last field spanning two (Card # and Title; Season and Pack name) */
+.cms-grid-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.cms-mw-name-grid > :last-child {
+.cms-grid-3 > :last-child {
   grid-column: span 2;
 }
 
@@ -2686,14 +2686,14 @@ body:has(.cms-shell) {
   font-weight: 600;
 }
 
-/* The image: a 120px 3:4 slot, its button and file name beside it */
-.cms-mw-img {
+/* A portrait image: a 120px 3:4 slot, its button and file name beside it */
+.cms-img-portrait {
   grid-template-columns: 120px minmax(0, 1fr);
   align-items: end;
   column-gap: 16px;
 }
 
-.cms-mw-img .cms-img-slot {
+.cms-img-portrait .cms-img-slot {
   aspect-ratio: 3 / 4;
 }
 
@@ -2713,6 +2713,79 @@ body:has(.cms-shell) {
 
 .cms-mw-preview .worth-item {
   padding-block: 0;
+}
+
+/* Wax Packs list (cms/pickWaxPack.html): front and back thumbs side by side, and a small tag for a gap */
+.cms-list-table-wp thead th:nth-child(1) { width: 92px; }
+.cms-list-table-wp thead th:nth-child(2) { width: auto; }
+.cms-list-table-wp thead th:nth-child(3) { width: 16%; }
+.cms-list-table-wp thead th:is(:nth-child(4), :nth-child(5)) { width: 9%; }
+.cms-list-table-wp thead th:nth-child(6) { width: 13%; }
+
+.cms-list-table-wp :is(th, td) {
+  vertical-align: middle;
+}
+
+.cms-list-table-wp tbody th {
+  font-weight: 600;
+}
+
+.cms-thumbs {
+  display: flex;
+  gap: 4px;
+}
+
+.cms-tag {
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  border: 1px dashed var(--color-input-border);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-byline);
+  white-space: nowrap;
+}
+
+/* Wax Pack images: the slot spans both rows at the left; its title, file name and buttons stack beside it */
+.cms-img-portrait:has(.cms-img-title) {
+  align-items: start;
+}
+
+.cms-img-portrait:has(.cms-img-title) .cms-img-slot {
+  grid-row: span 2;
+}
+
+.cms-img-portrait .cms-img-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.cms-img-portrait:has(.cms-img-title) .cms-img-actions {
+  grid-column: 2;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* The museum card's name band is an h2, so the CMS's own h2 rules (.cms-form h2, .cms-card h2) would recolour and
+   resize it; two classes outrank them and put back the museum's values. */
+.cms-wp-preview .wax-museum-band {
+  font-size: 16px;
+  color: var(--color-white);
+}
+
+/* A gentle "worth a check" note (the pack's price check): it never blocks a save */
+.cms-form-warn {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-starburst);
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--color-starburst) 12%, var(--color-white));
+  font-size: 14px;
+  color: var(--color-text-dark);
+}
+
+.cms-form-warn:empty {
+  display: none;
 }
 
 /* The card set Preview dialog: header, editor toolbar, the review in a white frame on grey, footnote */
