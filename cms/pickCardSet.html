@@ -78,10 +78,14 @@
                   <option value="draft">Draft</option>
                 </select>
               </label>
+              <div class="cms-list-fold" id="setListFold" hidden>
+                <button type="button" class="cms-link-btn" id="setListExpand">Expand all</button>
+                <button type="button" class="cms-link-btn" id="setListCollapse">Collapse all</button>
+              </div>
             </div>
           </search>
 
-          <table class="cms-list-table">
+          <table class="cms-list-table" id="setListTable">
             <thead>
               <tr>
                 <th scope="col">Set</th>
@@ -94,6 +98,7 @@
             </thead>
             <tbody id="setListBody"></tbody>
           </table>
+          <div class="cms-groups" id="setGroups" hidden></div>
           <div class="cms-list-foot">
             <p id="setListStatus" class="dash-note" role="status">Loading card sets…</p>
             <button type="button" id="setListMore" class="input-button btn-secondary" hidden>Load more</button>

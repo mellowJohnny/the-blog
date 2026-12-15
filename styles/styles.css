@@ -1936,6 +1936,10 @@ body:has(.cms-shell) {
 }
 
 /* Checklists list (cms/checklists.html): its own column widths, set name over a small status line */
+/* A season group on the Card Sets list: Set, Checklist, Status, View page */
+.cms-list-table-sets thead th:nth-child(1) { width: 52%; }
+.cms-list-table-sets thead th:is(:nth-child(2), :nth-child(3), :nth-child(4)) { width: 16%; }
+
 .cms-list-table-checklists thead th:nth-child(1) { width: 34%; }
 .cms-list-table-checklists thead th:nth-child(2) { width: 36%; }
 .cms-list-table-checklists thead th:nth-child(3) { width: 12%; }
@@ -2744,6 +2748,12 @@ body:has(.cms-shell) {
   display: flex;
   gap: 16px;
   margin-inline-start: auto;
+}
+
+/* Their display above would otherwise beat the hidden attribute (the Card Sets list hides them under "All") */
+.cms-list-fold[hidden],
+.cms-groups[hidden] {
+  display: none;
 }
 
 /* One <details> per group: a bordered card whose summary row has a chevron that turns when it's open */

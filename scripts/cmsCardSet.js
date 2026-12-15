@@ -501,7 +501,9 @@ const CARD_SET_LIST_URLS = {
 // Keyed by the pageName getPageNameForYear() (helper.js) gives a set's blogCat + year.
 const CARD_SET_CATEGORIES = { classicWax: "Classic 80s", junkWax: "Junk Wax", mcd: "McDonald's", timmies: "Tim Hortons" };
 const CARD_SET_PAGE = 25;
-const cardSetList = { rows: [], shown: CARD_SET_PAGE, filters: { cat: "", q: "", season: "", status: "" } };
+// opened: the "<cat>:<year>" season groups opened by hand, kept across re-renders (as on the Wax Packs list).
+const cardSetList = { rows: [], shown: CARD_SET_PAGE, filters: { cat: "", q: "", season: "", status: "" },
+  opened: new Set(), wasFiltering: false };
 
 // One list as an array, whichever shape the Lambda wraps it in; null if it fails.
 async function fetchCardSetList(url) {
@@ -576,6 +578,8 @@ async function initCardSetList() {
     cardSetList.shown += CARD_SET_PAGE;
     renderCardSetList();
   });
+  document.getElementById("setListExpand").addEventListener("click", () => setCardSetExpanded(true));
+  document.getElementById("setListCollapse").addEventListener("click", () => setCardSetExpanded(false));
   renderCardSetList();
 }
 
@@ -588,32 +592,88 @@ function setCardSetFilter(key, value) {
   renderCardSetList();
 }
 
+// "All" is one flat, paged table; a category pill shows every match in season groups instead.
 function renderCardSetList() {
   const { cat, q, season, status } = cardSetList.filters;
   const needle = q.toLowerCase();
   const matches = cardSetList.rows.filter((r) => (!cat || r.pageName === cat) && (!season || r.season === season)
     && (!status || r.status === status) && (!needle || r.setName.toLowerCase().includes(needle)));
-  const shown = matches.slice(0, cardSetList.shown);
-  const enc = encodeURIComponent;
 
   document.querySelectorAll("#categoryPills button").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(btn.dataset.cat === cat));
   });
-  document.getElementById("setListBody").innerHTML = shown.map((r) => `<tr>
-      <th scope="row"><a href="setEdit.html?setID=${enc(r.setID)}">${escapeHtml(r.setName)}</a></th>
-      <td>${r.season}</td>
-      <td>${r.catLabel}</td>
-      <td>${r.hasChecklist ? "Yes" : `<span class="cms-muted">Not yet</span>`}</td>
-      <td><span class="cms-badge cms-badge-${r.status}">${r.status === "live" ? "Live" : "Draft"}</span></td>
-      <td>${r.status === "live" ? `<a href="${escapeHtml(cardSetReviewHref(r))}" data-review-setid="${escapeHtml(r.setID)}" target="_blank" rel="noopener">View page</a>` : ""}</td>
-    </tr>`).join("");
+  document.getElementById("setListTable").hidden = Boolean(cat);
+  document.getElementById("setGroups").hidden = !cat;
+  document.getElementById("setListFold").hidden = !cat;
 
   const failed = cardSetList.failed.length ? ` Could not load the ${cardSetList.failed.join(" or ")}.` : "";
-  document.getElementById("setListStatus").textContent = matches.length
-    ? `Showing ${shown.length} of ${matches.length}.${failed}`
-    : `No card sets match.${failed}`;
-  document.getElementById("setListMore").hidden = shown.length >= matches.length;
+  let summary;
+  if (cat) {
+    summary = renderCardSetGroups(matches);
+    document.getElementById("setListMore").hidden = true;
+  } else {
+    const shown = matches.slice(0, cardSetList.shown);
+    document.getElementById("setListBody").innerHTML = shown.map((r) => `<tr>${cardSetCellsHtml(r, true)}</tr>`).join("");
+    summary = `Showing ${shown.length} of ${matches.length}.`;
+    document.getElementById("setListMore").hidden = shown.length >= matches.length;
+  }
+  document.getElementById("setListStatus").textContent = matches.length ? `${summary}${failed}` : `No card sets match.${failed}`;
   applyReviewLinks();
+}
+
+// One set's cells; the flat table also has Season and Category, which a season group's heading and pill already say.
+function cardSetCellsHtml(r, withSeason) {
+  const review = r.status === "live"
+    ? `<a href="${escapeHtml(cardSetReviewHref(r))}" data-review-setid="${escapeHtml(r.setID)}" target="_blank" rel="noopener">View page</a>` : "";
+  return `<th scope="row"><a href="setEdit.html?setID=${encodeURIComponent(r.setID)}">${escapeHtml(r.setName)}</a></th>` +
+    (withSeason ? `<td>${r.season}</td><td>${r.catLabel}</td>` : "") +
+    `<td>${r.hasChecklist ? "Yes" : `<span class="cms-muted">Not yet</span>`}</td>` +
+    `<td><span class="cms-badge cms-badge-${r.status}">${r.status === "live" ? "Live" : "Draft"}</span></td><td>${review}</td>`;
+}
+
+// Draws the season groups and returns the status line. Groups stay as opened by hand, and all open while narrowed.
+function renderCardSetGroups(matches) {
+  const { cat, q, season, status } = cardSetList.filters;
+  if (!cardSetList.wasFiltering) {
+    document.querySelectorAll("#setGroups .cms-group").forEach((d) => {
+      cardSetList.opened[d.open ? "add" : "delete"](d.dataset.key);
+    });
+  }
+  const filtering = Boolean(q || season || status);
+  cardSetList.wasFiltering = filtering;
+
+  const seasons = new Map();
+  [...matches].sort((a, b) => a.year - b.year).forEach((r) => {
+    if (!seasons.has(r.year)) seasons.set(r.year, []);
+    seasons.get(r.year).push(r);
+  });
+  document.getElementById("setGroups").innerHTML = [...seasons]
+    .map(([year, rows]) => cardSetSeasonHtml(`${cat}:${year}`, rows, filtering)).join("");
+
+  const total = cardSetList.rows.filter((r) => r.pageName === cat).length;
+  return filtering ? `Showing ${matches.length} of ${total}.`
+    : `${total} ${total === 1 ? "set" : "sets"} in ${seasons.size} ${seasons.size === 1 ? "season" : "seasons"}.`;
+}
+
+// One season: rows keep cardSetRows()' order, so drafts come first, then by name.
+function cardSetSeasonHtml(key, rows, filtering) {
+  const { season, catLabel } = rows[0];
+  const open = filtering || cardSetList.opened.has(key);
+  return `<details class="cms-group" data-key="${key}"${open ? " open" : ""}>` +
+    `<summary><span class="cms-group-name">${season}</span> <span class="cms-list-sub">${rows.length} ${rows.length === 1 ? "set" : "sets"}</span></summary>` +
+    `<div class="cms-group-body"><table class="cms-list-table cms-list-table-sets">` +
+    `<caption class="visually-hidden">${catLabel} card sets from ${season}</caption>` +
+    `<thead><tr><th scope="col">Set</th><th scope="col">Checklist</th><th scope="col">Status</th>` +
+    `<th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>` +
+    `<tbody>${rows.map((r) => `<tr>${cardSetCellsHtml(r, false)}</tr>`).join("")}</tbody></table></div></details>`;
+}
+
+// Expand all / Collapse all: sets every shown season, and remembers it for the next re-render.
+function setCardSetExpanded(open) {
+  document.querySelectorAll("#setGroups .cms-group").forEach((details) => {
+    details.open = open;
+    cardSetList.opened[open ? "add" : "delete"](details.dataset.key);
+  });
 }
 
 //**************************** Fetch Card Set by ID - Populates the CMS Form For Update **************************
