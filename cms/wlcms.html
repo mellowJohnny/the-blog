@@ -27,6 +27,7 @@
     <script src="/scripts/cmsBlog.js"></script>
     <script src="/scripts/adminTools.js"></script>
     <script src="/scripts/cmsDashboard.js"></script>
+    <script src="/scripts/cmsTodo.js"></script>
     <script src="/scripts/cmsShell.js"></script>
     <script src="/scripts/helper.js"></script>
 
@@ -35,6 +36,7 @@
         fetchCopyrightYear();
         renderCmsShell("wlcms");
         initDashboardPage();
+        initTodoList();
       });
     </script>
   </head>
@@ -70,6 +72,43 @@
           </section>
 
           <div class="dash-columns">
+            <section class="dash-section dash-panel">
+              <h2>Recently edited</h2>
+              <table class="dash-recent">
+                <thead>
+                  <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="recentBody"></tbody>
+              </table>
+              <p id="recentStatus" class="dash-note" role="status"></p>
+            </section>
+
+            <section class="dash-section dash-panel dash-todo">
+              <h2>To do</h2>
+              <form id="todoAdd" class="dash-todo-add">
+                <label class="visually-hidden" for="todoText">New to-do</label>
+                <input type="text" id="todoText" maxlength="300" placeholder="Add a to-do" disabled>
+                <button type="submit" id="todoAddBtn" class="input-button" disabled>Add</button>
+              </form>
+              <span id="todoMoveHint" class="visually-hidden">Drag, or press Alt with the up or down arrow, to move it.</span>
+              <ol id="todoOpen" class="dash-todo-list"></ol>
+              <p id="todoEmpty" class="dash-note" hidden>Nothing to do.</p>
+              <details id="todoDoneWrap" class="dash-todo-done" hidden>
+                <summary>Done (<span id="todoDoneCount">0</span>)</summary>
+                <ol id="todoDone" class="dash-todo-list"></ol>
+                <button type="button" id="todoClearDone" class="cms-link-btn">Clear done</button>
+              </details>
+              <div class="dash-todo-foot">
+                <p id="todoStatus" class="dash-note" role="status"></p>
+                <button type="button" id="todoAction" class="cms-link-btn" hidden></button>
+              </div>
+              <p id="todoAnnounce" class="visually-hidden" aria-live="polite"></p>
+            </section>
+
             <section class="dash-section dash-panel">
               <div class="dash-panel-head">
                 <h2>Site health</h2>
@@ -150,21 +189,6 @@
                   </details>
                 </li>
               </ul>
-            </section>
-
-            <section class="dash-section">
-              <h2>Recently edited</h2>
-              <table class="dash-recent">
-                <thead>
-                  <tr>
-                    <th scope="col">Title</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Updated</th>
-                  </tr>
-                </thead>
-                <tbody id="recentBody"></tbody>
-              </table>
-              <p id="recentStatus" class="dash-note" role="status"></p>
             </section>
           </div>
         </main>

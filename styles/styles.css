@@ -1426,18 +1426,12 @@ body:has(.cms-shell) {
   background-color: var(--color-text-dark);
 }
 
-/* Site health and Recently edited side by side; they wrap rather than squeeze */
+/* Every Dashboard widget is one of two equal columns; a third starts the next row */
 .dash-columns {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
-  align-items: flex-start;
-}
-
-.dash-columns > * {
-  flex: 1 1 400px;
-  min-width: 0;
-  box-sizing: border-box; /* the panel's padding counts inside the 400px, so the two columns match */
+  align-items: start;
 }
 
 .dash-recent {
@@ -1566,6 +1560,166 @@ body:has(.cms-shell) {
 .dash-check-detail[open] {
   max-height: 420px;
   overflow: auto;
+}
+
+/* The Dashboard's To Do list (scripts/cmsTodo.js): an add row, the open items (drag to reorder), the done ones folded away */
+.dash-todo-add {
+  display: flex;
+  gap: 10px;
+}
+
+/* flex: 1 sizes it from the free space; width: auto undoes the CMS text box's fixed 450px */
+.dash-todo-add input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  background-color: var(--color-white);
+  font: inherit;
+  font-size: 16px;
+}
+
+.dash-todo-list {
+  position: relative; /* the rows' offsetTop, which places the drop line, is measured from here */
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: handle, checkbox and text, Delete */
+.dash-todo-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 8px;
+  background-color: var(--color-white);
+}
+
+.dash-todo-done .dash-todo-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-left: 12px;
+}
+
+.dash-todo-item:has(.dash-todo-handle:focus-visible) {
+  outline: 2px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+.dash-todo-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-grey);
+  fill: currentColor;
+  cursor: grab;
+  touch-action: none; /* on the handle only, so the rest of the row and the page still scroll by touch */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dash-todo-handle:is(:hover, :focus-visible) {
+  outline: none;
+  background-color: var(--color-nav-shelf);
+  color: var(--color-text-dark);
+}
+
+.dash-todo-dragging,
+.dash-todo-dragging * {
+  cursor: grabbing;
+}
+
+/* The dragged row: lifted above the others, following the pointer by its translate */
+.dash-todo-lifted {
+  position: relative;
+  z-index: 1;
+  scale: 1.02;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-text-dark) 25%, transparent);
+  pointer-events: none;
+}
+
+/* Where the row will land: a line in the gap, placed by --drop-x/-y/-w (set while dragging) */
+.dash-todo-list[data-drop]::after {
+  content: "";
+  position: fixed;
+  top: calc(var(--drop-y) - 1.5px);
+  left: var(--drop-x);
+  width: var(--drop-w);
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--color-button);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .dash-todo-list[data-drop]::after {
+    background-color: Highlight;
+  }
+}
+
+.dash-todo-check {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.dash-todo-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-button);
+  translate: 0 3px;
+}
+
+.dash-todo-done .dash-todo-check span {
+  color: var(--color-byline);
+  text-decoration: line-through;
+}
+
+.dash-todo-when {
+  flex: none;
+  font-size: 13px;
+  color: var(--color-byline);
+}
+
+.dash-todo-done summary {
+  cursor: pointer;
+  color: var(--color-link);
+  font-size: 15px;
+}
+
+.dash-todo-done .dash-todo-list {
+  margin-top: 8px;
+}
+
+.dash-todo-done .cms-link-btn {
+  margin-top: 10px;
+}
+
+.dash-todo-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
 /* Hidden on screen, still read by screen readers (the canonical recipe) */
