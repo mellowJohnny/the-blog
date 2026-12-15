@@ -1,5 +1,5 @@
 /** Money Wax CMS (cards and sets worth money, shown on whatsItWorth.html): pickMoneyWax.html (the list),
- *  newMoneyWax.html (add), moneyWaxEdit.html (update/delete) and moneyWaxSet.html (a set's intro). */
+ *  with a dialog for a set's intro, newMoneyWax.html (add) and moneyWaxEdit.html (update/delete). */
 
 const MONEY_WAX_SAVE_URL = "https://8ul66e5wm0.execute-api.us-east-2.amazonaws.com/prod"; // saveMoneyWax API
 const MONEY_WAX_DELETE_URL = "https://gznof2yl2b.execute-api.us-east-2.amazonaws.com/prod"; // deleteMoneyWax API
@@ -80,7 +80,7 @@ async function initMoneyWaxList() {
   });
   moneyWaxList.groups = [...bySet].map(([setID, entries]) => {
     const set = setsById.get(setID);
-    return { setID, live: Boolean(set), year: set?.year, season: moneyWaxSeason(set?.year),
+    return { setID, set, live: Boolean(set), year: set?.year, season: moneyWaxSeason(set?.year),
       setName: set?.setName || `Set ${setID} (not live)`, entries: sortMoneyWax(entries), intro: intros.get(setID) || "" };
   }).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.setName.localeCompare(b.setName));
 
@@ -95,6 +95,11 @@ async function initMoneyWaxList() {
     event.currentTarget.setAttribute("aria-pressed", String(pressed));
     setMoneyWaxFilter("noImage", pressed);
   });
+  moneyWaxField("moneyWaxSets").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-intro-set]");
+    if (button) openMoneyWaxIntro(button.dataset.introSet);
+  });
+  initMoneyWaxIntroDialog();
   moneyWaxField("moneyWaxExpand").addEventListener("click", () => setMoneyWaxExpanded(true));
   moneyWaxField("moneyWaxCollapse").addEventListener("click", () => setMoneyWaxExpanded(false));
   // toggle doesn't bubble, so it's caught on the way down; it records hand-folded sets.
@@ -145,7 +150,7 @@ function moneyWaxSetHtml(group, filtering) {
   const id = encodeURIComponent(group.setID);
   const add = group.live
     ? `<a class="cms-group-add" href="newMoneyWax.html?setID=${id}">+ Add to this set</a>` +
-      `<a class="cms-group-add" href="moneyWaxSet.html?setID=${id}">${group.intro ? "Edit set intro" : "+ Add set intro"}</a>` : "";
+      `<button type="button" class="cms-link-btn cms-group-add" data-intro-set="${escapeHtml(group.setID)}">${group.intro ? "Edit set intro" : "+ Add set intro"}</button>` : "";
   const table = group.entries.length
     ? `<table class="cms-list-table cms-list-table-mw"><caption class="visually-hidden">Entries in ${escapeHtml(group.setName)}</caption>` +
       `<thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Entry</th>` +
@@ -322,122 +327,149 @@ function updateMoneyWaxPreview() {
   moneyWaxField("mwPreview").innerHTML = worthItemHtml(card, 0);
 }
 
-/************************************* A set's intro (moneyWaxSet.html) *************************************/
+/************************************* A set's intro (the dialog on pickMoneyWax.html) *************************************/
 
-// The set whose intro is open: { set, record } (record is null until an intro is saved).
-let moneyWaxSetBeingEdited = null;
+// The open set's list group, whether its text has changed, and which question the confirm row is asking.
+const moneyWaxIntro = { group: null, dirty: false, asking: "" };
 
-async function initMoneyWaxSetPage() {
-  const setID = new URLSearchParams(document.location.search).get("setID");
-  const [records, sets] = await Promise.all([loadMoneyWax(true), loadMoneyWaxSets()]);
-  const set = sets.find((entry) => entry.setID === setID);
-  if (!records || !set) {
-    moneyWaxField("errorDiv").textContent = !records ? "Could not load the Money Wax list. Reload the page to try again."
-      : "Couldn't find that set. Intros are for live sets with a review page.";
-    moneyWaxField("mwsHeading").textContent = "Not found";
-    moneyWaxField("mwsCrumbSet").textContent = "Not found";
-    moneyWaxField("moneyWaxSetForm").hidden = true;
-    return;
-  }
-  const record = records.find((item) => item.setID === setID && worthIsSetIntro(item)) || null;
-  moneyWaxSetBeingEdited = { set, record };
-
-  document.title = `cardStack cms - ${set.setName} intro`;
-  moneyWaxField("mwsHeading").textContent = set.setName;
-  moneyWaxField("mwsCrumbSet").textContent = set.setName;
-  moneyWaxField("mwsPreviewLink").href = worthSeasonPath(set.year, moneyWaxSeason);
-  moneyWaxField("mwsDeleteCard").hidden = !record;
-  if (record?.updatedAt) {
-    moneyWaxField("mwsLastUpdated").textContent = `Last updated ${formatWorthDate(record.updatedAt)}. Saving starts a site build.`;
-  }
-  const box = moneyWaxField("mwsIntro");
-  box.value = record?.intro || "";
-  autosizeTextarea(box);
-
-  const form = moneyWaxField("moneyWaxSetForm");
-  form.addEventListener("submit", (event) => {
+function initMoneyWaxIntroDialog() {
+  const dialog = moneyWaxField("mwIntroDialog");
+  const box = moneyWaxField("mwIntroText");
+  moneyWaxField("mwIntroForm").addEventListener("submit", (event) => {
     event.preventDefault();
-    submitMoneyWaxSet();
+    saveMoneyWaxIntro();
   });
   box.addEventListener("input", () => {
-    moneyWaxDirty = true;
+    moneyWaxIntro.dirty = true;
     autosizeTextarea(box);
-    updateMoneyWaxSetPreview();
+    hideMoneyWaxIntroConfirm();
+    updateMoneyWaxIntroPreview();
   });
-  window.addEventListener("beforeunload", (event) => {
-    if (moneyWaxDirty) event.preventDefault();
+  // Esc, ×, and Cancel all ask to close; unsaved text gets a "discard?" first.
+  const requestClose = () => (dialog.requestClose ? dialog.requestClose() : closeMoneyWaxIntroUnlessDirty());
+  moneyWaxField("mwIntroClose").addEventListener("click", requestClose);
+  moneyWaxField("mwIntroCancel").addEventListener("click", requestClose);
+  dialog.addEventListener("cancel", (event) => {
+    if (!moneyWaxIntro.dirty) return;
+    event.preventDefault();
+    askMoneyWaxIntro("discard");
   });
-  updateMoneyWaxSetPreview();
+  moneyWaxField("mwIntroDelete").addEventListener("click", () => askMoneyWaxIntro("delete"));
+  moneyWaxField("mwIntroKeep").addEventListener("click", () => {
+    hideMoneyWaxIntroConfirm();
+    box.focus();
+  });
+  moneyWaxField("mwIntroGo").addEventListener("click", () => {
+    if (moneyWaxIntro.asking === "delete") {
+      deleteMoneyWaxIntro();
+    } else {
+      moneyWaxIntro.dirty = false;
+      dialog.close();
+    }
+  });
+}
+
+// Where requestClose() is missing: the same check the cancel event makes.
+function closeMoneyWaxIntroUnlessDirty() {
+  if (moneyWaxIntro.dirty) askMoneyWaxIntro("discard");
+  else moneyWaxField("mwIntroDialog").close();
+}
+
+function openMoneyWaxIntro(setID) {
+  const group = moneyWaxList.groups.find((entry) => entry.setID === setID);
+  if (!group?.set) return;
+  Object.assign(moneyWaxIntro, { group, dirty: false });
+  moneyWaxField("mwIntroTitle").textContent = `Set intro: ${group.set.setName}`;
+  moneyWaxField("mwIntroText").value = group.intro || "";
+  moneyWaxField("mwIntroDelete").hidden = !group.intro;
+  moneyWaxField("mwIntroStatus").textContent = "";
+  hideMoneyWaxIntroConfirm();
+  updateMoneyWaxIntroPreview();
+  moneyWaxField("mwIntroDialog").showModal();
+  autosizeTextarea(moneyWaxField("mwIntroText")); // measurable only once the dialog is showing
 }
 
 /** "On the page": the set's heading and intro through the public page's own worthSetHtml(). The season page
  *  drops the year from the heading, as stripYearFromSetName() (wax.js) does. */
-function updateMoneyWaxSetPreview() {
-  const { set } = moneyWaxSetBeingEdited;
+function updateMoneyWaxIntroPreview() {
   const label = (entry) => entry.setName.replace(/^\d{4}(-\d{2,4})?\s+/, "");
-  const intro = moneyWaxField("mwsIntro").value || "The intro appears here…";
-  moneyWaxField("mwsPreview").innerHTML = worthSetHtml(set, [], label, () => 0, intro);
+  const intro = moneyWaxField("mwIntroText").value || "The intro appears here…";
+  moneyWaxField("mwIntroPreview").innerHTML = worthSetHtml(moneyWaxIntro.group.set, [], label, () => 0, intro);
 }
 
-async function submitMoneyWaxSet() {
-  const status = moneyWaxField("mwsSaveStatus");
-  const box = moneyWaxField("mwsIntro");
+// The confirm row keeps its space while hidden, so asking never moves the buttons under the pointer.
+function askMoneyWaxIntro(kind) {
+  moneyWaxIntro.asking = kind;
+  const [text, keep, go] = kind === "delete"
+    ? ["Delete this set's intro? Its cards stay. Can't be undone.", "Keep", "Delete"]
+    : ["Discard your changes to this intro?", "Keep editing", "Discard"];
+  moneyWaxField("mwIntroConfirmText").textContent = text;
+  moneyWaxField("mwIntroKeep").textContent = keep;
+  moneyWaxField("mwIntroGo").textContent = go;
+  moneyWaxField("mwIntroConfirm").dataset.shown = "";
+  moneyWaxField("mwIntroKeep").focus();
+}
+
+function hideMoneyWaxIntroConfirm() {
+  moneyWaxIntro.asking = "";
+  delete moneyWaxField("mwIntroConfirm").dataset.shown;
+}
+
+// POST or DELETE the set's intro record; the error text, or "" when it worked.
+async function sendMoneyWaxIntro(method, intro) {
+  const body = { setID: moneyWaxIntro.group.setID, itemKey: WORTH_SET_KEY, ...(method === "POST" ? { intro } : {}) };
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(method === "POST" ? MONEY_WAX_SAVE_URL : MONEY_WAX_DELETE_URL, {
+      method, headers: { "Content-Type": "application/json", "Authorization": token }, body: JSON.stringify(body)
+    });
+    if (response.ok) return "";
+    const data = await response.json().catch(() => ({}));
+    return data.error || `The server answered ${response.status}.`;
+  } catch (error) {
+    console.log("Money Wax intro error:", error);
+    return "Network error. Check the connection and try again.";
+  }
+}
+
+// The dialog's own status line carries errors: the CMS alert can't show above a modal dialog.
+async function saveMoneyWaxIntro() {
+  const status = moneyWaxField("mwIntroStatus");
+  const box = moneyWaxField("mwIntroText");
   if (!box.value.trim()) {
     status.textContent = "Write the intro first, or use Delete intro to remove it.";
     box.focus();
     return;
   }
-  const button = moneyWaxField("cmsSubmitButton");
-  button.disabled = true;
-  status.textContent = "Saving…";
-  try {
-    const token = await getAuthToken();
-    const response = await fetch(MONEY_WAX_SAVE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": token },
-      body: JSON.stringify({ setID: moneyWaxSetBeingEdited.set.setID, itemKey: WORTH_SET_KEY, intro: box.value })
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      status.textContent = "";
-      await cmsAlert(data.error || "An unknown error occurred.");
-      return;
-    }
-    moneyWaxDirty = false;
-    status.textContent = "";
-    await cmsAlert("Saved. The site rebuilds in a few minutes.");
-    window.location.href = MONEY_WAX_LIST_URL;
-  } catch (error) {
-    console.log("Money Wax intro save error:", error);
-    status.textContent = "";
-    await cmsAlert("Network error saving the intro.");
-  } finally {
-    button.disabled = false;
-  }
+  await finishMoneyWaxIntro(sendMoneyWaxIntro("POST", box.value), box.value.replace(/\r\n?/g, "\n").trim(),
+    "Saved. The site rebuilds in a few minutes.");
 }
 
-async function deleteMoneyWaxSetIntro() {
-  if (!moneyWaxSetBeingEdited?.record) return;
-  if (!await cmsConfirm("Delete this set's intro from What's It Worth? Its cards stay. This cannot be undone.")) return;
-  try {
-    const token = await getAuthToken();
-    const response = await fetch(MONEY_WAX_DELETE_URL, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json", "Authorization": token },
-      body: JSON.stringify({ setID: moneyWaxSetBeingEdited.set.setID, itemKey: WORTH_SET_KEY })
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      await cmsAlert(data.error || "An unknown error occurred.");
-      return;
-    }
-    moneyWaxDirty = false;
-    await cmsAlert("Intro deleted. The site rebuilds in a few minutes.");
-    window.location.href = MONEY_WAX_LIST_URL;
-  } catch (error) {
-    console.log("Money Wax intro delete error:", error);
-    await cmsAlert("Network error deleting the intro.");
+async function deleteMoneyWaxIntro() {
+  hideMoneyWaxIntroConfirm();
+  await finishMoneyWaxIntro(sendMoneyWaxIntro("DELETE"), "", "Intro deleted. The site rebuilds in a few minutes.");
+}
+
+// After a save or delete: on success, close, redraw the list with the new intro and say so; else show the error.
+async function finishMoneyWaxIntro(request, intro, message) {
+  const status = moneyWaxField("mwIntroStatus");
+  const buttons = [...moneyWaxField("mwIntroDialog").querySelectorAll("button")];
+  buttons.forEach((button) => { button.disabled = true; });
+  status.textContent = "Saving…";
+  const error = await request;
+  buttons.forEach((button) => { button.disabled = false; });
+  if (error) {
+    status.textContent = error;
+    return;
   }
+  const { setID } = moneyWaxIntro.group;
+  moneyWaxIntro.group.intro = intro;
+  moneyWaxIntro.dirty = false;
+  moneyWaxField("mwIntroDialog").close();
+  renderMoneyWaxList();
+  await cmsAlert(message);
+  // The redraw replaced the button that opened the dialog, so focus goes to its replacement.
+  document.querySelector(`[data-intro-set="${CSS.escape(setID)}"]`)?.focus();
 }
 
 /************************************* Image *************************************/

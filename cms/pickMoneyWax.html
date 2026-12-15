@@ -25,6 +25,7 @@
     <link rel="stylesheet" type="text/css" href="/styles/styles.css">
 
     <script src="/scripts/cmsMoneyWax.js"></script>
+    <script src="/scripts/cmsFormUI.js"></script>
     <script src="/scripts/cmsShell.js"></script>
     <script src="/scripts/helper.js"></script>
 
@@ -88,5 +89,37 @@
         </footer>
       </div>
     </div>
+
+    <!-- A set's intro (cmsMoneyWax.js): the text What's It Worth? shows under the set's heading -->
+    <dialog id="mwIntroDialog" class="cms-picker cms-mw-intro" aria-labelledby="mwIntroTitle">
+      <div class="cms-picker-head">
+        <h1 id="mwIntroTitle">Set intro</h1>
+        <button type="button" class="cms-picker-close" id="mwIntroClose" aria-label="Close">×</button>
+      </div>
+      <form id="mwIntroForm" class="cms-mw-intro-form">
+        <label class="cms-field">
+          <span>Intro text <span class="cms-req" aria-hidden="true">*</span></span>
+          <textarea id="mwIntroText" rows="4" maxlength="2000" required aria-describedby="mwIntroNote" autofocus></textarea>
+          <small id="mwIntroNote">Shown under the set's heading on What's It Worth?, before its cards. Leave a blank line to start a new paragraph. Plain text, up to 2,000 characters.</small>
+        </label>
+        <section class="cms-mw-intro-preview" aria-labelledby="mwIntroPreviewTitle">
+          <h2 id="mwIntroPreviewTitle">On the page</h2>
+          <div class="worth-list cms-mws-preview" id="mwIntroPreview"></div>
+        </section>
+        <p class="cms-mw-intro-confirm" id="mwIntroConfirm">
+          <span id="mwIntroConfirmText"></span>
+          <button type="button" class="input-button btn-secondary" id="mwIntroKeep" aria-describedby="mwIntroConfirmText">Keep</button>
+          <button type="button" class="cms-btn-danger" id="mwIntroGo" aria-describedby="mwIntroConfirmText">Delete</button>
+        </p>
+        <p class="cms-form-status" id="mwIntroStatus" role="status"></p>
+        <div class="cms-picker-foot">
+          <button type="button" class="cms-btn-danger" id="mwIntroDelete">Delete intro</button>
+          <div class="cms-picker-actions">
+            <button type="button" class="input-button btn-secondary" id="mwIntroCancel">Cancel</button>
+            <button type="submit" class="input-button" id="mwIntroSave">Save</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

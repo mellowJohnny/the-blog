@@ -2921,8 +2921,8 @@ body:has(.cms-shell) {
   padding-block: 0;
 }
 
-/* A set intro's preview (cms/moneyWaxSet.html): the public heading and intro, without the list's page padding */
-.cms-card .cms-mws-preview {
+/* A set intro's preview (the dialog on cms/pickMoneyWax.html): the public heading and intro, without the list's page padding */
+.cms-mw-intro .cms-mws-preview {
   margin: 0; /* the list's auto margins would shrink and centre it inside the card's grid */
   padding: 0;
 }
@@ -5631,6 +5631,59 @@ body:has(.site-footer) {
 .cms-picker-actions .input-button,
 .cms-images-selection-actions .input-button {
   margin: 0;
+}
+
+/* A set's intro (cms/pickMoneyWax.html): the picker's dialog, narrower, holding one form */
+.cms-mw-intro {
+  width: min(680px, 100% - 48px);
+}
+
+.cms-mw-intro-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cms-mw-intro-preview {
+  padding: 16px;
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 10px;
+}
+
+.cms-mw-intro-preview > h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-byline);
+}
+
+/* Hidden with visibility, not display, so showing it moves nothing under the pointer */
+.cms-mw-intro-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 0;
+  visibility: hidden;
+}
+
+.cms-mw-intro-confirm[data-shown] {
+  visibility: visible;
+}
+
+.cms-mw-intro-confirm span {
+  flex: 1 1 240px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.cms-mw-intro-confirm .input-button {
+  margin: 0;
+}
+
+/* Keeps Cancel and Save on the right when there's no intro to delete */
+.cms-mw-intro .cms-picker-actions {
+  margin-inline-start: auto;
 }
 
 /* One image tile, in the picker (16:9 thumbnail) and on the Images page (square) */

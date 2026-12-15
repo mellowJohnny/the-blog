@@ -1,6 +1,6 @@
 /*
  *  saveMoneyWax Lambda Function - creates or edits one MoneyWax item, a card or a whole set (cms/newMoneyWax.html,
- *  cms/moneyWaxEdit.html), or a set's intro (cms/moneyWaxSet.html). Source of truth is this repo - don't edit it only in the AWS Console.
+ *  cms/moneyWaxEdit.html), or a set's intro (the dialog on cms/pickMoneyWax.html). Source of truth is this repo - don't edit it only in the AWS Console.
  */
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
