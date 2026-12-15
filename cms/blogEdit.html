@@ -9,7 +9,7 @@
     <script src="/scripts/auth.js"></script>
     <meta charset="utf-8">
     <meta name="robots" content="noindex, nofollow">
-    <title>cardStack cms - blog edit</title>
+    <title>cardStack cms - edit entry</title>
     <link
       rel="icon"
       href="/favicon.ico"
@@ -30,32 +30,17 @@
       referrerpolicy="origin"
     ></script>
 
-    <!-- CMS JavaScript import  -->
+    <script src="/scripts/cmsBlog.js"></script>
+    <script src="/scripts/cmsImageBrowser.js"></script>
+    <script src="/scripts/cmsFormUI.js"></script>
     <script src="/scripts/cmsShell.js"></script>
     <script src="/scripts/helper.js"></script>
-    <script src="/scripts/cmsBlog.js"></script>
-    <script src="/scripts/cmsFormUI.js"></script>
 
     <script>
-      /* Let's get the URL params from the request, and extract the year */
-      let params = new URLSearchParams(document.location.search);
-      let blogID = params.get("blogID");
-      let blogType = params.get("blogType");
-
-      /*
-      *   Call to fetchCardSetsByID() on page load, dynamically passing the blogID we want to fetch
-      *   It is responsible for calling the underlying AWS web service
-      *   Can also use the year to dynamically populate our page header...removed for now   */
-
-      window.addEventListener('load', (event) => {
-          fetchBlogByID(blogID);
-
-          // *** Dynamically display the copyright year
-          fetchCopyrightYear();
-          renderCmsShell("blogEdit");
-
-          // Load the TinyMCE WYSIWYG Editor from the global config in cmsFormUI.js
-          initTinyEditor('#postBody');
+      window.addEventListener('load', () => {
+        fetchCopyrightYear();
+        renderCmsShell("blogEdit");
+        initEditBlogPage();
       });
     </script>
   </head>
@@ -72,127 +57,102 @@
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
-    <section>
+        <main class="cms-form">
+          <nav class="cms-crumbs" aria-label="Breadcrumb">
+            <a href="/cms/pickBlog.html">Core Content</a> <span aria-hidden="true">›</span> <span id="blCrumbGroup">Loading…</span> <span aria-hidden="true">›</span> <span id="blCrumbTitle">Loading…</span>
+          </nav>
+          <div class="cms-form-head">
+            <div class="cms-form-title">
+              <h1><span>Editing:</span> <span id="blHeading">Loading…</span></h1>
+            </div>
+          </div>
+          <!-- Rendered if the entry fails to load -->
+          <p id="errorDiv" role="status"></p>
 
-      <div class="header-style">
-        <h1>...edit a blog post</h1>
-      </div>
-      <br>
-
-      <main>
-        <form>
-          <table class="cms-form-table">
-            <tr>
-              <!-- 1st Row - dropdown -->
-              <td colspan="2">
-                <label>Publication Status</label><br>
-                <!--  Next let's find out if the set's Publication Status -->
-                <select id="published" name="published" title="published">
-                  <!-- The option tags are dynamically added by the cmsBlog.js populateBlog() function -->
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <!-- 2nd Row -->
-              <td colspan="2">
-                <label>Blog Post Title (required)</label><br>
-                <input type="text" id="title" required title="blogPostTitle">
-              </td>
-            </tr>
-            <tr>
-              <!-- 3rd Row -->
-              <td>
-                <label>Image Path</label><br>
-                <input type="text" id="imgName" title="imgName">
-              </td>
-              <td>
-                <label>Image Caption</label><br>
-                <input type="text" id="imgCap" title="imgCap">
-              </td>
-            </tr>
-            <tr>
-              <!-- 4th Row -->
-              <td>
-                <label>Blog Type</label><br>
-                <input
-                  class="input-text-disabled"
-                  type="text"
-                  id="blogType"
-                  disabled
-                  title="blogType">
-              </td>
-              <td>
-                <label>Time</label><br>
-                <input
-                  class="input-text-disabled"
-                  type="text"
-                  id="time"
-                  disabled
-                  title="time">
-              </td>
-            </tr>
-            <tr>
-              <!-- 5th Row -->
-              <td colspan="2">
-                <label>Post Body (required)</label><br><br>
-                <textarea id="postBody" required title="postBody"></textarea>
-              </td>
-            </tr>
-            <tr>
-              <!-- 6th Row - SUBMIT BUTTON -->
-              <td colspan="2">
-                <div
-                  style="display:flex; justify-content:space-between; align-items:center;"
-                >
-                  <div>
-                    <!-- NOTE: We don't need to grab the postBody becasue the updateBlogPost() in cmsBlog.js gets it from the tinyMCE function  -->
-                    <button
-                      class="input-button"
-                      type="button"
-                      id="cmsSubmitButton"
-                      onclick="updateBlogPost(
-                                      document.getElementById('title').value,
-                                      document.getElementById('imgName').value,
-                                      document.getElementById('imgCap').value,
-                                      document.getElementById('published').value,
-                                      document.getElementById('blogType').value,
-                                      document.getElementById('time').value,
-                                      blogID)"
-                    >
-                      Update Post
-                    </button>
-                    <button
-                      class="input-button btn-secondary"
-                      type="button"
-                      onclick="cmsCancelEdit('/cms/pickBlog.html')"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                  <button
-                    class="input-button delete-btn"
-                    type="button"
-                    onclick="deleteBlogPost(
-                                    blogID,
-                                    document.getElementById('blogType').value,
-                                    document.getElementById('time').value)"
-                  >
-                    Delete Post
-                  </button>
+          <!-- Same fields as createBlogPost.html; cmsBlog.js drives both -->
+          <form class="cms-form-cols" id="blogForm">
+            <div class="cms-form-main">
+              <section class="cms-form-sec" aria-labelledby="secEntry">
+                <h2 id="secEntry">Entry</h2>
+                <label class="cms-field">
+                  <span>Title <span class="cms-req" aria-hidden="true">*</span></span>
+                  <input type="text" id="blTitle" maxlength="200" required>
+                </label>
+                <div class="cms-field-grid cms-grid-even">
+                  <label class="cms-field">Type
+                    <input type="text" id="blType" readonly>
+                    <small>Fixed once saved</small>
+                  </label>
+                  <label class="cms-field">Author
+                    <input type="text" id="blAuthor" readonly>
+                  </label>
+                  <label class="cms-field">Posted
+                    <input type="text" id="blPosted" readonly>
+                    <small>Fixed once saved</small>
+                  </label>
                 </div>
-              </td>
-            </tr>
-          </table>
-        </form>
-        <!-- This div is rendered if an error occurs... -->
-        <div id="errorDiv"></div>
-      </main>
-    </section>
+              </section>
 
-    <footer class="page-footer">
-      <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
-      <div id="copy"></div>
-    </footer>
+              <section class="cms-form-sec" aria-labelledby="secImage">
+                <h2 id="secImage">Header image</h2>
+                <div class="cms-img-field cms-img-side">
+                  <div class="cms-img-slot">
+                    <img id="blImagePreview" alt="The header image" hidden>
+                    <p>No image</p>
+                  </div>
+                  <div class="cms-img-side-body">
+                    <div class="cms-img-actions">
+                      <span class="cms-img-name" id="blImageName"></span>
+                      <button type="button" class="input-button btn-secondary" id="blImageButton" onclick="browseBlogImage()">Choose or upload</button>
+                      <button type="button" class="cms-link-btn cms-link-danger" id="blImageRemove" onclick="removeBlogImage()" hidden>Remove</button>
+                    </div>
+                    <label class="cms-field">Caption
+                      <input type="text" id="blCaption" maxlength="200">
+                    </label>
+                  </div>
+                  <input type="hidden" id="blImage">
+                </div>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secBody">
+                <h2 id="secBody">Body <span class="cms-req" aria-hidden="true">*</span></h2>
+                <textarea id="postBody" aria-labelledby="secBody"></textarea>
+              </section>
+            </div>
+
+            <aside class="cms-form-side" aria-label="Saving">
+              <section class="cms-card cms-card-publish" aria-labelledby="secSave">
+                <h2 id="secSave">Save</h2>
+                <fieldset class="cms-field">
+                  <legend>Status</legend>
+                  <div class="cms-seg">
+                    <label><input type="radio" name="blPublished" value="true" required>Live</label>
+                    <label><input type="radio" name="blPublished" value="false">Staged</label>
+                  </div>
+                </fieldset>
+                <button type="submit" class="input-button" id="cmsSubmitButton">Save</button>
+                <p class="cms-form-status" id="blSaveStatus" role="status"></p>
+                <a href="/about.html" id="blViewAbout" target="_blank" rel="noopener" hidden>View on the About page <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a>
+              </section>
+
+              <section class="cms-card" aria-labelledby="secWhere">
+                <h2 id="secWhere">On the site</h2>
+                <p id="blWhere"></p>
+              </section>
+
+              <section class="cms-card cms-card-danger" aria-labelledby="secDelete">
+                <h2 id="secDelete">Delete</h2>
+                <p>Removes the entry from the database. Can't be undone. To hide it instead, set it to Staged.</p>
+                <button type="button" class="cms-btn-danger" onclick="deleteBlog()">Delete entry</button>
+              </section>
+            </aside>
+          </form>
+        </main>
+
+        <footer class="page-footer">
+          <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
+          <div id="copy"></div>
+        </footer>
       </div>
     </div>
   </body>

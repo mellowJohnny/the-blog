@@ -2816,6 +2816,74 @@ body:has(.cms-shell) {
   font-size: 18px;
 }
 
+/* Tabs (Core Content's Live / Staged): a row of buttons on a rule, the chosen one underlined */
+.cms-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-nav-shelf);
+}
+
+.cms-tabs [role="tab"] {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-grey-dark);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cms-tabs [role="tab"] span {
+  font-weight: 400;
+  color: var(--color-byline);
+}
+
+.cms-tabs [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--color-button);
+  color: var(--color-text-dark);
+}
+
+.cms-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--color-button);
+  outline-offset: -2px;
+}
+
+/* Core Content list: title, type, posted date and where it shows */
+.cms-list-table-blog thead th:nth-child(1) { width: 46%; }
+.cms-list-table-blog thead th:nth-child(2) { width: 18%; }
+.cms-list-table-blog thead th:nth-child(3) { width: 16%; }
+
+.cms-list-table-blog tbody th {
+  font-weight: 600;
+}
+
+/* "On the site" when an entry is on a published page; the others use .cms-badge-draft's grey */
+.cms-badge-shown {
+  background-color: var(--color-page-bg);
+  color: var(--color-text-dark);
+}
+
+/* Three equal columns, none spanning (the entry's Type, Author and Posted) */
+.cms-grid-even {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* A 200px 16:9 image beside its file name, buttons and caption (the Core Content header image) */
+.cms-img-side {
+  grid-template-columns: 200px minmax(0, 1fr);
+  column-gap: 18px;
+  align-items: start;
+}
+
+.cms-img-side-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
 /* A gentle "worth a check" note (the pack's price check): it never blocks a save */
 .cms-form-warn {
   margin: 0;

@@ -1,13 +1,5 @@
-
-
-/** CMS create/update/delete functions for blog posts. Split from the
- * old cms.js monolith - see cmsCardSet.js (card sets) and
- * cmsImageBrowser.js/cmsFormUI.js (shared image-picker/form helpers). */
-
-/**
- * ---------------------------------------------- GLOBAL MAPPING
- * Used for organising blogs by type on the blog list page
- */
+/** Core Content CMS: pickBlog.html (the list), createBlogPost.html (add) and blogEdit.html (update/delete),
+ *  for the Blogs table's entries. BLOG_TYPE_LABELS is also used by the Dashboard's checks (adminTools.js). */
 
 const BLOG_TYPE_LABELS = {
   1: "Tech Blogs",
@@ -18,412 +10,359 @@ const BLOG_TYPE_LABELS = {
   99: "Home Page"
 };
 
-//*------------------------------------------ Create New Blog Post --------------------------------*
+const BLOG_LIVE_URL = "https://pqf303gfq6.execute-api.us-east-2.amazonaws.com/dev"; // getBlogsForUpdate API
+const BLOG_STAGED_URL = "https://sh8girwnxg.execute-api.us-east-2.amazonaws.com/dev"; // getStagedBlogsForUpdate API
+const BLOG_GET_URL = "https://gcd40hir88.execute-api.us-east-2.amazonaws.com/dev"; // getBlogByID API
+const BLOG_CREATE_URL = "https://s4ge5t9w06.execute-api.us-east-2.amazonaws.com/dev"; // createBlogPost API
+const BLOG_UPDATE_URL = "https://836pk40tsl.execute-api.us-east-2.amazonaws.com/dev"; // updateBlogPost API
+const BLOG_DELETE_URL = "https://j9dhm7nwhk.execute-api.us-east-2.amazonaws.com/dev"; // deleteBlogHandler API
+const BLOG_LIST_URL = "/cms/pickBlog.html";
+const BLOG_AUTHOR = "Christian Couillard"; // the only author the form has ever offered
+const BLOG_NO_IMAGE = "none"; // the image value blogs.js reads as "no image"
 
-/**
- * Creates a new blog post - called from wlcms.html, hits the
- * createBlogPost API.
- */
+// One entry's type as the list and form name it; the About and Home Page types share the "Site pages" group.
+const BLOG_TYPE_NAMES = { 1: "Tech", 3: "Mach-E", 4: "SYNC Update", 5: "Raspberry Pi", 98: "About", 99: "Home Page" };
+const BLOG_SITE_TYPES = [98, 99];
+const BLOG_GROUPS = [
+  { name: "Site pages", types: BLOG_SITE_TYPES },
+  ...[1, 3, 4, 5].map((type) => ({ name: BLOG_TYPE_LABELS[type], types: [type], archived: true }))
+];
 
-// NOTE: We don't pass in the postBody textarea content from the form anymore, we call the TinyMCE API to get it
- async function createBlogPost(published, title, imgName, imgCap, author, blogType) {
+let _blogBeingEdited = null;
+let blogDirty = false;
 
-  // Basic client-side validation - Title and Post Body are marked required
-  // in the HTML, but the Submit button is type="button" (not type="submit"),
-  // so native HTML5 required validation never actually fires; enforce it here instead
-  if (!title || !title.trim()) {
-    await cmsAlert("Blog Post Title is required.");
-    document.getElementById("title").focus();
+// The list page's entries by status, the chosen tab and search; opened holds the groups left open, kept across re-renders.
+const blogList = { entries: { live: [], staged: [] }, status: "live", q: "", opened: new Set(["Site pages"]), rendered: false, wasFiltering: false };
+
+function blogField(id) {
+  return document.getElementById(id);
+}
+
+// An entry's time (UTC, "2022-01-11T02:39:00Z") -> "Jan 10, 2022", or with the time "Jan 10, 2022, 9:39 PM" (Toronto).
+function formatBlogPosted(time, withTime = false) {
+  const date = new Date(time || "");
+  if (Number.isNaN(date.getTime())) return "";
+  const options = { timeZone: "America/Toronto", month: "short", day: "numeric", year: "numeric" };
+  if (withTime) Object.assign(options, { hour: "numeric", minute: "2-digit" });
+  return new Intl.DateTimeFormat("en-US", options).format(date);
+}
+
+function blogGroupName(type) {
+  return (BLOG_GROUPS.find((group) => group.types.includes(type)) || { name: "Other" }).name;
+}
+
+/************************************* The list (pickBlog.html) *************************************/
+
+async function initBlogList() {
+  const status = blogField("blogListStatus");
+  const token = await getAuthToken();
+  const [live, staged] = await Promise.all([fetchCmsList(BLOG_LIVE_URL, token), fetchCmsList(BLOG_STAGED_URL, token)]);
+  if (!live || !staged) {
+    status.textContent = "Could not load the entries. Reload the page to try again.";
     return;
   }
+  const newestFirst = (a, b) => String(b.time || "").localeCompare(String(a.time || ""));
+  blogList.entries = { live: live.sort(newestFirst), staged: staged.sort(newestFirst) };
+  blogField("blogLiveCount").textContent = live.length;
+  blogField("blogStagedCount").textContent = staged.length;
 
-  const tinyBody = tinymce.activeEditor.getContent();
-  const tinyBodyText = tinymce.activeEditor.getContent({ format: "text" }).trim();
+  // Tabs: click to switch, arrow keys (and Home/End) move between them.
+  const tabs = [...document.querySelectorAll("#blogTabs [role='tab']")];
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => selectBlogTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      const target = { ArrowRight: tabs[(i + 1) % tabs.length], ArrowLeft: tabs[(i - 1 + tabs.length) % tabs.length],
+        Home: tabs[0], End: tabs[tabs.length - 1] }[event.key];
+      if (!target) return;
+      event.preventDefault();
+      selectBlogTab(target);
+      target.focus();
+    });
+  });
+  blogField("blogSearch").addEventListener("input", (event) => {
+    blogList.q = event.target.value;
+    renderBlogList();
+  });
+  blogField("blogExpand").addEventListener("click", () => setBlogExpanded(true));
+  blogField("blogCollapse").addEventListener("click", () => setBlogExpanded(false));
 
-  if (!tinyBodyText) {
-    await cmsAlert("Post Body is required.");
-    tinymce.activeEditor.focus();
+  renderBlogList();
+}
+
+function selectBlogTab(tab) {
+  document.querySelectorAll("#blogTabs [role='tab']").forEach((other) => {
+    other.setAttribute("aria-selected", String(other === tab));
+    other.tabIndex = other === tab ? 0 : -1;
+  });
+  blogField("blogGroups").setAttribute("aria-labelledby", tab.id);
+  blogList.status = tab.dataset.status;
+  renderBlogList();
+}
+
+function renderBlogList() {
+  // An unsearched list shows its groups as you left them, so remember each one shown; a tab can lack a
+  // group, and that group keeps its state for the other tab.
+  if (blogList.rendered && !blogList.wasFiltering) {
+    document.querySelectorAll("#blogGroups .cms-group").forEach((d) => blogList.opened[d.open ? "add" : "delete"](d.dataset.group));
+  }
+  const query = blogList.q.trim().toLowerCase();
+  blogList.wasFiltering = Boolean(query);
+  blogList.rendered = true;
+  const all = blogList.entries[blogList.status];
+  const shown = all.filter((entry) => !query || String(entry.title || "").toLowerCase().includes(query));
+
+  const groups = new Map([...BLOG_GROUPS.map((group) => group.name), "Other"].map((name) => [name, []]));
+  shown.forEach((entry) => groups.get(blogGroupName(entry.blogType)).push(entry));
+  const filled = [...groups].filter(([, entries]) => entries.length);
+  blogField("blogGroups").innerHTML = filled.map(([name, entries]) => blogGroupHtml(name, entries, Boolean(query))).join("");
+
+  const label = blogList.status === "live" ? "live" : "staged";
+  const totalGroups = new Set(all.map((entry) => blogGroupName(entry.blogType))).size;
+  blogField("blogListStatus").textContent = !all.length ? `No ${label} entries.`
+    : !shown.length ? "No entries match."
+    : query ? `Showing ${shown.length} of ${all.length} ${label} entries`
+    : `${all.length} ${label} ${all.length === 1 ? "entry" : "entries"} in ${totalGroups} ${totalGroups === 1 ? "group" : "groups"}`;
+}
+
+/** One group: a <details>, open if left open (Site pages starts open), and always open while searching. */
+function blogGroupHtml(name, entries, filtering) {
+  const group = BLOG_GROUPS.find((item) => item.name === name);
+  const open = filtering || blogList.opened.has(name);
+  const count = `${entries.length} ${entries.length === 1 ? "entry" : "entries"}${group && group.archived ? " · archived" : ""}`;
+  return `<details class="cms-group" data-group="${escapeHtml(name)}"${open ? " open" : ""}>` +
+    `<summary><span class="cms-group-name">${escapeHtml(name)}</span> <span class="cms-list-sub">${count}</span></summary>` +
+    `<div class="cms-group-body"><table class="cms-list-table cms-list-table-blog"><caption class="visually-hidden">${escapeHtml(name)}</caption>` +
+    `<thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Posted</th><th scope="col">On the site</th></tr></thead>` +
+    `<tbody>${entries.map(blogRowHtml).join("")}</tbody></table></div></details>`;
+}
+
+// Where a live entry shows: only About entries are on a published page.
+function blogOnSite(entry) {
+  if (!entry.published) return ["Hidden", false];
+  if (entry.blogType === 98) return ["About page", true];
+  if (entry.blogType === 99) return ["Not shown", false];
+  return ["Archived", false];
+}
+
+function blogRowHtml(entry) {
+  const href = `blogEdit.html?blogID=${encodeURIComponent(entry.blogID)}&blogType=${entry.blogType}`;
+  const [where, shown] = blogOnSite(entry);
+  return `<tr><th scope="row"><a href="${href}">${escapeHtml(entry.title || "(untitled)")}</a></th>` +
+    `<td>${escapeHtml(BLOG_TYPE_NAMES[entry.blogType] || String(entry.blogType))}</td>` +
+    `<td>${formatBlogPosted(entry.time)}</td>` +
+    `<td><span class="cms-badge ${shown ? "cms-badge-shown" : "cms-badge-draft"}">${where}</span></td></tr>`;
+}
+
+/** Expand all / Collapse all: sets every shown group, and remembers it for the next re-render. */
+function setBlogExpanded(open) {
+  document.querySelectorAll("#blogGroups .cms-group").forEach((details) => { details.open = open; });
+  blogList.opened = open ? new Set([...BLOG_GROUPS.map((group) => group.name), "Other"]) : new Set();
+}
+
+/************************************* The form (createBlogPost.html, blogEdit.html) *************************************/
+
+/** Shared wiring: the editor, submit, dirty tracking (form fields and the editor) and the leave-page prompt. */
+function initBlogForm() {
+  initTinyEditor("#postBody", { width: "100%" });
+  const form = blogField("blogForm");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitBlog();
+  });
+  form.addEventListener("input", () => { blogDirty = true; });
+  form.addEventListener("change", (event) => {
+    blogDirty = true;
+    if (event.target.name === "blogType") showBlogWhere(Number(event.target.value));
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (blogDirty) event.preventDefault();
+  });
+}
+
+/** Marks the form dirty on the editor's own edits; called once the saved body is in, so loading it doesn't count. */
+function watchBlogEditor(editor) {
+  editor.on("input change undo redo", () => { blogDirty = true; });
+}
+
+function initNewBlogPage() {
+  blogField("blAuthor").value = BLOG_AUTHOR;
+  initBlogForm();
+  tinyEditorReady.then(watchBlogEditor);
+  showBlogImage();
+}
+
+async function initEditBlogPage() {
+  initBlogForm();
+  const blogID = new URLSearchParams(document.location.search).get("blogID");
+  let entry = null;
+  let failed = false;
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(`${BLOG_GET_URL}?blogID=${encodeURIComponent(blogID || "")}`, { headers: { "Authorization": token } });
+    if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+    entry = (await response.json()).item || null;
+  } catch (error) {
+    console.log("Blog load error:", error);
+    failed = true;
+  }
+  if (!entry) {
+    blogField("errorDiv").textContent = failed
+      ? "Could not load the entry. Reload the page to try again."
+      : "Couldn't find that entry. It may have been deleted.";
+    blogField("blHeading").textContent = "Not found";
+    blogField("blCrumbGroup").textContent = "Not found";
+    blogField("blCrumbTitle").hidden = true;
+    blogField("blogForm").hidden = true;
     return;
   }
-
-  cmsButtonSubmit();
-  cmsCreateButtonReset();
-
-  const payload = {
-    published,
-    title,
-    imgName,
-    imgCap,
-    author,
-    postBody: tinyBody,
-    blogType
-  };
-
-  getAuthToken().then(token => fetch("https://s4ge5t9w06.execute-api.us-east-2.amazonaws.com/dev", { // createBlogPost API
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": token },
-    body: JSON.stringify(payload)
-  }))
-    .then(async response => {
-      // Parse JSON safely
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        await cmsAlert("Unexpected server response.");
-        return;
-      }
-
-      // If Lambda returned an error status, show the error and stay on the page
-      if (!response.ok) {
-        // Lambda error format: { error: "...", details: "..." }
-        const errMsg = data.error || data.message || "An unknown error occurred.";
-        await cmsAlert(errMsg);
-        return;
-      }
-
-      // SUCCESS: Lambda decides the message
-      // Lambda always returns: { message: "..." }
-      await cmsAlert(data.message || "Success, but no message returned from server.");
-      window.location.href = "/cms/pickBlog.html";
-    })
-    .catch(error => console.log("error", error));
+  populateBlogForm(entry);
 }
 
+/** Fills the edit form from a saved entry; the type and time (the table's key) can't change. */
+function populateBlogForm(entry) {
+  _blogBeingEdited = entry;
+  document.title = `cardStack cms - ${entry.title}`;
+  blogField("blHeading").textContent = entry.title;
+  blogField("blCrumbGroup").textContent = blogGroupName(entry.blogType);
+  blogField("blCrumbTitle").textContent = entry.title;
 
-//* ---------------------------------------------------- Update Blog Post ----------------------------------------- *
-
-/**
- * Updates an existing blog post via the updateBlogPost API. postBody
- * comes from TinyMCE directly, not a passed-in param.
- */
-
- function updateBlogPost(title, imgName, imgCap, published, blogType, time, blogID) {
-  // Update button state
-  cmsButtonSubmit();
-  cmsUpdateButtonReset();
-
-  // Get TinyMCE content
-  const tinyBody = tinymce.get("postBody").getContent();
-
-  // Normalize types
-  const normalizedPublished = (published === "true" || published === true);
-  const normalizedBlogType = Number(blogType);
-
-  // Build request body to match backend / DynamoDB
-  const payload = {
-    blogID: blogID,
-    title: title,
-    img: imgName,       // use "img" to match table and getBlogByID
-    imgCap: imgCap,
-    published: normalizedPublished,
-    blogType: normalizedBlogType,
-    time: time,
-    postBody: tinyBody
-  };
-
-  // console.log("UPDATE PAYLOAD:", payload);
-
-  getAuthToken().then(token => {
-    const requestOptions = {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": token
-      },
-      body: JSON.stringify(payload),
-      redirect: "follow"
-    };
-
-    return fetch("https://836pk40tsl.execute-api.us-east-2.amazonaws.com/dev", requestOptions);
-  })
-    .then(async response => {
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        await cmsAlert("Unexpected server response.");
-        return;
-      }
-
-      // If Lambda returned an error status, show the error and stay on the page
-      if (!response.ok) {
-        await cmsAlert(data.message || data.error || "Error updating blog.");
-        return;
-      }
-
-      // SUCCESS: Expecting something like: { message: "Blog updated successfully" }
-      await cmsAlert(data.message || "Blog updated.");
-      window.location.href = "/cms/pickBlog.html";
-    })
-    .catch(async error => {
-      console.log("Error updating blog:", error);
-      await cmsAlert("Error updating blog.");
-    });
+  blogField("blTitle").value = entry.title || "";
+  blogField("blType").value = BLOG_TYPE_NAMES[entry.blogType] || entry.blogType;
+  blogField("blAuthor").value = entry.author || "";
+  blogField("blPosted").value = formatBlogPosted(entry.time, true);
+  blogField("blImage").value = entry.img || BLOG_NO_IMAGE;
+  blogField("blCaption").value = entry.imgCap === BLOG_NO_IMAGE ? "" : entry.imgCap || "";
+  document.querySelector(`input[name="blPublished"][value="${entry.published ? "true" : "false"}"]`).checked = true;
+  showBlogImage();
+  showBlogWhere(entry.blogType);
+  blogField("blViewAbout").hidden = entry.blogType !== 98;
+  tinyEditorReady.then((editor) => {
+    editor.setContent(entry.postBody || "");
+    editor.undoManager.clear();
+    watchBlogEditor(editor);
+  });
 }
 
-
-//* ---------------------------------------------------------------- Delete Blog Post ----------------------------------------------------- *
-
-/**
- * Deletes a blog post (confirmed first - irreversible). Blogs' key is
- * blogType+time, both required; blogID also sent as a Lambda-side
- * safety check before deleting.
- */
-
-async function deleteBlogPost(blogID, blogType, time) {
-  const ok = await cmsConfirm("Delete this blog post? This cannot be undone.");
-  if (!ok) return;
-
-  const payload = {
-    blogID: blogID,
-    blogType: Number(blogType),
-    time: time
-  };
-
-  getAuthToken().then(token => fetch("https://j9dhm7nwhk.execute-api.us-east-2.amazonaws.com/dev", { // deleteBlogHandler API
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", "Authorization": token },
-    body: JSON.stringify(payload)
-  }))
-    .then(response => response.json())
-    .then(async result => {
-      await cmsAlert(result.message || "Blog post deleted.");
-      window.location.href = "/cms/pickBlog.html";
-    })
-    .catch(async error => {
-      console.log("Error deleting blog:", error);
-      await cmsAlert("Error deleting blog.");
-    });
+/** The "On the site" card: where this type of entry shows. */
+function showBlogWhere(type) {
+  const where = blogField("blWhere");
+  if (type === 98) {
+    where.innerHTML = `Shown on <a href="/about.html" target="_blank" rel="noopener">About<span class="visually-hidden"> (opens in a new tab)</span></a> while Live. Staged hides it without deleting it.`;
+  } else if (type === 99) {
+    where.textContent = "Home Page entries aren't shown anywhere yet: the Home page is static.";
+  } else if (type) {
+    where.textContent = "Archived: this type's page (tech.html) isn't published, so it shows nowhere.";
+  }
 }
 
+/************************************* Header image *************************************/
 
-/*********************************************************************************************
- ****************************************** Helper Functions *********************************
- *********************************************************************************************/
-
-
-
-// ******************** Get Blogs For Update API Call **********************************
-
-/**
- * Fetches all live blogs (getBlogsForUpdate API, pickBlog.html on
- * load) so a CMS user can pick one to update - calls displayBlogs()
- * per row, grouped by BLOG_TYPE_LABELS.
- */
-
-function getBlogsForUpdate() {
-  const urlToFetch = `https://pqf303gfq6.execute-api.us-east-2.amazonaws.com/dev`; // getBlogsForUpdate API
-
-  getAuthToken().then(token => fetch(urlToFetch, { headers: { "Authorization": token } }))
-    .then(response => response.json())
-    .then(data => {
-
-      const blogArray = data.blogs || data.items || [];
-
-      if (blogArray.length === 0) {
-        document.getElementById("noBlogsDiv").innerHTML = `...no blogs are currently live`;
-        return;
-      }
-
-      // Clear the container before adding new content
-      const container = document.getElementById("listBlogsDiv");
-      container.innerHTML = "";
-
-      let lastType = null;
-
-      for (let i = 0; i < blogArray.length; i++) {
-        const { title, blogID, blogType } = blogArray[i];
-
-        // Convert numeric blogType → friendly label
-        const typeLabel = BLOG_TYPE_LABELS[blogType] || "Other";
-
-        // Insert divider when the type changes
-        if (blogType !== lastType) {
-          const header = document.createElement("h2");
-          header.textContent = typeLabel;
-          header.className = "blog-type-divider";
-          container.appendChild(header);
-
-          lastType = blogType;
-        }
-
-        // Render the blog entry using your existing function
-        displayBlogs(title, blogID, blogType);
-      }
-    })
-    .catch(err => {
-      document.getElementById("noBlogsDiv").innerHTML = `...Ah, Houston, we've had a problem...`;
-      console.log("Something went wrong...: " + err);
-    });
+/** Opens the shared image browser (cmsImageBrowser.js) on the blog folder; the entry stores the image's full URL. */
+function browseBlogImage() {
+  openBlogImageBrowser((imageUrl) => {
+    blogField("blImage").value = imageUrl;
+    blogDirty = true;
+    showBlogImage();
+  });
 }
 
-
-//*********************************** Get STAGED Blogs For Update API Call **********************************
-
-/**
- * Fetches all staged blogs (name + ID only) so a CMS user can pick
- * one to update - calls displayStagedBlogs() per row, grouped by
- * BLOG_TYPE_LABELS.
- */
-
-  function getStagedBlogsForUpdate() {
-
-  const urlToFetch = `https://sh8girwnxg.execute-api.us-east-2.amazonaws.com/dev`;
-
-  getAuthToken().then(token => fetch(urlToFetch, { headers: { "Authorization": token } }))
-    .then(response => response.json())
-    .then(data => {
-
-      const blogArray = data.items || [];
-
-      if (blogArray.length === 0) {
-        document.getElementById("noStagedBlogsDiv").innerHTML = `...no staged blogs found`;
-        return;
-      }
-
-      const container = document.getElementById("listStagedBlogsDiv");
-      container.innerHTML = "";
-
-      let lastType = null;
-
-      for (let i = 0; i < blogArray.length; i++) {
-        const { title, blogID, blogType } = blogArray[i];
-
-        // Convert numeric blogType → friendly label
-        const typeLabel = BLOG_TYPE_LABELS[blogType] || "Other";
-
-        // Insert divider when the type changes
-        if (blogType !== lastType) {
-          const header = document.createElement("h2");
-          header.textContent = typeLabel;
-          header.className = "blog-type-divider";
-          container.appendChild(header);
-
-          lastType = blogType;
-        }
-
-        // Render the blog entry using your existing function
-        displayStagedBlogs(title, blogID, blogType);
-      }
-    })
-    .catch(err => {
-      document.getElementById("noStagedBlogsDiv").innerHTML = `...Ah, Houston, we've had a problem...`;
-      console.log("Something went wrong...: " + err);
-    });
+function removeBlogImage() {
+  blogField("blImage").value = BLOG_NO_IMAGE;
+  blogDirty = true;
+  showBlogImage();
+  blogField("blImageButton").focus();
 }
 
-
-//****************************** displayBlogs Helper Function ***************************
-
-/** Renders one blog's title as a link to blogEdit.html - called by
- * getBlogsForUpdate(). */
-
-function displayBlogs(title, blogID, blogType) {
-
-  // Title is already a clean string now — no need to parse
-  const cleanTitle = title;
-
-  let blogBody = document.getElementById("listBlogsDiv");
-  blogBody.innerHTML +=
-    `<table class="set-details-table-style">
-       <tr>
-         <td style="width:400px;font-size:20px">
-            <a href="blogEdit.html?blogID=${blogID}&blogType=${blogType}">
-              <strong>${cleanTitle}</strong>
-            </a>
-         </td>
-       </tr>
-     </table>`;
+/** Fills the image slot: the image (hidden when none or broken), its file name, and its buttons. */
+function showBlogImage() {
+  const url = blogField("blImage").value.trim();
+  const has = Boolean(url) && url !== BLOG_NO_IMAGE;
+  const img = blogField("blImagePreview");
+  blogField("blImageName").textContent = has ? decodeURIComponent(url.split("/").pop()) : "";
+  blogField("blImageName").title = has ? url : "";
+  blogField("blImageButton").textContent = has ? "Change" : "Choose or upload";
+  blogField("blImageRemove").hidden = !has;
+  img.onerror = () => { img.hidden = true; };
+  img.onload = () => { img.hidden = false; };
+  if (has) {
+    img.src = url;
+  } else {
+    img.hidden = true;
+    img.removeAttribute("src");
+  }
 }
 
+/************************************* Save and delete *************************************/
 
-//******************************* displayStagedBlogs Helper Function ************************************
-
-/** Renders one staged blog's title as a link to blogEdit.html -
- * called by getStagedBlogsForUpdate(). */
-
-function displayStagedBlogs(title, blogID, blogType) {
-
-    // Title is already a plain string now
-    const cleanTitle = title;
-
-    let blogBody = document.getElementById("listStagedBlogsDiv");
-
-    blogBody.innerHTML +=
-        `<table class="set-details-table-style">
-            <tr>
-                <td style="width:400px;font-size:20px">
-                    <a href="blogEdit.html?blogID=${blogID}&blogType=${blogType}">
-                        <strong>${cleanTitle}</strong>
-                    </a>
-                </td>
-            </tr>
-        </table>`;
-}
-
-
-//******************************* Fetch Blog by ID - Populates the CMS Form For Update **************************
-
-/**
- * Fetches one blog by ID (getBlogByID API), then hands it to
- * populateBlog() to fill in blogEdit.html's form.
- */
-function fetchBlogByID(id) {
-
-  if (!id) {
-    document.getElementById("errorDiv").innerHTML = "No blog ID provided.";
+/** Creates an entry (new page) or updates the loaded one (edit page); both return to the list. The browser has
+ *  checked the required fields; the body lives in TinyMCE, so it's checked here. */
+async function submitBlog() {
+  const editor = await tinyEditorReady;
+  if (!editor.getContent({ format: "text" }).trim()) {
+    await cmsAlert("The body is required.");
+    editor.focus();
     return;
   }
+  const value = (id) => blogField(id).value.trim();
+  const published = document.querySelector('input[name="blPublished"]:checked').value === "true";
+  const image = value("blImage") || BLOG_NO_IMAGE;
+  const editing = _blogBeingEdited;
+  const payload = editing
+    ? { blogID: editing.blogID, title: value("blTitle"), img: image, imgCap: value("blCaption"), postBody: editor.getContent(),
+      published, blogType: editing.blogType, time: editing.time }
+    : { published, title: value("blTitle"), imgName: image, imgCap: value("blCaption"), author: value("blAuthor"),
+      postBody: editor.getContent(), blogType: Number(document.querySelector('input[name="blogType"]:checked').value) };
 
-  const urlToFetch = `https://gcd40hir88.execute-api.us-east-2.amazonaws.com/dev?blogID=${id}`;
-
-  getAuthToken().then(token => fetch(urlToFetch, { headers: { "Authorization": token } }))
-    .then(response => response.json())
-    .then(data => {
-
-     // console.log("CHRISTIAN'S RAW BLOG-BY-ID RESPONSE:", data);
-
-      // New Lambda returns: { item: { ...fields... } }
-      const blog = data.item;
-
-      if (!blog) {
-        document.getElementById("errorDiv").innerHTML = "Blog not found.";
-        return;
-      }
-
-      // Pass the entire blog object to populateBlog()
-      populateBlog(blog);
-    })
-    .catch(err => {
-      console.log("Error fetching blog:", err);
-      document.getElementById("errorDiv").innerHTML = "Error loading blog.";
+  const status = blogField("blSaveStatus");
+  const button = blogField("cmsSubmitButton");
+  button.disabled = true;
+  status.textContent = "Saving…";
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(editing ? BLOG_UPDATE_URL : BLOG_CREATE_URL, {
+      method: editing ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json", "Authorization": token },
+      body: JSON.stringify(payload)
     });
+    const data = await response.json();
+    status.textContent = "";
+    if (!response.ok) {
+      await cmsAlert(data.error || data.message || "An unknown error occurred.");
+      return;
+    }
+    blogDirty = false;
+    await cmsAlert(editing ? "Entry updated." : "Entry saved.");
+    window.location.href = BLOG_LIST_URL;
+  } catch (error) {
+    console.log("Blog save error:", error);
+    status.textContent = "";
+    await cmsAlert("Network error saving the entry.");
+  } finally {
+    button.disabled = false;
+  }
 }
 
-//********************************** populateBlog Helper Function *********************************
+async function deleteBlog() {
+  if (!_blogBeingEdited) return;
+  if (!await cmsConfirm("Delete this entry? This cannot be undone.")) return;
 
-/**
- * Pre-populates blogEdit.html's form fields for a given blog - called
- * by fetchBlogByID(). Lambda returns a plain object, so fields are
- * read via dot notation directly, no JSON parsing needed.
- */
-  function populateBlog(blog) {
-
-  // Published dropdown
-  const statusOptions = document.getElementById("published");
-  statusOptions.innerHTML = `
-    <option value="true" ${blog.published ? "selected" : ""}>Live</option>
-    <option value="false" ${!blog.published ? "selected" : ""}>Staging</option>
-  `;
-
-  // Populate form fields
-  document.getElementById("title").value = blog.title;
-  document.getElementById("imgName").value = blog.img;
-  document.getElementById("imgCap").value = blog.imgCap;
-  document.getElementById("blogType").value = blog.blogType;
-  document.getElementById("time").value = blog.time;
-
-  // The fetch can beat tinymce.init(), so wait for the editor (cmsFormUI.js).
-  tinyEditorReady.then((editor) => editor.setContent(blog.postBody));
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(BLOG_DELETE_URL, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", "Authorization": token },
+      body: JSON.stringify({ blogID: _blogBeingEdited.blogID, blogType: _blogBeingEdited.blogType, time: _blogBeingEdited.time })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      await cmsAlert(data.error || data.message || "An unknown error occurred.");
+      return;
+    }
+    blogDirty = false;
+    await cmsAlert(data.message || "Entry deleted.");
+    window.location.href = BLOG_LIST_URL;
+  } catch (error) {
+    console.log("Blog delete error:", error);
+    await cmsAlert("Network error deleting the entry.");
+  }
 }

@@ -147,10 +147,9 @@ function openImageBrowser(targetFieldId, onSelect = null, directory = "img/cards
   });
 }
 
-/** The blog form's picker: a post's image field holds the image's full URL, not its file name. */
-function openBlogImageBrowser(targetFieldId) {
-  openImageBrowser(null, (fileName, imageUrl) => { document.getElementById(targetFieldId).value = imageUrl; },
-    "img/blog/", null, "Choose the post image");
+/** The Core Content form's picker: an entry stores the image's full URL, not its file name, so onSelect gets the URL. */
+function openBlogImageBrowser(onSelect) {
+  openImageBrowser(null, (fileName, imageUrl) => onSelect(imageUrl), "img/blog/", null, "Choose the header image");
 }
 
 /** Resets and shows the dialog for one use: choose (grid and upload) or uploadOnly (the Images page). */
