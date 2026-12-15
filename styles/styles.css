@@ -186,6 +186,7 @@ messing up the layout with white borders and scoll bars
   --color-white: #fff;
   --color-button: #256386;
   --color-red: #a83232;
+  --color-success: #2e7d32; /* medium green: the CMS's success messages */
   --color-content-bg: rgb(212, 233, 241);
   --color-masthead-text: rgb(252, 252, 245);
   --color-grey-dark: #444;
@@ -1727,15 +1728,25 @@ body:has(.cms-shell) {
   min-width: 0;
   font-size: 16px;
   overflow-wrap: anywhere;
+}
+
+/* A 44px target around the 18px box; the negative margins keep the row's spacing as it was */
+.dash-todo-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -13px -10px;
   cursor: pointer;
 }
 
 .dash-todo-check input {
-  flex: none;
   width: 18px;
   height: 18px;
   margin: 0;
   accent-color: var(--color-button);
+  cursor: pointer;
   translate: 0 3px;
 }
 
@@ -4962,6 +4973,10 @@ body:has(.site-footer) {
   font-weight: 700;
   font-size: 15px;
   padding: 12px 20px;
+}
+
+.cms-alert-success .cms-alert-header {
+  background-color: var(--color-success);
 }
 
 .cms-alert-message {

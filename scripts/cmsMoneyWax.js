@@ -467,7 +467,7 @@ async function finishMoneyWaxIntro(request, intro, message) {
   moneyWaxIntro.dirty = false;
   moneyWaxField("mwIntroDialog").close();
   renderMoneyWaxList();
-  await cmsAlert(message);
+  await cmsAlert(message, { success: true });
   // The redraw replaced the button that opened the dialog, so focus goes to its replacement.
   document.querySelector(`[data-intro-set="${CSS.escape(setID)}"]`)?.focus();
 }
@@ -540,7 +540,7 @@ async function submitMoneyWax(addAnother = false) {
       return;
     }
     status.textContent = "";
-    await cmsAlert(_moneyWaxBeingEdited ? "Updated. The site rebuilds in a few minutes." : "Saved. The site rebuilds in a few minutes.");
+    await cmsAlert(_moneyWaxBeingEdited ? "Updated. The site rebuilds in a few minutes." : "Saved. The site rebuilds in a few minutes.", { success: true });
     window.location.href = MONEY_WAX_LIST_URL;
   } catch (error) {
     console.log("Money Wax save error:", error);
@@ -578,7 +578,7 @@ async function deleteMoneyWax() {
     }
     moneyWaxDirty = false;
     clearCmsRailCounts();
-    await cmsAlert(data.message || "Item deleted.");
+    await cmsAlert(data.message || "Item deleted.", { success: true });
     window.location.href = MONEY_WAX_LIST_URL;
   } catch (error) {
     console.log("Money Wax delete error:", error);

@@ -203,7 +203,7 @@ async function deleteChecklistGroup(button, setName, insertSetName) {
     removeChecklistGroup(setName, insertSetName);
     renderChecklistList();
     clearCmsRailCounts();
-    await cmsAlert(data.message || "Checklist deleted.");
+    await cmsAlert(data.message || "Checklist deleted.", { success: true });
     focusChecklistOpenButton(setName);
   } catch (error) {
     console.log("Delete checklist error:", error);

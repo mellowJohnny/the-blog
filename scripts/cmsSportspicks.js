@@ -337,7 +337,7 @@ async function submitSportspick() {
     }
     sportspickDirty = false;
     if (!_sportspickBeingEdited) clearCmsRailCounts();
-    await cmsAlert(_sportspickBeingEdited ? "Figure updated." : "Figure saved.");
+    await cmsAlert(_sportspickBeingEdited ? "Figure updated." : "Figure saved.", { success: true });
     window.location.href = SPORTSPICK_LIST_URL;
   } catch (error) {
     console.log("Sportspicks save error:", error);
@@ -366,7 +366,7 @@ async function deleteSportspick() {
     }
     sportspickDirty = false;
     clearCmsRailCounts();
-    await cmsAlert(data.message || "Figure deleted.");
+    await cmsAlert(data.message || "Figure deleted.", { success: true });
     window.location.href = SPORTSPICK_LIST_URL;
   } catch (error) {
     console.log("Sportspicks delete error:", error);

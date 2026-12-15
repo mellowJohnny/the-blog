@@ -403,7 +403,7 @@ async function submitWaxPack() {
     }
     waxPackDirty = false;
     if (!_waxPackBeingEdited) clearCmsRailCounts();
-    await cmsAlert(_waxPackBeingEdited ? "Wax pack updated." : "Wax pack saved.");
+    await cmsAlert(_waxPackBeingEdited ? "Wax pack updated." : "Wax pack saved.", { success: true });
     window.location.href = WAX_PACK_LIST_URL;
   } catch (error) {
     console.log("Wax pack save error:", error);
@@ -432,7 +432,7 @@ async function deleteWaxPack() {
     }
     waxPackDirty = false;
     clearCmsRailCounts();
-    await cmsAlert(data.message || "Wax pack deleted.");
+    await cmsAlert(data.message || "Wax pack deleted.", { success: true });
     window.location.href = WAX_PACK_LIST_URL;
   } catch (error) {
     console.log("Wax pack delete error:", error);

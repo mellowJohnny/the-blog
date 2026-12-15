@@ -331,7 +331,7 @@ async function submitBlog() {
       return;
     }
     blogDirty = false;
-    await cmsAlert(editing ? "Entry updated." : "Entry saved.");
+    await cmsAlert(editing ? "Entry updated." : "Entry saved.", { success: true });
     window.location.href = BLOG_LIST_URL;
   } catch (error) {
     console.log("Blog save error:", error);
@@ -359,7 +359,7 @@ async function deleteBlog() {
       return;
     }
     blogDirty = false;
-    await cmsAlert(data.message || "Entry deleted.");
+    await cmsAlert(data.message || "Entry deleted.", { success: true });
     window.location.href = BLOG_LIST_URL;
   } catch (error) {
     console.log("Blog delete error:", error);

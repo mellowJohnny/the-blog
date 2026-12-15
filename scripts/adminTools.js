@@ -536,5 +536,5 @@ async function deleteSelectedChecklists() {
   const summary = `Deleted ${deleted.length} checklist${deleted.length === 1 ? "" : "s"}.`;
   await cmsAlert(failed.length
     ? `${summary} ${failed.length} failed and ${failed.length === 1 ? "is" : "are"} still listed, safe to retry: ${failed.join("; ")}`
-    : summary);
+    : summary, { success: !failed.length });
 }

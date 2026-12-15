@@ -81,8 +81,11 @@ function todoItemHtml(todo, open) {
     ? `<button type="button" class="dash-todo-handle" aria-label="Move: ${text}" aria-describedby="todoMoveHint">${TODO_HANDLE_SVG}</button>`
     : "";
   const doneOn = open ? "" : ` <span class="dash-todo-when">${escapeHtml(dashShortDate(todo.doneAt))}</span>`;
+  // Only the checkbox (in a 44px label) ticks the item; its text stays selectable and names it.
+  const textId = `todo-text-${escapeHtml(todo.id)}`;
   return `<li class="dash-todo-item" data-id="${escapeHtml(todo.id)}">${handle}` +
-    `<label class="dash-todo-check"><input type="checkbox"${open ? "" : " checked"}><span>${text}</span>${doneOn}</label>` +
+    `<div class="dash-todo-check"><label class="dash-todo-box"><input type="checkbox" aria-labelledby="${textId}"${open ? "" : " checked"}></label>` +
+    `<span id="${textId}">${text}</span>${doneOn}</div>` +
     `<button type="button" class="cms-link-btn cms-link-danger dash-todo-delete" aria-label="Delete: ${text}">Delete</button></li>`;
 }
 

@@ -296,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
       // SUCCESS: Lambda decides the message
       // Lambda always returns: { message: "..." }
       clearCmsRailCounts();
-      await cmsAlert(data.message || "Success, but no message returned from server.");
+      await cmsAlert(data.message || "Success, but no message returned from server.", { success: true });
       window.location.href = "/cms/pickCardSet.html";
     })
     .catch(async error => {
@@ -393,7 +393,7 @@ async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, autho
 
       // A status change moves a set between live and draft, which can change the Checklists count
       if (response.ok) clearCmsRailCounts();
-      await cmsAlert(message);
+      await cmsAlert(message, { success: response.ok });
 
       // Only leave the page once the update is confirmed successful
       if (response.ok) {

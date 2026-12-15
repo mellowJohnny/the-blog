@@ -1225,10 +1225,10 @@ document.addEventListener("click", (event) => {
 
 // --------------- Cookie! --------------------------
 
-// cmsAlert(message) - styled alert() replacement used across the CMS.
-// Returns a Promise resolved on dismiss (callers `await` it) since it
-// can't block synchronously like real alert(). See cmsConfirm() below.
-function cmsAlert(message) {
+// cmsAlert(message, { success }) - styled alert() replacement used across the CMS; success: true
+// (a completed save, update or delete) turns the header green. Returns a Promise resolved on
+// dismiss (callers `await` it) since it can't block like real alert(). See cmsConfirm() below.
+function cmsAlert(message, { success = false } = {}) {
   return new Promise((resolve) => {
     let overlay = document.getElementById("cmsAlertOverlay");
 
@@ -1249,6 +1249,7 @@ function cmsAlert(message) {
     const messageEl = document.getElementById("cmsAlertMessage");
     const okBtn = document.getElementById("cmsAlertOkBtn");
     messageEl.textContent = message;
+    overlay.querySelector(".cms-alert-content").classList.toggle("cms-alert-success", success);
     overlay.style.display = "flex";
     okBtn.focus();
 
