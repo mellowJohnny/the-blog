@@ -1199,7 +1199,7 @@ body:has(.cms-mast-table) > :not(:has(.cms-mast-table, .nav-container), .rink-ru
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 24px;
+  padding: 4px 24px;
   background-color: var(--color-masthead-bg);
 }
 
@@ -1212,11 +1212,11 @@ body:has(.cms-mast-table) > :not(:has(.cms-mast-table, .nav-container), .rink-ru
   display: flex;
 }
 
-/* 50px tall plus the bar's 10px padding top and bottom: a 70px bar */
+/* 62px tall plus the bar's 4px padding top and bottom: a 70px bar */
 .cms-bar-name img {
   display: block;
   width: auto;
-  height: 50px;
+  height: 62px;
 }
 
 .cms-bar-links {
