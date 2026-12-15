@@ -1,5 +1,5 @@
 /** Money Wax CMS (cards and sets worth money, shown on whatsItWorth.html): pickMoneyWax.html (the list),
- *  newMoneyWax.html (add) and moneyWaxEdit.html (update/delete). Both forms are static HTML in their page. */
+ *  newMoneyWax.html (add), moneyWaxEdit.html (update/delete) and moneyWaxSet.html (a set's intro). */
 
 const MONEY_WAX_SAVE_URL = "https://8ul66e5wm0.execute-api.us-east-2.amazonaws.com/prod"; // saveMoneyWax API
 const MONEY_WAX_DELETE_URL = "https://gznof2yl2b.execute-api.us-east-2.amazonaws.com/prod"; // deleteMoneyWax API
@@ -31,10 +31,11 @@ function moneyWaxSeason(year) {
 
 /************************************* Loading *************************************/
 
-/** Every item, or null if the request fails. no-store: the public endpoint is browser-cached for 30 minutes. */
-async function loadMoneyWax() {
+/** Every item (with each set's intro record too when asked), or null if the request fails.
+ *  no-store: the public endpoint is browser-cached for 30 minutes. */
+async function loadMoneyWax(withIntros = false) {
   try {
-    const response = await fetch(MONEY_WAX_GET_URL, { cache: "no-store" });
+    const response = await fetch(withIntros ? `${MONEY_WAX_GET_URL}?intros=1` : MONEY_WAX_GET_URL, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   } catch (error) {
@@ -60,16 +61,19 @@ async function loadMoneyWaxSets() {
 
 async function initMoneyWaxList() {
   const status = moneyWaxField("moneyWaxListStatus");
-  const [items, sets] = await Promise.all([loadMoneyWax(), loadMoneyWaxSets()]);
-  if (!items) {
+  const [records, sets] = await Promise.all([loadMoneyWax(true), loadMoneyWaxSets()]);
+  if (!records) {
     status.textContent = "Could not load the Money Wax list. Reload the page to try again.";
     return;
   }
+  const items = records.filter((item) => !worthIsSetIntro(item));
+  const intros = new Map(records.filter(worthIsSetIntro).map((record) => [record.setID, record.intro]));
   setCmsRailCount("moneyWax", items.length);
 
-  // One group per set, oldest season first, as the public page orders them; a set that isn't live is listed last.
+  // One group per set (one with only an intro too), oldest season first, as the public page orders them;
+  // a set that isn't live is listed last.
   const setsById = new Map(sets.map((set) => [set.setID, set]));
-  const bySet = new Map();
+  const bySet = new Map([...intros.keys()].map((setID) => [setID, []]));
   items.forEach((item) => {
     if (!bySet.has(item.setID)) bySet.set(item.setID, []);
     bySet.get(item.setID).push(item);
@@ -77,7 +81,7 @@ async function initMoneyWaxList() {
   moneyWaxList.groups = [...bySet].map(([setID, entries]) => {
     const set = setsById.get(setID);
     return { setID, live: Boolean(set), year: set?.year, season: moneyWaxSeason(set?.year),
-      setName: set?.setName || `Set ${setID} (not live)`, entries: sortMoneyWax(entries) };
+      setName: set?.setName || `Set ${setID} (not live)`, entries: sortMoneyWax(entries), intro: intros.get(setID) || "" };
   }).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.setName.localeCompare(b.setName));
 
   const seasonSelect = moneyWaxField("moneyWaxSeason");
@@ -109,7 +113,8 @@ function setMoneyWaxFilter(key, value) {
   renderMoneyWaxList();
 }
 
-/** The groups and entries the filters leave; a set-name match keeps all of that set's entries. */
+/** The groups and entries the filters leave; a set-name match keeps all of that set's entries.
+ *  A set with only an intro shows until a search or the no-image filter narrows the list. */
 function moneyWaxFilteredGroups() {
   const { q, season, noImage } = moneyWaxList.filters;
   const query = q.trim().toLowerCase().replace(/^#/, "");
@@ -118,7 +123,7 @@ function moneyWaxFilteredGroups() {
     const entries = group.entries.filter((item) => (!noImage || !item.image) && (!query || setMatches ||
       `${item.cardNumber || ""} ${item.title}`.toLowerCase().includes(query)));
     return { ...group, entries };
-  }).filter((group) => group.entries.length);
+  }).filter((group) => group.entries.length || (!query && !noImage && group.intro));
 }
 
 function renderMoneyWaxList() {
@@ -137,15 +142,19 @@ function renderMoneyWaxList() {
 function moneyWaxSetHtml(group, filtering) {
   const open = filtering || !moneyWaxList.closed.has(group.setID);
   const count = `${group.entries.length} ${group.entries.length === 1 ? "entry" : "entries"}`;
+  const id = encodeURIComponent(group.setID);
   const add = group.live
-    ? `<a class="cms-group-add" href="newMoneyWax.html?setID=${encodeURIComponent(group.setID)}">+ Add to this set</a>` : "";
+    ? `<a class="cms-group-add" href="newMoneyWax.html?setID=${id}">+ Add to this set</a>` +
+      `<a class="cms-group-add" href="moneyWaxSet.html?setID=${id}">${group.intro ? "Edit set intro" : "+ Add set intro"}</a>` : "";
+  const table = group.entries.length
+    ? `<table class="cms-list-table cms-list-table-mw"><caption class="visually-hidden">Entries in ${escapeHtml(group.setName)}</caption>` +
+      `<thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Entry</th>` +
+      `<th scope="col" class="cms-num">Ungraded</th><th scope="col" class="cms-num">PSA 9+</th><th scope="col">Updated</th></tr></thead>` +
+      `<tbody>${group.entries.map(moneyWaxRowHtml).join("")}</tbody></table>`
+    : `<p class="cms-muted">No entries yet, so the set isn't on What's It Worth? until one is added.</p>`;
   return `<details class="cms-group" data-set-id="${escapeHtml(group.setID)}"${open ? " open" : ""}>` +
     `<summary><span class="cms-group-name">${escapeHtml(group.setName)}</span> <span class="cms-list-sub">${count}</span></summary>` +
-    `<div class="cms-group-body">${add}` +
-    `<table class="cms-list-table cms-list-table-mw"><caption class="visually-hidden">Entries in ${escapeHtml(group.setName)}</caption>` +
-    `<thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Entry</th>` +
-    `<th scope="col" class="cms-num">Ungraded</th><th scope="col" class="cms-num">PSA 9+</th><th scope="col">Updated</th></tr></thead>` +
-    `<tbody>${group.entries.map(moneyWaxRowHtml).join("")}</tbody></table></div></details>`;
+    `<div class="cms-group-body">${add}${table}</div></details>`;
 }
 
 /** One entry's row; its thumb has empty alt text, as the entry's name sits beside it. */
@@ -311,6 +320,124 @@ function updateMoneyWaxPreview() {
   const card = { cardNumber: values.cardNumber, title: values.title || "Title appears here…", notes: values.notes,
     image: values.image, ungradedLow, ungradedHigh, gradedLow, gradedHigh, updatedAt: new Date().toISOString() };
   moneyWaxField("mwPreview").innerHTML = worthItemHtml(card, 0);
+}
+
+/************************************* A set's intro (moneyWaxSet.html) *************************************/
+
+// The set whose intro is open: { set, record } (record is null until an intro is saved).
+let moneyWaxSetBeingEdited = null;
+
+async function initMoneyWaxSetPage() {
+  const setID = new URLSearchParams(document.location.search).get("setID");
+  const [records, sets] = await Promise.all([loadMoneyWax(true), loadMoneyWaxSets()]);
+  const set = sets.find((entry) => entry.setID === setID);
+  if (!records || !set) {
+    moneyWaxField("errorDiv").textContent = !records ? "Could not load the Money Wax list. Reload the page to try again."
+      : "Couldn't find that set. Intros are for live sets with a review page.";
+    moneyWaxField("mwsHeading").textContent = "Not found";
+    moneyWaxField("mwsCrumbSet").textContent = "Not found";
+    moneyWaxField("moneyWaxSetForm").hidden = true;
+    return;
+  }
+  const record = records.find((item) => item.setID === setID && worthIsSetIntro(item)) || null;
+  moneyWaxSetBeingEdited = { set, record };
+
+  document.title = `cardStack cms - ${set.setName} intro`;
+  moneyWaxField("mwsHeading").textContent = set.setName;
+  moneyWaxField("mwsCrumbSet").textContent = set.setName;
+  moneyWaxField("mwsPreviewLink").href = worthSeasonPath(set.year, moneyWaxSeason);
+  moneyWaxField("mwsDeleteCard").hidden = !record;
+  if (record?.updatedAt) {
+    moneyWaxField("mwsLastUpdated").textContent = `Last updated ${formatWorthDate(record.updatedAt)}. Saving starts a site build.`;
+  }
+  const box = moneyWaxField("mwsIntro");
+  box.value = record?.intro || "";
+  autosizeTextarea(box);
+
+  const form = moneyWaxField("moneyWaxSetForm");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitMoneyWaxSet();
+  });
+  box.addEventListener("input", () => {
+    moneyWaxDirty = true;
+    autosizeTextarea(box);
+    updateMoneyWaxSetPreview();
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (moneyWaxDirty) event.preventDefault();
+  });
+  updateMoneyWaxSetPreview();
+}
+
+/** "On the page": the set's heading and intro through the public page's own worthSetHtml(). The season page
+ *  drops the year from the heading, as stripYearFromSetName() (wax.js) does. */
+function updateMoneyWaxSetPreview() {
+  const { set } = moneyWaxSetBeingEdited;
+  const label = (entry) => entry.setName.replace(/^\d{4}(-\d{2,4})?\s+/, "");
+  const intro = moneyWaxField("mwsIntro").value || "The intro appears here…";
+  moneyWaxField("mwsPreview").innerHTML = worthSetHtml(set, [], label, () => 0, intro);
+}
+
+async function submitMoneyWaxSet() {
+  const status = moneyWaxField("mwsSaveStatus");
+  const box = moneyWaxField("mwsIntro");
+  if (!box.value.trim()) {
+    status.textContent = "Write the intro first, or use Delete intro to remove it.";
+    box.focus();
+    return;
+  }
+  const button = moneyWaxField("cmsSubmitButton");
+  button.disabled = true;
+  status.textContent = "Saving…";
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(MONEY_WAX_SAVE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": token },
+      body: JSON.stringify({ setID: moneyWaxSetBeingEdited.set.setID, itemKey: WORTH_SET_KEY, intro: box.value })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      status.textContent = "";
+      await cmsAlert(data.error || "An unknown error occurred.");
+      return;
+    }
+    moneyWaxDirty = false;
+    status.textContent = "";
+    await cmsAlert("Saved. The site rebuilds in a few minutes.");
+    window.location.href = MONEY_WAX_LIST_URL;
+  } catch (error) {
+    console.log("Money Wax intro save error:", error);
+    status.textContent = "";
+    await cmsAlert("Network error saving the intro.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteMoneyWaxSetIntro() {
+  if (!moneyWaxSetBeingEdited?.record) return;
+  if (!await cmsConfirm("Delete this set's intro from What's It Worth? Its cards stay. This cannot be undone.")) return;
+  try {
+    const token = await getAuthToken();
+    const response = await fetch(MONEY_WAX_DELETE_URL, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", "Authorization": token },
+      body: JSON.stringify({ setID: moneyWaxSetBeingEdited.set.setID, itemKey: WORTH_SET_KEY })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      await cmsAlert(data.error || "An unknown error occurred.");
+      return;
+    }
+    moneyWaxDirty = false;
+    await cmsAlert("Intro deleted. The site rebuilds in a few minutes.");
+    window.location.href = MONEY_WAX_LIST_URL;
+  } catch (error) {
+    console.log("Money Wax intro delete error:", error);
+    await cmsAlert("Network error deleting the intro.");
+  }
 }
 
 /************************************* Image *************************************/

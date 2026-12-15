@@ -12,7 +12,7 @@ const CMS_RAIL = [
     { label: "Checklists", href: "/cms/checklists.html", pages: ["checklists", "uploadChecklist"], count: "checklists" },
     { label: "Wax Packs", href: "/cms/pickWaxPack.html", pages: ["pickWaxPack", "waxPackEdit", "newWaxPack"], count: "waxPacks" },
     { label: "Figures", href: "/cms/pickSportspick.html", pages: ["pickSportspick", "sportspickEdit", "newSportspick"], count: "figures" },
-    { label: "Money Wax", href: "/cms/pickMoneyWax.html", pages: ["pickMoneyWax", "moneyWaxEdit", "newMoneyWax"], count: "moneyWax" },
+    { label: "Money Wax", href: "/cms/pickMoneyWax.html", pages: ["pickMoneyWax", "moneyWaxEdit", "newMoneyWax", "moneyWaxSet"], count: "moneyWax" },
     { label: "Core Content", href: "/cms/pickBlog.html", pages: ["pickBlog", "blogEdit", "createBlogPost"] }
   ] },
   { heading: "Media", items: [

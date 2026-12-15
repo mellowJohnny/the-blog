@@ -1,6 +1,6 @@
 /*
  *  saveMoneyWax Lambda Function - creates or edits one MoneyWax item, a card or a whole set (cms/newMoneyWax.html,
- *  cms/moneyWaxEdit.html). Source of truth is this repo - don't edit it only in the AWS Console.
+ *  cms/moneyWaxEdit.html), or a set's intro (cms/moneyWaxSet.html). Source of truth is this repo - don't edit it only in the AWS Console.
  */
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -17,6 +17,9 @@ const CORS_HEADERS = {
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SET_ID_PATTERN = /^[a-z0-9]{1,30}$/;
 const MAX_PRICE = 1000000;
+// A set's intro (What's It Worth?'s text under the set's heading) is its own item under this reserved key.
+const SET_KEY = "_set";
+const MAX_INTRO = 2000;
 
 const reply = (statusCode, body) => ({ statusCode, headers: CORS_HEADERS, body: JSON.stringify(body) });
 
@@ -40,9 +43,18 @@ function rangeProblem(low, high, label) {
   return "";
 }
 
+// A set's intro: plain text, paragraphs split by blank lines. Created or replaced, so isEdit stays false.
+function parseSetIntro(body, setID) {
+  const intro = typeof body.intro === "string" ? body.intro.replace(/\r\n?/g, "\n").trim() : "";
+  if (!SET_ID_PATTERN.test(setID)) return { problem: "setID is invalid" };
+  if (!intro || intro.length > MAX_INTRO) return { problem: `intro is required (up to ${MAX_INTRO} characters)` };
+  return { item: { setID, itemKey: SET_KEY, intro }, isEdit: false, isIntro: true };
+}
+
 // { problem } or { item } (without updatedAt). Exported so the rules can be run locally.
 export function parseMoneyWax(body) {
   const setID = typeof body.setID === "string" ? body.setID.trim() : "";
+  if (body.itemKey === SET_KEY) return parseSetIntro(body, setID);
   const title = text(body.title, 100);
   const cardNumber = body.cardNumber ? text(body.cardNumber, 20) : "";
   const notes = body.notes ? text(body.notes, 200) : "";
@@ -84,11 +96,12 @@ export const handler = async (event) => {
     if (parsed.problem) return reply(400, { error: parsed.problem });
     isEdit = parsed.isEdit;
 
-    // A create must not overwrite another item; an edit must not invent one. updatedAt is the page's "Updated On" date.
+    // A create must not overwrite another item; an edit must not invent one; an intro is simply written.
+    // updatedAt is the page's "Updated On" date.
     await ddb.send(new PutCommand({
       TableName: "MoneyWax",
       Item: { ...parsed.item, updatedAt: new Date().toISOString() },
-      ConditionExpression: isEdit ? "attribute_exists(itemKey)" : "attribute_not_exists(itemKey)"
+      ...(parsed.isIntro ? {} : { ConditionExpression: isEdit ? "attribute_exists(itemKey)" : "attribute_not_exists(itemKey)" })
     }));
 
     return reply(200, { message: "Item saved.", setID: parsed.item.setID, itemKey: parsed.item.itemKey });

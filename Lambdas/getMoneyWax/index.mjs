@@ -16,7 +16,10 @@ const HEADERS = {
   "Cache-Control": "public, max-age=1800"
 };
 
-export const handler = async () => {
+// A set's intro is stored as its own item under this reserved key (saveMoneyWax can't make it from a title).
+const SET_KEY = "_set";
+
+export const handler = async (event) => {
   try {
     const items = [];
     let lastKey;
@@ -28,9 +31,12 @@ export const handler = async () => {
       lastKey = data.LastEvaluatedKey;
     } while (lastKey);
 
-    items.sort((a, b) => a.setID.localeCompare(b.setID) || a.itemKey.localeCompare(b.itemKey));
+    // Set intros only with ?intros=1 (the site build and the CMS), so every other reader gets just the entries.
+    const withIntros = event?.queryStringParameters?.intros === "1";
+    const listed = withIntros ? items : items.filter((item) => item.itemKey !== SET_KEY);
+    listed.sort((a, b) => a.setID.localeCompare(b.setID) || a.itemKey.localeCompare(b.itemKey));
 
-    return { statusCode: 200, headers: HEADERS, body: JSON.stringify(items) };
+    return { statusCode: 200, headers: HEADERS, body: JSON.stringify(listed) };
   } catch (err) {
     console.error("Error in getMoneyWax:", err);
     return { statusCode: 500, headers: HEADERS, body: JSON.stringify({ error: "Failed to fetch the Money Wax list" }) };

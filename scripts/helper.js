@@ -672,21 +672,38 @@ function worthItemHtml(card, index) {
     `<h3 class="worth-item-name">${escapeHtml(name)}</h3><dl class="worth-details">${details}</dl></div></li>`;
 }
 
-// One set: its h2 (name, linked to its review), then its entries. nextIndex() counts images across the page.
-function worthSetHtml(set, cards, setLabel, nextIndex) {
+// A set's intro is a MoneyWax item under this reserved key, holding plain text (getMoneyWax?intros=1 includes it).
+const WORTH_SET_KEY = "_set";
+
+function worthIsSetIntro(item) {
+  return item.itemKey === WORTH_SET_KEY;
+}
+
+// An intro's plain text as paragraphs: a blank line starts a new one, a single line break stays a <br>.
+function worthIntroHtml(text) {
+  const paragraphs = String(text || "").replace(/\r\n?/g, "\n").trim().split(/\n\s*\n/).filter(Boolean);
+  if (!paragraphs.length) return "";
+  return `<div class="worth-set-intro">${paragraphs.map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+}
+
+// One set: its h2 (name, linked to its review), its intro, then its entries. nextIndex() counts images across the page.
+function worthSetHtml(set, cards, setLabel, nextIndex, intro = "") {
   return `<h2 class="worth-set-name"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(setLabel(set))}</a></h2>` +
+    worthIntroHtml(intro) +
     `<ul class="worth-items">${sortMoneyWax(cards).map((card) => worthItemHtml(card, nextIndex())).join("")}</ul>`;
 }
 
-// The sets with listed items (live, with a slug), oldest season first then A to Z, each with its items.
+// The sets with listed items (live, with a slug), oldest season first then A to Z, each with its items and intro.
+// A set needs at least one entry to be listed; an intro alone doesn't list it.
 function worthListedSets(cards, sets) {
   const setsById = new Map(sets.filter((set) => set.seoURLSlug).map((set) => [set.setID, set]));
+  const intros = new Map(cards.filter(worthIsSetIntro).map((card) => [card.setID, card.intro]));
   const bySet = new Map();
-  cards.filter((card) => setsById.has(card.setID)).forEach((card) => {
+  cards.filter((card) => !worthIsSetIntro(card) && setsById.has(card.setID)).forEach((card) => {
     if (!bySet.has(card.setID)) bySet.set(card.setID, []);
     bySet.get(card.setID).push(card);
   });
-  return [...bySet].map(([id, items]) => ({ set: setsById.get(id), items }))
+  return [...bySet].map(([id, items]) => ({ set: setsById.get(id), items, intro: intros.get(id) || "" }))
     .sort((a, b) => a.set.year - b.set.year || a.set.setName.localeCompare(b.set.setName));
 }
 
@@ -702,13 +719,13 @@ function worthSeasonPath(year, seasonLabel) {
   return `${WORTH_SEASON_BASE}${seasonLabel(year)}/`;
 }
 
-// One season's list: per set an h2, then its entries (the page's h1 names the season).
+// One season's list: per set an h2, its intro, then its entries (the page's h1 names the season).
 function worthPageHtml(cards, sets, year, setLabel = (set) => set.setName) {
   const listed = worthListedSets(cards, sets).filter(({ set }) => set.year === year);
   if (!listed.length) return `<p class="worth-empty">Nothing listed yet. Check back soon.</p>`;
   let shown = 0;
   const nextIndex = () => shown++;
-  return listed.map(({ set, items }) => worthSetHtml(set, items, setLabel, nextIndex)).join("");
+  return listed.map(({ set, items, intro }) => worthSetHtml(set, items, setLabel, nextIndex, intro)).join("");
 }
 
 // The Set-O-Matic year picker (yearPickerHtml()'s markup), one pill per season with items. Its own cells,

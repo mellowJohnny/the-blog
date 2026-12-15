@@ -2921,6 +2921,16 @@ body:has(.cms-shell) {
   padding-block: 0;
 }
 
+/* A set intro's preview (cms/moneyWaxSet.html): the public heading and intro, without the list's page padding */
+.cms-card .cms-mws-preview {
+  margin: 0; /* the list's auto margins would shrink and centre it inside the card's grid */
+  padding: 0;
+}
+
+.cms-mws-preview .worth-set-name {
+  margin-top: 0;
+}
+
 /* Wax Packs list (cms/pickWaxPack.html): front and back thumbs side by side, and a small tag for a gap */
 .cms-list-table-wp thead th:nth-child(1) { width: 92px; }
 .cms-list-table-wp thead th:nth-child(2) { width: auto; }
@@ -7894,6 +7904,14 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 /* Each set's h2 (a season page's h1 names the season): no divider, as its link is already underlined. */
 .worth-set-name {
   margin: 28px 0 8px;
+}
+
+/* A set's intro, between its h2 and its entries: body text, per the style guide's type scale */
+.worth-set-intro p {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: var(--color-text);
+  text-wrap: pretty; /* avoids a lone word on a paragraph's last line */
 }
 
 .worth-items {

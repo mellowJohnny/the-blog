@@ -39,8 +39,9 @@ import { fileURLToPath } from "node:url";
 
 const SITE_ORIGIN = "https://www.junkwaxhockey.com";
 const SETS_URL = "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod";
-// getMoneyWax (Lambdas/getMoneyWax/): every MoneyWax item (card or set), pre-rendered into whatsItWorth.html.
-const MONEY_WAX_URL = "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod";
+// getMoneyWax (Lambdas/getMoneyWax/): every MoneyWax item (card or set), plus each set's intro (?intros=1),
+// pre-rendered into whatsItWorth.html.
+const MONEY_WAX_URL = "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod?intros=1";
 // Dark-deployed behind the CMS login, so not in STATIC_PAGES (the sitemap). At launch: "whatsItWorth.html", sitemap entries
 // for it and each season page, and WORTH_SEASON_BASE in scripts/helper.js becomes "/whats-it-worth/".
 const WORTH_PAGE_FILE = "cms/whatsItWorth.html";
@@ -310,7 +311,7 @@ function loadBrowserFunctions(categoryRanges) {
   ].join("\n"), context);
   for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "yearPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
     "renderChecklistGroups", "checklistFilterAvailability", "worthPageHtml", "worthPickerHtml", "worthSeasons", "worthListedSets",
-    "worthSeasonPath", "browseSeasonLabel", "stripYearFromSetName"]) {
+    "worthSeasonPath", "worthIsSetIntro", "browseSeasonLabel", "stripYearFromSetName"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
   return context;
@@ -364,7 +365,7 @@ function buildBrowsePage(file, sets, columnHtml) {
 // review page; any other is left out.
 function buildWorthPage(file, sets, cards, browser, warnings) {
   const reviewed = new Set(sets.map((set) => set.setID));
-  cards.filter((card) => !reviewed.has(card.setID))
+  cards.filter((card) => !reviewed.has(card.setID) && !browser.worthIsSetIntro(card))
     .forEach((card) => warnings.push(`What's It Worth: "${card.title}" left out (set ${card.setID} has no review page)`));
   const page = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
   const seasons = browser.worthSeasons(cards, sets);
