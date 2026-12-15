@@ -119,8 +119,12 @@
               <ul class="dash-checks">
                 <li class="dash-check">
                   <div class="dash-check-text">
-                    <h3>Broken images</h3>
+                    <h3 id="imageCheckName">Broken images</h3>
                     <p id="imageCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                    <div id="imageCheckRun" class="dash-check-run" hidden>
+                      <progress id="imageCheckProgress" class="dash-check-progress" aria-labelledby="imageCheckName"></progress>
+                      <span id="imageCheckCount" class="dash-check-count"></span>
+                    </div>
                   </div>
                   <button type="button" id="imageCheckBtn" class="input-button btn-secondary" onclick="runDashboardCheck('image')">Run</button>
                   <details id="imageCheckDetail" class="dash-check-detail" hidden>
@@ -136,8 +140,12 @@
 
                 <li class="dash-check">
                   <div class="dash-check-text">
-                    <h3>Image alt text &amp; sizes</h3>
+                    <h3 id="altCheckName">Image alt text &amp; sizes</h3>
                     <p id="altCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                    <div id="altCheckRun" class="dash-check-run" hidden>
+                      <progress id="altCheckProgress" class="dash-check-progress" aria-labelledby="altCheckName"></progress>
+                      <span id="altCheckCount" class="dash-check-count"></span>
+                    </div>
                   </div>
                   <button type="button" id="altCheckBtn" class="input-button btn-secondary" onclick="runDashboardCheck('alt')">Run</button>
                   <details id="altCheckDetail" class="dash-check-detail" hidden>
@@ -154,8 +162,12 @@
 
                 <li class="dash-check">
                   <div class="dash-check-text">
-                    <h3>Review pages deployed</h3>
+                    <h3 id="pagesCheckName">Review pages deployed</h3>
                     <p id="pagesCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                    <div id="pagesCheckRun" class="dash-check-run" hidden>
+                      <progress id="pagesCheckProgress" class="dash-check-progress" aria-labelledby="pagesCheckName"></progress>
+                      <span id="pagesCheckCount" class="dash-check-count"></span>
+                    </div>
                   </div>
                   <button type="button" id="reviewPagesBtn" class="input-button btn-secondary" onclick="runDashboardCheck('pages')">Run</button>
                   <details id="pagesCheckDetail" class="dash-check-detail" hidden>
@@ -173,8 +185,12 @@
 
                 <li class="dash-check">
                   <div class="dash-check-text">
-                    <h3>Checklist integrity</h3>
+                    <h3 id="checklistCheckName">Checklist integrity</h3>
                     <p id="checklistCheckSummary" class="dash-check-summary" role="status">Not run yet</p>
+                    <div id="checklistCheckRun" class="dash-check-run" hidden>
+                      <progress id="checklistCheckProgress" class="dash-check-progress" aria-labelledby="checklistCheckName"></progress>
+                      <span id="checklistCheckCount" class="dash-check-count"></span>
+                    </div>
                   </div>
                   <button type="button" id="checklistCheckBtn" class="input-button btn-secondary" onclick="runDashboardCheck('checklist')">Run</button>
                   <details id="checklistCheckDetail" class="dash-check-detail" hidden>

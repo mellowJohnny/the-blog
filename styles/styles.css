@@ -1528,6 +1528,31 @@ body:has(.cms-shell) {
   color: var(--color-byline);
 }
 
+/* A running check's bar and count, in place of its summary line */
+.dash-check-run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dash-check-run[hidden] {
+  display: none; /* display: flex above would otherwise beat the hidden attribute */
+}
+
+/* The browser's own bar in the button colour; only accent-color and width, so its native look stays */
+.dash-check-progress {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-button);
+}
+
+.dash-check-count {
+  font-size: 14px;
+  color: var(--color-byline);
+  font-variant-numeric: tabular-nums; /* equal-width digits, so the count doesn't jiggle as it climbs */
+}
+
 .dash-ok,
 .dash-bad {
   font-weight: 600;

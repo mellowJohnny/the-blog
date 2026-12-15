@@ -109,12 +109,38 @@ function reportCheckResult(key, problems) {
   paintCheckSummary(key, entry);
 }
 
+// While a check runs its bar replaces the summary on screen; the summary stays the live region,
+// so screen readers hear "Running" and then the result, not every count.
+function startCheckProgress(key) {
+  const summary = document.getElementById(`${key}CheckSummary`);
+  summary.classList.add("visually-hidden");
+  summary.textContent = "Running";
+  document.getElementById(`${key}CheckProgress`).removeAttribute("value"); // no value: the moving bar
+  document.getElementById(`${key}CheckCount`).textContent = "";
+  document.getElementById(`${key}CheckRun`).hidden = false;
+}
+
+// Called by adminTools.js as a check advances, e.g. (key, 40, 212, "images").
+function setCheckProgress(key, done, total, noun) {
+  const bar = document.getElementById(`${key}CheckProgress`);
+  bar.max = Math.max(total, 1);
+  bar.value = Math.min(done, total);
+  document.getElementById(`${key}CheckCount`).textContent = `${done} of ${total} ${noun}`;
+}
+
+function endCheckProgress(key) {
+  document.getElementById(`${key}CheckRun`).hidden = true;
+  document.getElementById(`${key}CheckSummary`).classList.remove("visually-hidden");
+}
+
 async function runDashboardCheck(key) {
   const btn = document.getElementById(HEALTH_CHECKS[key].btn);
   btn.textContent = "Running…";
+  startCheckProgress(key);
   try {
     await HEALTH_CHECKS[key].run(); // the check disables and re-enables its own button
   } finally {
+    endCheckProgress(key);
     btn.textContent = "Run";
   }
 }
@@ -122,12 +148,15 @@ async function runDashboardCheck(key) {
 // Runs the four checks one after another, so they don't compete for the same public endpoints.
 async function runAllHealthChecks() {
   const btn = document.getElementById("runAllChecksBtn");
+  const keys = Object.keys(HEALTH_CHECKS);
   btn.disabled = true;
   try {
-    for (const key of Object.keys(HEALTH_CHECKS)) {
+    for (const [i, key] of keys.entries()) {
+      btn.textContent = `Running ${i + 1} of ${keys.length}…`;
       await runDashboardCheck(key);
     }
   } finally {
+    btn.textContent = "Run all checks";
     btn.disabled = false;
   }
 }

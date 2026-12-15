@@ -7,6 +7,11 @@ function reportCheck(key, problems) {
   if (typeof reportCheckResult === "function") reportCheckResult(key, problems);
 }
 
+// Moves the row's progress bar: done of total, e.g. "40 of 212 images".
+function progressCheck(key, done, total, noun) {
+  if (typeof setCheckProgress === "function") setCheckProgress(key, done, total, noun);
+}
+
 const GET_BLOGS_URL = "https://qeb63ean2e.execute-api.us-east-2.amazonaws.com/dev";
 const GET_CARD_SETS_BY_YEAR_URL = "https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev";
 const SEARCH_PLAYER_NAME_URL = "https://evlsyozjb0.execute-api.us-east-2.amazonaws.com/dev";
@@ -48,8 +53,8 @@ function hasRealImageFilename(url) {
 // possibility given how many calls this makes (see ARCHITECTURE.md).
 async function collectBlogImageCandidates(onProgress, fetchErrors) {
   const candidates = [];
-  for (const blogType of ADMIN_BLOG_TYPES) {
-    onProgress?.(`Fetching blogs (${BLOG_TYPE_LABELS[blogType] || blogType})...`);
+  for (const [i, blogType] of ADMIN_BLOG_TYPES.entries()) {
+    onProgress?.(`Fetching blogs (${BLOG_TYPE_LABELS[blogType] || blogType})...`, i);
     const res = await fetch(`${GET_BLOGS_URL}?blogType=${blogType}`);
     const body = await res.json();
     if (!res.ok || !Array.isArray(body)) {
@@ -69,25 +74,32 @@ async function collectBlogImageCandidates(onProgress, fetchErrors) {
   return candidates;
 }
 
-// Every live card set, year by year; shared by the image checks below.
-async function fetchAllCardSets(onProgress, fetchErrors) {
-  const sets = [];
+// Every { year, blogCat } page the card sets live on, listed up front so the checks know the total.
+function cardSetCombos() {
+  const combos = [];
   for (const blogCat in categoryRanges) {
     for (const pageName in categoryRanges[blogCat]) {
       const range = categoryRanges[blogCat][pageName];
       for (let year = range.start; year <= range.end; year++) {
-        if (ADMIN_REDIRECTED_COMBOS.has(`${year}|${blogCat}`)) continue;
-
-        onProgress?.(`Fetching card sets for ${year} (${blogCat})...`);
-        const res = await fetch(`${GET_CARD_SETS_BY_YEAR_URL}?year=${year}&blogCat=${blogCat}`);
-        const body = await res.json();
-        if (!res.ok || !Array.isArray(body)) {
-          fetchErrors.push(`Card sets for ${year} (${blogCat}): ${body?.error || `HTTP ${res.status}`}`);
-          continue;
-        }
-        body.forEach((set) => sets.push({ set, year }));
+        if (!ADMIN_REDIRECTED_COMBOS.has(`${year}|${blogCat}`)) combos.push({ year, blogCat });
       }
     }
+  }
+  return combos;
+}
+
+// Every live card set, year by year; shared by the image checks below. onProgress gets (message, pages done).
+async function fetchAllCardSets(onProgress, fetchErrors) {
+  const sets = [];
+  for (const [i, { year, blogCat }] of cardSetCombos().entries()) {
+    onProgress?.(`Fetching card sets for ${year} (${blogCat})...`, i);
+    const res = await fetch(`${GET_CARD_SETS_BY_YEAR_URL}?year=${year}&blogCat=${blogCat}`);
+    const body = await res.json();
+    if (!res.ok || !Array.isArray(body)) {
+      fetchErrors.push(`Card sets for ${year} (${blogCat}): ${body?.error || `HTTP ${res.status}`}`);
+      continue;
+    }
+    body.forEach((set) => sets.push({ set, year }));
   }
   return sets;
 }
@@ -133,11 +145,16 @@ async function runBrokenImageCheck() {
   statusEl.textContent = "Starting...";
 
   try {
-    const setProgress = (msg) => { statusEl.textContent = msg; };
+    // Phase 1 counts pages fetched (blog types, then card set years); phase 2 counts images loaded.
+    const pageTotal = ADMIN_BLOG_TYPES.length + cardSetCombos().length;
+    const pageProgress = (offset) => (msg, done) => {
+      statusEl.textContent = msg;
+      progressCheck("image", offset + done, pageTotal, "pages");
+    };
     const fetchErrors = [];
     const candidates = [
-      ...(await collectBlogImageCandidates(setProgress, fetchErrors)),
-      ...(await collectCardSetImageCandidates(setProgress, fetchErrors))
+      ...(await collectBlogImageCandidates(pageProgress(0), fetchErrors)),
+      ...(await collectCardSetImageCandidates(pageProgress(ADMIN_BLOG_TYPES.length), fetchErrors))
     ];
 
     // Many sets/posts can reference the exact same URL (e.g. a shared
@@ -152,6 +169,7 @@ async function runBrokenImageCheck() {
     const urls = [...usedBy.keys()];
     const broken = [];
     const CONCURRENCY = 8;
+    progressCheck("image", 0, urls.length, "images");
 
     for (let i = 0; i < urls.length; i += CONCURRENCY) {
       const batch = urls.slice(i, i + CONCURRENCY);
@@ -159,7 +177,9 @@ async function runBrokenImageCheck() {
       results.forEach((ok, idx) => {
         if (!ok) broken.push({ url: batch[idx], usedBy: usedBy.get(batch[idx]) });
       });
-      statusEl.textContent = `Checked ${Math.min(i + CONCURRENCY, urls.length)} of ${urls.length} unique image(s)...`;
+      const checked = Math.min(i + CONCURRENCY, urls.length);
+      statusEl.textContent = `Checked ${checked} of ${urls.length} unique image(s)...`;
+      progressCheck("image", checked, urls.length, "images");
     }
 
     const fetchErrorsHtml = fetchErrors.length > 0
@@ -231,7 +251,11 @@ async function runImageAltCheck() {
 
   try {
     const fetchErrors = [];
-    const sets = await fetchAllCardSets((msg) => { statusEl.textContent = msg; }, fetchErrors);
+    const pageTotal = cardSetCombos().length;
+    const sets = await fetchAllCardSets((msg, done) => {
+      statusEl.textContent = msg;
+      progressCheck("alt", done, pageTotal, "pages");
+    }, fetchErrors);
     const flagged = [];
     let imageCount = 0;
 
@@ -306,7 +330,8 @@ async function runReviewPagesCheck() {
     if (!res.ok || !Array.isArray(sets)) throw new Error(`The sets endpoint answered ${res.status}`);
 
     const problems = [];
-    for (const set of sets.sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName))) {
+    for (const [i, set] of sets.sort((a, b) => a.year - b.year || a.setName.localeCompare(b.setName)).entries()) {
+      progressCheck("pages", i, sets.length, "pages");
       const name = `${set.setName} (${set.year})`;
       if (!set.seoURLSlug) {
         problems.push({ set: name, page: "(no slug)", problem: "No page address - add one in the CMS." });
