@@ -1207,11 +1207,16 @@ body:has(.cms-mast-table) > :not(:has(.cms-mast-table, .nav-container), .rink-ru
   color: var(--color-masthead-text);
 }
 
+/* The logo link: flex, so the image sits without the gap an inline image leaves below its baseline */
 .cms-bar-name {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 30px;
-  letter-spacing: 1px;
-  text-decoration: none;
+  display: flex;
+}
+
+/* 50px tall plus the bar's 10px padding top and bottom: a 70px bar */
+.cms-bar-name img {
+  display: block;
+  width: auto;
+  height: 50px;
 }
 
 .cms-bar-links {
