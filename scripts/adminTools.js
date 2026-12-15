@@ -22,10 +22,9 @@ const GET_PUBLIC_CARD_SETS_URL = "https://jlpd8ec14j.execute-api.us-east-2.amazo
    (blog/card-set images, inline postBody images) as a real <img> and
    watches onload/onerror. Live content only, not staged/draft. */
 
-// Tech, Mach-E, SYNC Updates, Raspberry Pi, Home Page - blogType 2
-// (Hockey Cards) has no Blogs-table content, it's Cards instead - see
-// DATA_MODEL.md.
-const ADMIN_BLOG_TYPES = [1, 3, 4, 5, 99];
+// Only About (about.html) still shows Blogs-table posts. Tech, Mach-E, SYNC and Raspberry Pi (1, 3-5)
+// live on the archived tech.html, and the Home page (99) is static HTML, so neither is checked.
+const ADMIN_BLOG_TYPES = [98];
 
 // 2004/mcd is waxReviews.html's special-cased redirect to lockout.html
 // (no 2004-05 McDonald's set was ever made) - no Cards data to fetch.
