@@ -1337,9 +1337,9 @@ body:has(.cms-shell) {
   background-color: var(--color-white);
 }
 
-/* Below 1360px a slimmer rail leaves room for the 1000px TinyMCE editor (cmsFormUI.js),
-   which matches the live review column's width */
-@media (max-width: 1360px) {
+/* Below 1640px a slimmer rail leaves room for an edit form's full 1000px main column (.cms-form),
+   where TinyMCE matches the live review's text width */
+@media (max-width: 1640px) {
   .cms-shell {
     grid-template-columns: 180px minmax(0, 1fr);
   }
@@ -2069,8 +2069,9 @@ body:has(.cms-shell) {
 
 /* CMS edit forms (createCardSet.html and setEdit.html first): breadcrumb, heading, then a main
    column of sections beside a column of cards that drops below it when the window is narrow. */
+/* 1308px: a 1000px main column (the live review's text width) + 28px gap + 280px side column */
 .cms-form {
-  max-width: 1000px;
+  max-width: 1308px;
   margin-inline: auto;
   display: grid;
   gap: 18px;
@@ -2874,6 +2875,10 @@ body:has(.cms-shell) {
 }
 
 /* Money Wax and Wax Pack forms: a wider side column, so each preview fits its public layout */
+.cms-form-wide-side {
+  max-width: 1368px; /* the main column stays 1000px */
+}
+
 .cms-form-wide-side .cms-form-side {
   flex-basis: 340px;
 }

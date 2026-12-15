@@ -62,7 +62,8 @@ function initTinyEditor(selector = '#postBody', { cardImageBlocks = false, revie
     // instead of TinyMCE's link/image menu - those stay on the toolbar.
     contextmenu: false,
     min_height: 400, // The starting/minimum height
-    max_height: 500, // The maximum limit before a scrollbar appears
+    // Grows with its content to about the window's height (read once), then scrolls inside
+    max_height: Math.max(500, window.innerHeight - 140),
     ...SITE_LINK_URLS,
     setup: cardImageBlocks ? registerCardImageBlockButtons : undefined
   }).then((editors) => {
