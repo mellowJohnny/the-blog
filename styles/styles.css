@@ -5304,6 +5304,13 @@ body:has(.site-footer) {
   color: var(--color-grey-dark);
 }
 
+/* A long image path wraps at any character rather than pushing the buttons out of the dialog */
+.cms-picker-chosen {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .cms-picker-actions .input-button,
 .cms-images-selection-actions .input-button {
   margin: 0;

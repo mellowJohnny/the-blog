@@ -106,7 +106,7 @@ function cmsPickerDialog() {
     </div>
     <div class="cms-picker-grid" id="cmsPickerGrid"></div>
     <div class="cms-picker-foot">
-      <span id="cmsPickerChosen">Nothing selected</span>
+      <span class="cms-picker-chosen" id="cmsPickerChosen">Nothing selected</span>
       <div class="cms-picker-actions">
         <button type="button" class="input-button btn-secondary" id="cmsPickerCancel">Cancel</button>
         <button type="button" class="input-button" id="cmsPickerUse" disabled>Use this image</button>
@@ -269,12 +269,23 @@ async function processCmsPickerFile(file) {
   updateCmsPickerFoot();
 }
 
-/** "Selected: name" and the Use button: a processed new file wins over a selected tile. */
+const CMS_IMAGE_PATH_MAX = 60; // longer paths show only their last two folders
+
+/** "Selected: img/cards/v2/x.webp", or "Selected: …/cards/v2/x.webp" when long; the full path is the tooltip. */
+function showCmsImagePath(element, prefix, key) {
+  const parts = key.split("/");
+  const path = key.length > CMS_IMAGE_PATH_MAX && parts.length > 3 ? `…/${parts.slice(-3).join("/")}` : key;
+  element.textContent = `${prefix}: ${path}`;
+  element.title = key;
+}
+
+/** "Selected: path" and the Use button: a processed new file wins over a selected tile. */
 function updateCmsPickerFoot() {
   const chosen = document.getElementById("cmsPickerChosen");
   const use = document.getElementById("cmsPickerUse");
-  if (cmsPicker.processed) chosen.textContent = `New upload: ${cmsPicker.processed.fileName}`;
-  else if (cmsPicker.selected) chosen.textContent = `Selected: ${cmsPicker.selected.slice(cmsPicker.dir.length)}`;
+  chosen.title = "";
+  if (cmsPicker.processed) showCmsImagePath(chosen, "New upload", cmsPicker.dir + cmsPicker.processed.fileName);
+  else if (cmsPicker.selected) showCmsImagePath(chosen, "Selected", cmsPicker.selected);
   else chosen.textContent = cmsPicker.uploadOnly ? "No file chosen" : "Nothing selected";
   use.disabled = cmsPicker.busy || !(cmsPicker.processed || cmsPicker.selected);
 }
@@ -380,7 +391,7 @@ function selectImage(key) {
   cmsImages.selected = key;
   document.querySelectorAll("#imagesGrid button[aria-pressed]").forEach((tile) => tile.setAttribute("aria-pressed", tile.dataset.key === key));
   document.getElementById("imagesSelection").hidden = false;
-  document.getElementById("imagesSelectedName").textContent = `Selected: ${key.slice(key.lastIndexOf("/") + 1)}`;
+  showCmsImagePath(document.getElementById("imagesSelectedName"), "Selected", key);
   document.getElementById("imagesSelectionStatus").textContent = "";
   document.getElementById("imagesUsageList").replaceChildren();
 }
