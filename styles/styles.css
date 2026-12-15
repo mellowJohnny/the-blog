@@ -1219,6 +1219,17 @@ body:has(.cms-mast-table) > :not(:has(.cms-mast-table, .nav-container), .rink-ru
   height: 62px;
 }
 
+/* The home page's tagline (.masthead-tagline), at the bar's right beside Exit */
+.cms-bar-tagline {
+  margin: 0 0 0 auto;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 30px;
+  letter-spacing: 1px;
+  transform: skewX(-8deg);
+  color: var(--color-masthead-text);
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+
 .cms-bar-links {
   display: flex;
   gap: 20px;
