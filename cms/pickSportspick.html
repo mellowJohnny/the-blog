@@ -9,7 +9,7 @@
     <script src="/scripts/auth.js"></script>
     <meta charset="utf-8">
     <meta name="robots" content="noindex, nofollow">
-    <title>cardStack cms - choose a figure</title>
+    <title>cardStack cms - figures</title>
     <link
       rel="icon"
       href="/favicon.ico"
@@ -24,6 +24,7 @@
       href="/images/icons/apple-touch-icon.png">
     <link rel="stylesheet" type="text/css" href="/styles/styles.css">
 
+    <script src="/scripts/mcfarlanesGarage.js"></script>
     <script src="/scripts/cmsSportspicks.js"></script>
     <script src="/scripts/cmsShell.js"></script>
     <script src="/scripts/helper.js"></script>
@@ -32,7 +33,7 @@
       window.addEventListener('load', () => {
         fetchCopyrightYear();
         renderCmsShell("pickSportspick");
-        initPickSportspickPage();
+        initSportspickList();
       });
     </script>
   </head>
@@ -49,20 +50,48 @@
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
-    <section>
-      <main>
-        <div class="header-style">
-          <h1>...edit a figure</h1>
-        </div>
-        <p class="cms-new-link"><a href="/cms/newSportspick.html">+ New figure</a></p>
-        <div id="sportspickLinksDiv"></div>
-        <div id="noSportspicksDiv" class="error-msg"></div>
-      </main>
-    </section>
-    <footer class="page-footer">
-      <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
-      <div id="copy"></div>
-    </footer>
+        <main class="cms-list">
+          <div class="cms-list-head">
+            <h1>Figures</h1>
+            <div class="cms-list-head-links">
+              <a href="/mcfarlanesGarage.html" target="_blank" rel="noopener">View McFarlane's Garage <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a>
+              <a class="dash-action dash-action-primary" href="/cms/newSportspick.html">+ New figure</a>
+            </div>
+          </div>
+
+          <search class="cms-list-filters">
+            <div class="cms-list-fields">
+              <label class="visually-hidden" for="figSearch">Search players and series</label>
+              <input type="search" id="figSearch" placeholder="Search players and series">
+              <label>Series
+                <select id="figSeries">
+                  <option value="">All</option>
+                </select>
+              </label>
+            </div>
+            <div class="cms-list-fields">
+              <div class="cms-pills" role="group" aria-label="Filters">
+                <button type="button" id="figChase" aria-pressed="false">Chase variants</button>
+                <button type="button" id="figNoNotes" aria-pressed="false">No notes</button>
+                <button type="button" id="figLongNotes" aria-pressed="false">Notes over 110</button>
+                <button type="button" id="figDupes" aria-pressed="false">Possible duplicates</button>
+              </div>
+              <div class="cms-list-fold">
+                <button type="button" class="cms-link-btn" id="figExpand">Expand all</button>
+                <button type="button" class="cms-link-btn" id="figCollapse">Collapse all</button>
+              </div>
+            </div>
+          </search>
+
+          <div class="cms-groups" id="figYears"></div>
+
+          <p class="cms-list-foot" id="figListStatus" role="status">Loading…</p>
+        </main>
+
+        <footer class="page-footer">
+          <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
+          <div id="copy"></div>
+        </footer>
       </div>
     </div>
   </body>

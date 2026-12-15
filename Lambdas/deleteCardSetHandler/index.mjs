@@ -1,3 +1,5 @@
+// RETIRED 2026-12-14: no CMS page calls this any more (setEdit.html's Delete set was removed; sets are never deleted).
+// Safe to delete this function and its API Gateway endpoint (8q5ly5ixej) in AWS, then this directory.
 // deleteCardSetHandler Lambda function - deletes a card set review (CMS)
 // *** NEVER Change this code in the AWS Console
 // ONLY change in VS Code, then redeploy by uploading the new .zip file

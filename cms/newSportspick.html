@@ -24,6 +24,7 @@
       href="/images/icons/apple-touch-icon.png">
     <link rel="stylesheet" type="text/css" href="/styles/styles.css">
 
+    <script src="/scripts/mcfarlanesGarage.js"></script>
     <script src="/scripts/cmsSportspicks.js"></script>
     <script src="/scripts/cmsImageBrowser.js"></script>
     <script src="/scripts/cmsImageProcessor.js"></script>
@@ -49,28 +50,98 @@
         <a href="/">Exit</a>
       </nav>
     </header>
-
     <div class="cms-shell">
       <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
       <div class="cms-work" id="content">
+        <main class="cms-form cms-form-wide-side">
+          <nav class="cms-crumbs" aria-label="Breadcrumb">
+            <a href="/cms/pickSportspick.html">Figures</a> <span aria-hidden="true">›</span> <span>New figure</span>
+          </nav>
+          <div class="cms-form-head">
+            <h1>New figure</h1>
+          </div>
 
-    <div class="header-style">
-      <h1>...add a figure</h1>
-      <br><br>
-    </div>
+          <!-- Same fields as sportspickEdit.html; cmsSportspicks.js drives both -->
+          <form class="cms-form-cols" id="sportspickForm">
+            <div class="cms-form-main">
+              <section class="cms-form-sec" aria-labelledby="secFigure">
+                <h2 id="secFigure">Figure</h2>
+                <div class="cms-field-grid cms-grid-3">
+                  <label class="cms-field">
+                    <span>Release year <span class="cms-req" aria-hidden="true">*</span></span>
+                    <input type="number" id="spReleaseYear" step="1" required>
+                  </label>
+                  <label class="cms-field">
+                    <span>Player name <span class="cms-req" aria-hidden="true">*</span></span>
+                    <input type="text" id="spPlayerName" maxlength="100" required>
+                    <small>Or a team, for a three-pack</small>
+                  </label>
+                </div>
+                <div class="cms-field-grid">
+                  <label class="cms-field">
+                    <span>Series <span class="cms-req" aria-hidden="true">*</span></span>
+                    <input type="text" id="spSeries" list="spSeriesList" maxlength="100" required>
+                    <datalist id="spSeriesList"></datalist>
+                    <small>Pick one already used, or type a new one.</small>
+                  </label>
+                  <label class="cms-field">Variant
+                    <input type="text" id="spVariant" maxlength="60">
+                    <small>Leave blank for the regular figure. Filled in, it gets the “Chase!” starburst on McFarlane's Garage.</small>
+                  </label>
+                </div>
+              </section>
 
-    <section>
-      <div>
-        <main>
-          <!-- The form is built by renderSportspickForm() in cmsSportspicks.js, shared with sportspickEdit.html -->
-          <div id="sportspickFormHost"></div>
+              <section class="cms-form-sec" aria-labelledby="secPhoto">
+                <h2 id="secPhoto">Photo</h2>
+                <div class="cms-img-field cms-img-portrait cms-img-figure">
+                  <div class="cms-img-slot">
+                    <img id="spImagePreview" alt="The figure" hidden>
+                    <p>No photo</p>
+                  </div>
+                  <div class="cms-img-actions">
+                    <span class="cms-img-name" id="spImageName"></span>
+                    <button type="button" class="input-button btn-secondary" id="spImageButton" onclick="browseSportspickImage()">Choose or upload</button>
+                    <button type="button" class="cms-link-btn cms-link-danger" id="spImageRemove" onclick="removeSportspickImage()" hidden>Remove</button>
+                  </div>
+                  <input type="hidden" id="spImage">
+                </div>
+                <p class="cms-form-note">Use a cut-out on a transparent background. Choose or upload opens the image picker on the figures folder; new photos keep their transparency.</p>
+              </section>
+
+              <section class="cms-form-sec" aria-labelledby="secNotes">
+                <h2 id="secNotes">Notes</h2>
+                <label class="cms-field">
+                  <span class="cms-field-row"><span>Notes</span><span class="char-count" id="spNotesCount"></span></span>
+                  <textarea id="spNotes" rows="2" maxlength="1000"></textarea>
+                  <small>About two lines on a desktop card. Going over is allowed, just flagged.</small>
+                </label>
+              </section>
+            </div>
+
+            <aside class="cms-form-side" aria-label="Saving and preview">
+              <section class="cms-card cms-card-publish" aria-labelledby="secSave">
+                <h2 id="secSave">Save</h2>
+                <p>McFarlane's Garage picks up a new figure within 30 minutes.</p>
+                <button type="submit" class="input-button" id="cmsSubmitButton">Save figure</button>
+                <p class="cms-form-status" id="spSaveStatus" role="status"></p>
+                <div class="cms-card-links">
+                  <a href="/cms/pickSportspick.html">Cancel</a>
+                </div>
+              </section>
+
+              <section class="cms-card" aria-labelledby="secInGarage">
+                <h2 id="secInGarage">In McFarlane's Garage</h2>
+                <div class="cms-fig-preview mcfarlanes-garage" id="spPreview"></div>
+                <p class="cms-form-note">Updates as you type.</p>
+              </section>
+            </aside>
+          </form>
         </main>
-      </div>
-    </section>
 
-    <footer class="page-footer">
-      <div id="copy"></div>
-    </footer>
+        <footer class="page-footer">
+          <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
+          <div id="copy"></div>
+        </footer>
       </div>
     </div>
   </body>

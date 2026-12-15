@@ -2778,6 +2778,44 @@ body:has(.cms-shell) {
   color: var(--color-white);
 }
 
+/* Figures list (cms/pickSportspick.html): photo, player, series and the notes' length */
+.cms-list-table-fig thead th:nth-child(1) { width: 60px; }
+.cms-list-table-fig thead th:nth-child(2) { width: 38%; }
+.cms-list-table-fig thead th:nth-child(4) { width: 14%; }
+
+.cms-list-table-fig :is(th, td) {
+  vertical-align: middle;
+}
+
+.cms-list-table-fig tbody th {
+  font-weight: 600;
+}
+
+.cms-over {
+  font-weight: 700;
+  color: var(--color-red);
+}
+
+/* Figure photos are cut-outs, so a checkerboard sits behind them (the thumb, and the form's 150px slot) */
+.cms-thumb-check img,
+.cms-img-figure .cms-img-slot {
+  background: repeating-conic-gradient(var(--color-surface-muted) 0 25%, var(--color-white) 0 50%) 0 0 / 10px 10px;
+}
+
+.cms-img-figure {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+/* The Garage card as on its page: that page's text size and colour, and its name (an h2) back at 18px over .cms-form h2 */
+.cms-fig-preview {
+  font-size: 18px;
+  color: var(--color-text-dark);
+}
+
+.cms-fig-preview .wax-museum-name {
+  font-size: 18px;
+}
+
 /* A gentle "worth a check" note (the pack's price check): it never blocks a save */
 .cms-form-warn {
   margin: 0;

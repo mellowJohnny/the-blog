@@ -76,6 +76,7 @@ async function initWaxPackList() {
     return;
   }
   waxPackList.packs = sortWaxPacks(packs);
+  setCmsRailCount("waxPacks", packs.length);
 
   // Manufacturers in the owner's order, then any older ones A to Z; only those with packs.
   const present = new Set(packs.map((pack) => pack.manufacturer).filter(Boolean));
@@ -401,6 +402,7 @@ async function submitWaxPack() {
       return;
     }
     waxPackDirty = false;
+    if (!_waxPackBeingEdited) clearCmsRailCounts();
     await cmsAlert(_waxPackBeingEdited ? "Wax pack updated." : "Wax pack saved.");
     window.location.href = WAX_PACK_LIST_URL;
   } catch (error) {
@@ -429,6 +431,7 @@ async function deleteWaxPack() {
       return;
     }
     waxPackDirty = false;
+    clearCmsRailCounts();
     await cmsAlert(data.message || "Wax pack deleted.");
     window.location.href = WAX_PACK_LIST_URL;
   } catch (error) {

@@ -10,8 +10,8 @@ const CMS_RAIL = [
   { heading: "Content", items: [
     { label: "Card Sets", href: "/cms/pickCardSet.html", pages: ["pickCardSet", "setEdit", "createCardSet"], count: "cardSets" },
     { label: "Checklists", href: "/cms/checklists.html", pages: ["checklists", "uploadChecklist"], count: "checklists" },
-    { label: "Wax Packs", href: "/cms/pickWaxPack.html", pages: ["pickWaxPack", "waxPackEdit", "newWaxPack"] },
-    { label: "Figures", href: "/cms/pickSportspick.html", pages: ["pickSportspick", "sportspickEdit", "newSportspick"] },
+    { label: "Wax Packs", href: "/cms/pickWaxPack.html", pages: ["pickWaxPack", "waxPackEdit", "newWaxPack"], count: "waxPacks" },
+    { label: "Figures", href: "/cms/pickSportspick.html", pages: ["pickSportspick", "sportspickEdit", "newSportspick"], count: "figures" },
     { label: "Money Wax", href: "/cms/pickMoneyWax.html", pages: ["pickMoneyWax", "moneyWaxEdit", "newMoneyWax"], count: "moneyWax" },
     { label: "Core Content", href: "/cms/pickBlog.html", pages: ["pickBlog", "blogEdit", "createBlogPost"] }
   ] },
@@ -32,6 +32,8 @@ const CMS_RAIL_SOURCES = {
   liveSets: "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod", // getPublicCardSets API
   draftSets: "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev", // getStagedCardSets API (needs the token)
   moneyWax: "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod", // getMoneyWax API
+  waxPacks: "https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod", // getWaxPacks API
+  figures: "https://j35hpf8jb8.execute-api.us-east-2.amazonaws.com/prod", // getSportspicks API
   images: "https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev" // cmsImagePicker API
 };
 const CMS_RAIL_COUNTS_KEY = "cmsRailCounts";
@@ -93,20 +95,23 @@ async function fetchCmsList(url, token) {
   }
 }
 
-/** Fetches the four counts once (concurrent calls share it); a failed source is left blank and not stored. */
+/** Fetches every count once (concurrent calls share it); a failed source is left blank and nothing is stored. */
 function refreshCmsRailCounts() {
   cmsRailCountsRefresh ||= (async () => {
     const token = await getAuthToken().catch(() => null);
-    const [live, draft, moneyWax, images] = await Promise.all([fetchCmsList(CMS_RAIL_SOURCES.liveSets),
-      token ? fetchCmsList(CMS_RAIL_SOURCES.draftSets, token) : null, fetchCmsList(CMS_RAIL_SOURCES.moneyWax),
-      fetchCmsList(CMS_RAIL_SOURCES.images)]);
+    const s = CMS_RAIL_SOURCES;
+    const [live, draft, moneyWax, waxPacks, figures, images] = await Promise.all([fetchCmsList(s.liveSets),
+      token ? fetchCmsList(s.draftSets, token) : null, fetchCmsList(s.moneyWax), fetchCmsList(s.waxPacks),
+      fetchCmsList(s.figures), fetchCmsList(s.images)]);
     const counts = {};
     if (live && draft) counts.cardSets = live.length + draft.length;
     if (live) counts.checklists = live.filter((set) => set.hasChecklist).length;
     if (moneyWax) counts.moneyWax = moneyWax.length;
+    if (waxPacks) counts.waxPacks = waxPacks.length;
+    if (figures) counts.figures = figures.length;
     if (images) counts.images = images.filter((key) => !key.endsWith("/")).length; // folder keys aren't images
     paintCmsRailCounts(counts);
-    if (Object.keys(counts).length === 4) {
+    if (Object.keys(counts).length === 6) {
       localStorage.setItem(CMS_RAIL_COUNTS_KEY, JSON.stringify({ at: new Date().toISOString(), counts }));
     }
     cmsRailCountsRefresh = null;

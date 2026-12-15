@@ -3,7 +3,7 @@
  * three-up grid, oldest release first. Same card style as the museum's packs, with one face (figures don't flip).
  */
 
-// Same values as in cmsSportspicks.js (the CMS script isn't loaded here).
+// The CMS's Figures pages load this file too and use these (cmsSportspicks.js).
 const SPORTSPICK_GET_URL = "https://j35hpf8jb8.execute-api.us-east-2.amazonaws.com/prod"; // getSportspicks API
 const SPORTSPICK_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/sportspicks/";
 
