@@ -1,410 +1,504 @@
+/** cmsImageBrowser.js - the S3 image picker (a <dialog> built on first use, on every CMS form with an image)
+ * and the Images page (images.html). Both list the bucket through the cmsImagePicker Lambda. */
 
+const CMS_IMAGE_LIST_URL = "https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev"; // cmsImagePicker API
+const CMS_IMAGE_UPLOAD_URL = "https://k95rdenpn5.execute-api.us-east-2.amazonaws.com/dev"; // cmsImageUploader API
+const CMS_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/";
 
-/** S3 image browser/uploader shared by createBlogPost.html,
- * createCardSet.html, and setEdit.html - one file for both the
- * card-set (img/cards/) and blog (img/blog/) image families. */
+// The folders the CMS uploads to. process(file, slot) turns a chosen photo into the file to upload; none: as chosen.
+// Wrapped in arrows because cmsImageProcessor.js may load after this file.
+const CMS_IMAGE_FOLDERS = [
+  { key: "cards", label: "Card sets", dir: "img/cards/", process: (file, slot) => processCardSetImage(file, slot),
+    note: "Resized, sharpened and saved as WebP, with a 750px phone copy." },
+  { key: "waxPacks", label: "Wax packs", dir: "img/wax-packs/", process: (file) => processWaxPackImage(file),
+    note: "Cropped to the pack and saved as a 900 x 1200 WebP on white." },
+  { key: "figures", label: "Figures", dir: "img/sportspicks/", process: (file) => processSportspickImage(file),
+    note: "Cropped to the figure and saved as a 900 x 1200 WebP, background kept transparent." },
+  { key: "moneyWax", label: "Money Wax", dir: "img/money-wax/", process: (file) => processWaxPackImage(file),
+    note: "Cropped and saved as a 900 x 1200 WebP on white." },
+  { key: "blog", label: "Core Content", dir: "img/blog/", process: null, note: "Uploaded exactly as chosen." }
+];
 
-/* ------------------------------------------------ IMAGE PICKER -------------------------------------*/
+/** The folder an S3 key or directory sits in, or null (img/ itself, img/cms/). */
+function cmsImageFolder(path) {
+  return CMS_IMAGE_FOLDERS.find((folder) => path.startsWith(folder.dir)) || null;
+}
 
-/** One file to S3: an upload URL from the cmsImageUploader Lambda, then a PUT. Resolves true when it landed. */
+let cmsImageFilesLoad = null;
+
+/** Every image key in the bucket (folder keys left out), fetched once per page; [] if the request fails. */
+function loadCmsImageFiles() {
+  cmsImageFilesLoad ||= fetch(CMS_IMAGE_LIST_URL, { cache: "no-store" })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then((data) => (data.files || []).filter((key) => !key.endsWith("/")))
+    .catch((error) => {
+      console.log("Image list error:", error);
+      cmsImageFilesLoad = null;
+      return [];
+    });
+  return cmsImageFilesLoad;
+}
+
+/** One file to S3: an upload URL from the cmsImageUploader Lambda, then a PUT. Resolves its URL, or null. */
 async function putCmsImageFile(fileName, directory, contentType, body) {
   try {
-    const response = await fetch("https://k95rdenpn5.execute-api.us-east-2.amazonaws.com/dev", {
+    const response = await fetch(CMS_IMAGE_UPLOAD_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fileName, directory, contentType })
     });
     const data = await response.json();
-    if (!data.uploadUrl) return false;
+    if (!data.uploadUrl) return null;
     const put = await fetch(data.uploadUrl, { method: "PUT", headers: { "Content-Type": contentType }, body });
-    return put.ok;
+    return put.ok ? data.finalUrl : null;
   } catch (error) {
     console.log("Image upload error:", error);
-    return false;
+    return null;
   }
 }
 
-/**
- *  Image Upload Function
- */
-async function uploadNewImage() {
-  const fileInput = document.getElementById("uploadFileInput");
-  const status = document.getElementById("uploadStatus");
+/************************************* The picker dialog *************************************/
 
-  if (!fileInput.files.length) {
-    status.textContent = "Please choose a file first.";
-    return;
-  }
+const cmsPicker = {
+  dir: "img/cards/", onSelect: null, process: null, uploadOnly: false,
+  selected: null, processed: null, processToken: 0, busy: false
+};
 
-  const file = fileInput.files[0];
-  let fileName = file.name;
-  let contentType = file.type;
-  let uploadBody = file;
+/** The picker's <dialog>, built and wired the first time it's needed. */
+function cmsPickerDialog() {
+  let dialog = document.getElementById("cmsPicker");
+  if (dialog) return dialog;
 
-  // A processor (wax pack pages) swaps the raw photo for its finished image; its error is already on screen.
-  if (_imageBrowserProcessor) {
-    await (_imageBrowserProcessing || processChosenImage(file));
-    if (!_imageBrowserProcessed) return;
-    ({ fileName, contentType } = _imageBrowserProcessed);
-    uploadBody = _imageBrowserProcessed.blob;
-  }
+  dialog = document.createElement("dialog");
+  dialog.id = "cmsPicker";
+  dialog.className = "cms-picker";
+  dialog.setAttribute("aria-labelledby", "cmsPickerTitle");
+  dialog.innerHTML = `
+    <div class="cms-picker-head">
+      <h1 id="cmsPickerTitle">Choose an image</h1>
+      <button type="button" class="cms-picker-close" id="cmsPickerClose" aria-label="Close">×</button>
+    </div>
+    <div class="cms-picker-bar">
+      <span class="cms-picker-folder" id="cmsPickerFolder"></span>
+      <label class="visually-hidden" for="cmsPickerSearch">Search file names</label>
+      <input type="search" id="cmsPickerSearch" placeholder="Search file names" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="cms-picker-drop" id="cmsPickerDrop">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg>
+      <div class="cms-picker-drop-text">
+        <p><strong>Drop an image here</strong> or <button type="button" class="cms-link-btn" id="cmsPickerBrowse">browse your computer</button></p>
+        <p class="cms-picker-note" id="cmsPickerNote"></p>
+        <label class="cms-picker-slot" id="cmsPickerSlotField" hidden>Use it as
+          <select id="cmsPickerSlot">
+            <option value="header">Header</option>
+            <option value="middle">Middle image</option>
+            <option value="footer">Footer</option>
+            <option value="wrap">Wrap logo</option>
+          </select>
+        </label>
+        <p class="cms-picker-status" id="cmsPickerStatus" role="status"></p>
+      </div>
+      <img class="cms-picker-preview" id="cmsPickerPreview" alt="The processed image, ready to upload" hidden>
+      <input type="file" id="cmsPickerFile" accept="image/*" hidden>
+    </div>
+    <div class="cms-picker-grid" id="cmsPickerGrid"></div>
+    <div class="cms-picker-foot">
+      <span id="cmsPickerChosen">Nothing selected</span>
+      <div class="cms-picker-actions">
+        <button type="button" class="input-button btn-secondary" id="cmsPickerCancel">Cancel</button>
+        <button type="button" class="input-button" id="cmsPickerUse" disabled>Use this image</button>
+      </div>
+    </div>`;
+  document.body.append(dialog);
 
-  // Determine which picker is active
-  // Card picker sets: _imageBrowserTargetFieldId and/or _imageBrowserCallback
-  // Blog picker sets: _blogImageTargetFieldId
-  let directory = null;
-
-  if (_imageBrowserTargetFieldId || _imageBrowserCallback) {
-    directory = _imageBrowserDirectory;
-  } else if (_blogImageTargetFieldId) {
-    directory = "img/blog/";
-  } else {
-    status.textContent = "Error: No active image picker.";
-    return;
-  }
-
-  // Extra files (a card image's phone copy) go first, so a main image never exists without them
-  for (const extra of (_imageBrowserProcessor && _imageBrowserProcessed.extras) || []) {
-    status.textContent = `Uploading ${extra.fileName}...`;
-    if (!(await putCmsImageFile(extra.fileName, directory, extra.contentType, extra.blob))) {
-      status.textContent = `Upload failed for ${extra.fileName}; nothing else was uploaded.`;
-      return;
-    }
-  }
-
-  status.textContent = "Requesting upload URL...";
-
-  // Call your Lambda
-  const response = await fetch("https://k95rdenpn5.execute-api.us-east-2.amazonaws.com/dev", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fileName: fileName,
-      directory: directory,
-      contentType: contentType
-    })
+  const fileInput = dialog.querySelector("#cmsPickerFile");
+  const drop = dialog.querySelector("#cmsPickerDrop");
+  dialog.querySelector("#cmsPickerClose").addEventListener("click", () => closeCmsPicker());
+  dialog.querySelector("#cmsPickerCancel").addEventListener("click", () => closeCmsPicker());
+  dialog.querySelector("#cmsPickerUse").addEventListener("click", useCmsPickerChoice);
+  dialog.querySelector("#cmsPickerBrowse").addEventListener("click", () => fileInput.click());
+  dialog.querySelector("#cmsPickerSearch").addEventListener("input", renderCmsPickerGrid);
+  dialog.querySelector("#cmsPickerSlot").addEventListener("change", () => processCmsPickerFile(cmsPicker.file));
+  fileInput.addEventListener("change", () => processCmsPickerFile(fileInput.files[0]));
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    drop.classList.add("cms-picker-drop-over");
   });
-
-  const data = await response.json();
-
-  if (!data.uploadUrl) {
-    status.textContent = "Failed to get upload URL.";
-    return;
-  }
-
-  status.textContent = "Uploading to S3...";
-
-  // Upload directly to S3
-  const uploadRes = await fetch(data.uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": contentType },
-    body: uploadBody
+  drop.addEventListener("dragleave", () => drop.classList.remove("cms-picker-drop-over"));
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    drop.classList.remove("cms-picker-drop-over");
+    processCmsPickerFile(event.dataTransfer.files[0]);
   });
-
-  if (!uploadRes.ok) {
-    status.textContent = "Upload failed.";
-    return;
-  }
-
-  status.textContent = "Upload complete! Refreshing...";
-
-  // Refresh the image list and auto-select the new image
-  if (directory !== "img/blog/") {
-    fetchImageList().then(files => {
-      _imageBrowserFiles = files;
-      renderImageList(files, _imageBrowserTargetFieldId);
-      if (_imageBrowserCallback) {
-        const callback = _imageBrowserCallback;
-        _imageBrowserCallback = null;
-        callback(fileName, data.finalUrl);
-      } else {
-        document.getElementById(_imageBrowserTargetFieldId).value = fileName;
-      }
-      closeImageBrowser();
-    });
-  } else {
-    fetchBlogImageList().then(files => {
-      _blogImageFiles = files;
-      renderBlogImageList(files, _blogImageTargetFieldId);
-      document.getElementById(_blogImageTargetFieldId).value = data.finalUrl;
-      closeImageBrowser();
-    });
-  }
+  dialog.addEventListener("cancel", (event) => { if (cmsPicker.busy) event.preventDefault(); });
+  dialog.addEventListener("close", () => { cmsPicker.onSelect = null; });
+  return dialog;
 }
 
-
-
-/**
- * Image Picker Functionakity
- * Fetchs a list of images from S3 via the cmsImagePicker Lambda
- */
-function fetchImageList() {
-  return fetch("https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev") // cmsImagePicker API
-    .then(res => res.json())
-    .then(data => data.files || []);
-}
-
-/**
- * Helper to render the image list (with optional filter)
- * ONLY WORKS WITH CARD SETS !!
- */
-function renderImageList(files, targetFieldId, filterText = "") {
-  const container = document.getElementById("imageList");
-  container.innerHTML = "";
-
-  const normalizedFilter = filterText.toLowerCase();
-
-  files
-    // ⭐ NEW: The Lambda returns ALL images, so filter only show card images
-   // .filter(file => file.startsWith("img/cards/"))
-
-    // Filter out the root directory...
-    .filter(file => file.startsWith(_imageBrowserDirectory) && file.length > _imageBrowserDirectory.length)
-
-
-
-    // Existing search filter
-    .filter(file => {
-      if (!normalizedFilter) return true;
-      return file.toLowerCase().includes(normalizedFilter);
-    })
-
-    .forEach(file => {
-      const fileName = file.replace(_imageBrowserDirectory, ""); // Path is the browser's current folder
-      const imageUrl = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/" + file;
-
-      // Wrapper for thumbnail + label
-      const wrapper = document.createElement("button");
-      wrapper.type = "button";
-      wrapper.style.display = "flex";
-      wrapper.style.flexDirection = "column";
-      wrapper.style.alignItems = "center";
-      wrapper.style.padding = "8px";
-      wrapper.style.borderRadius = "6px";
-      wrapper.style.border = "1px solid #ccc";
-      wrapper.style.backgroundColor = "#eee";
-      wrapper.style.cursor = "pointer";
-
-      // Thumbnail
-      const img = document.createElement("img");
-      img.src = imageUrl;
-      img.alt = fileName;
-      img.style.maxWidth = "150px";
-      img.style.maxHeight = "80px";
-      img.style.objectFit = "contain";
-      img.style.marginBottom = "6px";
-
-      // Label
-      const label = document.createElement("span");
-      label.textContent = fileName;
-      label.style.fontSize = "12px";
-
-      wrapper.appendChild(img);
-      wrapper.appendChild(label);
-
-      wrapper.onclick = () => {
-        if (_imageBrowserCallback) {
-          const callback = _imageBrowserCallback;
-          _imageBrowserCallback = null;
-          callback(fileName, imageUrl);
-        } else {
-          document.getElementById(targetFieldId).value = fileName;
-        }
-        closeImageBrowser();
-      };
-
-      container.appendChild(wrapper);
-    });
-}
-
-
-/**
- * Open the S3 Image Browser modal
- */
-let _imageBrowserFiles = [];
-let _imageBrowserTargetFieldId = null;
-let _imageBrowserCallback = null;
-let _imageBrowserDirectory = "img/cards/";
-let _imageBrowserProcessor = null;
-let _imageBrowserProcessed = null;
-let _imageBrowserProcessing = null;
-let _imageBrowserProcessToken = 0;
-
-// Card picker, generalized: pass onSelect(fileName, imageUrl) to insert
-// the picked image somewhere other than a form field's value (e.g. a
-// TinyMCE editor) instead of the default target-field behaviour.
-// directory is the S3 folder to list and upload to (card sets by default).
-// processor(file) is optional: it turns a chosen photo into the image to upload.
-function openImageBrowser(targetFieldId, onSelect = null, directory = "img/cards/", processor = null) {
-  const modal = document.getElementById("imageBrowserModal");
-  const hadProcessor = _imageBrowserProcessor;
-  _imageBrowserTargetFieldId = targetFieldId;
-  _imageBrowserCallback = onSelect;
-  _imageBrowserDirectory = directory;
-  _imageBrowserProcessor = processor;
-  if (processor || hadProcessor) resetImageBrowserUpload();
-
-  fetchImageList().then(files => {
-    _imageBrowserFiles = files;
-    const searchInput = document.getElementById("imageSearch");
-    if (searchInput) {
-      searchInput.value = "";
-    }
-    renderImageList(_imageBrowserFiles, _imageBrowserTargetFieldId);
-    modal.style.display = "block";
+/** Opens the picker on one folder. onSelect(fileName, imageUrl) gets the choice; without it, the
+ * targetFieldId field gets the file name. processor(file) turns a new photo into the file to upload. */
+function openImageBrowser(targetFieldId, onSelect = null, directory = "img/cards/", processor = null, title = "Choose an image") {
+  openCmsPicker({
+    title, dir: directory, process: processor, uploadOnly: false,
+    onSelect: onSelect || ((fileName) => { document.getElementById(targetFieldId).value = fileName; })
   });
 }
 
-/** Clears the chosen file, its preview and any processing state (only used when a processor is involved). */
-function resetImageBrowserUpload() {
-  _imageBrowserProcessed = null;
-  _imageBrowserProcessing = null;
-  _imageBrowserProcessToken++;
-  document.getElementById("uploadFileInput").value = "";
-  document.getElementById("selectedFileName").textContent = "No file chosen";
-  document.getElementById("uploadStatus").textContent = "";
-  const preview = document.getElementById("uploadPreview");
-  if (preview) preview.style.display = "none";
-}
-
-/** Runs the processor on a chosen file and shows the result (preview, size, any warning) or its error in the modal. */
-function processChosenImage(file) {
-  if (!_imageBrowserProcessor || !file) return Promise.resolve();
-  const status = document.getElementById("uploadStatus");
-  const preview = document.getElementById("uploadPreview");
-  const token = ++_imageBrowserProcessToken;
-
-  _imageBrowserProcessed = null;
-  if (preview) preview.style.display = "none";
-  status.textContent = "Processing...";
-
-  _imageBrowserProcessing = _imageBrowserProcessor(file).then((result) => {
-    if (token !== _imageBrowserProcessToken) return;
-    _imageBrowserProcessed = result;
-    if (preview) {
-      preview.src = URL.createObjectURL(result.blob);
-      preview.style.display = "";
-    }
-    status.textContent = `${result.fileName} - ${result.width} x ${result.height}, ${Math.round(result.blob.size / 1024)} KB${result.note ? `, ${result.note}` : ""}${result.warning ? ` - ${result.warning}` : ""}`;
-  }).catch((error) => {
-    if (token === _imageBrowserProcessToken) status.textContent = error.message;
-  });
-  return _imageBrowserProcessing;
-}
-
-/**
- * Close the modal
- */
-function closeImageBrowser() {
-  const modal = document.getElementById("imageBrowserModal");
-  modal.style.display = "none";
-  _imageBrowserCallback = null;
-}
-
-/**
- * Filter image list based on search box input
- */
-function filterImageList() {
-  const searchInput = document.getElementById("imageSearch");
-  if (!searchInput) return;
-  const filterText = searchInput.value || "";
-  renderImageList(_imageBrowserFiles, _imageBrowserTargetFieldId, filterText);
-}
-
-//********************************* */ BLOG-SPECIFIC IMAGE PICKER FUNCTIONS *******************************/
-
-let _blogImageFiles = [];
-let _blogImageTargetFieldId = null;
-
+/** The blog form's picker: a post's image field holds the image's full URL, not its file name. */
 function openBlogImageBrowser(targetFieldId) {
-  const modal = document.getElementById("imageBrowserModal");
-  _blogImageTargetFieldId = targetFieldId;
+  openImageBrowser(null, (fileName, imageUrl) => { document.getElementById(targetFieldId).value = imageUrl; },
+    "img/blog/", null, "Choose the post image");
+}
 
-  fetchBlogImageList().then(files => {
-    _blogImageFiles = files;
+/** Resets and shows the dialog for one use: choose (grid and upload) or uploadOnly (the Images page). */
+function openCmsPicker(options) {
+  const dialog = cmsPickerDialog();
+  const folder = cmsImageFolder(options.dir);
+  Object.assign(cmsPicker, options, { selected: null, processed: null, file: null, busy: false });
+  cmsPicker.processToken++;
 
-    const searchInput = document.getElementById("imageSearch");
-    if (searchInput) searchInput.value = "";
+  dialog.querySelector("#cmsPickerTitle").textContent = options.title;
+  dialog.querySelector("#cmsPickerFolder").textContent = `Folder: ${folder ? folder.label : options.dir}`;
+  dialog.querySelector("#cmsPickerNote").textContent = folder ? folder.note : "";
+  dialog.querySelector("#cmsPickerSlotField").hidden = !options.slotChoice;
+  dialog.querySelector("#cmsPickerSearch").value = "";
+  dialog.querySelector("#cmsPickerSearch").hidden = options.uploadOnly;
+  // First focus: the search box when choosing, the browse button when only uploading.
+  dialog.querySelector("#cmsPickerSearch").autofocus = !options.uploadOnly;
+  dialog.querySelector("#cmsPickerBrowse").autofocus = options.uploadOnly;
+  dialog.querySelector("#cmsPickerGrid").hidden = options.uploadOnly;
+  dialog.querySelector("#cmsPickerFile").value = "";
+  dialog.querySelector("#cmsPickerPreview").hidden = true;
+  dialog.querySelector("#cmsPickerUse").textContent = options.uploadOnly ? "Upload" : "Use this image";
+  setCmsPickerStatus("");
+  updateCmsPickerFoot();
+  dialog.showModal();
 
-    renderBlogImageList(_blogImageFiles, _blogImageTargetFieldId);
-    modal.style.display = "block";
+  if (!options.uploadOnly) {
+    dialog.querySelector("#cmsPickerGrid").textContent = "Loading images…";
+    loadCmsImageFiles().then(renderCmsPickerGrid);
+  }
+}
+
+/** Close and Cancel; like Esc (the cancel handler), they do nothing mid-upload. */
+function closeCmsPicker() {
+  if (!cmsPicker.busy) document.getElementById("cmsPicker").close();
+}
+
+function setCmsPickerStatus(text) {
+  document.getElementById("cmsPickerStatus").textContent = text;
+}
+
+/** The folder's images as tiles, filtered by the search box. Phone copies (-sm) are never chosen directly. */
+async function renderCmsPickerGrid() {
+  const grid = document.getElementById("cmsPickerGrid");
+  const query = document.getElementById("cmsPickerSearch").value.trim().toLowerCase();
+  const files = (await loadCmsImageFiles())
+    .filter((key) => key.startsWith(cmsPicker.dir) && !key.endsWith("-sm.webp"))
+    .filter((key) => !query || key.slice(cmsPicker.dir.length).toLowerCase().includes(query));
+
+  grid.textContent = "";
+  if (!files.length) {
+    grid.textContent = query ? "No file names match." : "No images in this folder yet.";
+    return;
+  }
+  grid.append(...files.map((key) => cmsImageTile(key, key.slice(cmsPicker.dir.length), key === cmsPicker.selected, () => {
+    // A second click on the selected tile uses it.
+    if (cmsPicker.selected === key) return useCmsPickerChoice();
+    cmsPicker.selected = key;
+    grid.querySelectorAll("button[aria-pressed]").forEach((tile) => tile.setAttribute("aria-pressed", tile.dataset.key === key));
+    updateCmsPickerFoot();
+  })));
+}
+
+/** One image tile: a toggle button with a lazy thumbnail and the file name (plus a folder line, if given). */
+function cmsImageTile(key, name, pressed, onClick, folderLabel = "") {
+  const tile = document.createElement("button");
+  tile.type = "button";
+  tile.className = "cms-image-tile";
+  tile.dataset.key = key;
+  tile.setAttribute("aria-pressed", pressed);
+  const img = document.createElement("img");
+  img.src = CMS_IMAGE_BASE + key;
+  img.alt = "";
+  img.loading = "lazy";
+  img.decoding = "async";
+  const label = document.createElement("span");
+  label.className = "cms-image-tile-name";
+  label.textContent = name;
+  tile.append(img, label);
+  if (folderLabel) {
+    const folder = document.createElement("span");
+    folder.className = "cms-image-tile-folder";
+    folder.textContent = folderLabel;
+    tile.append(folder);
+  }
+  tile.addEventListener("click", onClick);
+  return tile;
+}
+
+/** Runs the folder's processor on a chosen or dropped file and shows the result (or its error). */
+async function processCmsPickerFile(file) {
+  if (!file) return;
+  const preview = document.getElementById("cmsPickerPreview");
+  const token = ++cmsPicker.processToken;
+  cmsPicker.file = file;
+  cmsPicker.processed = null;
+  preview.hidden = true;
+  updateCmsPickerFoot();
+  setCmsPickerStatus("Processing…");
+
+  try {
+    const slot = document.getElementById("cmsPickerSlot").value;
+    const result = cmsPicker.process
+      ? await cmsPicker.process(file, slot)
+      : { blob: file, fileName: file.name, contentType: file.type };
+    if (token !== cmsPicker.processToken) return;
+    cmsPicker.processed = result;
+    preview.src = URL.createObjectURL(result.blob);
+    preview.hidden = false;
+    const size = result.width ? `${result.width} x ${result.height}, ` : "";
+    const extra = [result.note, result.warning].filter(Boolean).join(" - ");
+    setCmsPickerStatus(`${result.fileName}: ${size}${Math.round(result.blob.size / 1024)} KB${extra ? `, ${extra}` : ""}`);
+  } catch (error) {
+    if (token === cmsPicker.processToken) setCmsPickerStatus(error.message);
+  }
+  updateCmsPickerFoot();
+}
+
+/** "Selected: name" and the Use button: a processed new file wins over a selected tile. */
+function updateCmsPickerFoot() {
+  const chosen = document.getElementById("cmsPickerChosen");
+  const use = document.getElementById("cmsPickerUse");
+  if (cmsPicker.processed) chosen.textContent = `New upload: ${cmsPicker.processed.fileName}`;
+  else if (cmsPicker.selected) chosen.textContent = `Selected: ${cmsPicker.selected.slice(cmsPicker.dir.length)}`;
+  else chosen.textContent = cmsPicker.uploadOnly ? "No file chosen" : "Nothing selected";
+  use.disabled = cmsPicker.busy || !(cmsPicker.processed || cmsPicker.selected);
+}
+
+/** Uploads the new file (its phone copy first, so a main image never exists without it), or uses the tile. */
+async function useCmsPickerChoice() {
+  const dialog = document.getElementById("cmsPicker");
+  const onSelect = cmsPicker.onSelect;
+  if (!cmsPicker.processed) {
+    if (!cmsPicker.selected) return;
+    dialog.close();
+    onSelect?.(cmsPicker.selected.slice(cmsPicker.dir.length), CMS_IMAGE_BASE + cmsPicker.selected);
+    return;
+  }
+
+  const { fileName, contentType, blob, extras = [] } = cmsPicker.processed;
+  cmsPicker.busy = true;
+  updateCmsPickerFoot();
+  for (const extra of extras) {
+    setCmsPickerStatus(`Uploading ${extra.fileName}…`);
+    if (!(await putCmsImageFile(extra.fileName, cmsPicker.dir, extra.contentType, extra.blob))) {
+      return failCmsPickerUpload(`Upload failed for ${extra.fileName}; nothing else was uploaded.`);
+    }
+  }
+  setCmsPickerStatus(`Uploading ${fileName}…`);
+  const url = await putCmsImageFile(fileName, cmsPicker.dir, contentType, blob);
+  if (!url) return failCmsPickerUpload("Upload failed.");
+
+  const files = await loadCmsImageFiles();
+  for (const name of [...extras.map((extra) => extra.fileName), fileName]) {
+    if (!files.includes(cmsPicker.dir + name)) files.push(cmsPicker.dir + name);
+  }
+  files.sort();
+  setCmsRailCount("images", files.length);
+  cmsPicker.busy = false;
+  dialog.close();
+  onSelect?.(fileName, url);
+}
+
+function failCmsPickerUpload(message) {
+  cmsPicker.busy = false;
+  setCmsPickerStatus(message);
+  updateCmsPickerFoot();
+}
+
+/************************************* The Images page *************************************/
+
+const CMS_IMAGES_PAGE = 60;
+const cmsImages = { files: [], folder: "", q: "", shown: CMS_IMAGES_PAGE, selected: null, usage: null };
+
+async function initImagesPage() {
+  const status = document.getElementById("imagesStatus");
+  document.getElementById("imagesFolders").addEventListener("click", (event) => {
+    const pill = event.target.closest("button[data-folder]");
+    if (!pill) return;
+    document.querySelectorAll("#imagesFolders button").forEach((b) => b.setAttribute("aria-pressed", b === pill));
+    setImagesFilter({ folder: pill.dataset.folder });
+  });
+  document.getElementById("imagesSearch").addEventListener("input", (event) => setImagesFilter({ q: event.target.value }));
+  document.getElementById("imagesMore").addEventListener("click", () => {
+    cmsImages.shown += CMS_IMAGES_PAGE;
+    renderImagesGrid();
+  });
+  document.getElementById("imagesUpload").addEventListener("click", uploadFromImagesPage);
+  document.getElementById("imagesCopy").addEventListener("click", copyImageLink);
+  document.getElementById("imagesUsage").addEventListener("click", showImageUsage);
+
+  cmsImages.files = await loadCmsImageFiles();
+  if (!cmsImages.files.length) {
+    status.textContent = "Could not load the images.";
+    return;
+  }
+  setCmsRailCount("images", cmsImages.files.length);
+  renderImagesGrid();
+}
+
+function setImagesFilter(change) {
+  Object.assign(cmsImages, change, { shown: CMS_IMAGES_PAGE });
+  renderImagesGrid();
+}
+
+/** The filtered images, in S3's alphabetical order, a page at a time. */
+function renderImagesGrid() {
+  const query = cmsImages.q.trim().toLowerCase();
+  const matches = cmsImages.files.filter((key) => {
+    const folder = cmsImageFolder(key);
+    if (cmsImages.folder === "other" ? folder : cmsImages.folder && folder?.key !== cmsImages.folder) return false;
+    return !query || key.slice(key.lastIndexOf("/") + 1).toLowerCase().includes(query);
+  });
+  const grid = document.getElementById("imagesGrid");
+  grid.replaceChildren(...matches.slice(0, cmsImages.shown).map((key) =>
+    cmsImageTile(key, key.slice((cmsImageFolder(key)?.dir || "img/").length), key === cmsImages.selected,
+      () => selectImage(key), cmsImageFolder(key)?.label || "Other")));
+
+  const shown = Math.min(cmsImages.shown, matches.length);
+  document.getElementById("imagesStatus").textContent = matches.length
+    ? `Showing ${shown.toLocaleString("en-US")} of ${matches.length.toLocaleString("en-US")}`
+    : "No images match.";
+  document.getElementById("imagesMore").hidden = shown >= matches.length;
+}
+
+function selectImage(key) {
+  cmsImages.selected = key;
+  document.querySelectorAll("#imagesGrid button[aria-pressed]").forEach((tile) => tile.setAttribute("aria-pressed", tile.dataset.key === key));
+  document.getElementById("imagesSelection").hidden = false;
+  document.getElementById("imagesSelectedName").textContent = `Selected: ${key.slice(key.lastIndexOf("/") + 1)}`;
+  document.getElementById("imagesSelectionStatus").textContent = "";
+  document.getElementById("imagesUsageList").replaceChildren();
+}
+
+async function copyImageLink() {
+  const status = document.getElementById("imagesSelectionStatus");
+  try {
+    await navigator.clipboard.writeText(CMS_IMAGE_BASE + cmsImages.selected);
+    status.textContent = "Link copied.";
+  } catch {
+    status.textContent = `Couldn't copy. The link is ${CMS_IMAGE_BASE + cmsImages.selected}`;
+  }
+}
+
+/** Upload into the selected folder tab; under All (or Other) it asks for a folder first. */
+async function uploadFromImagesPage() {
+  const folder = CMS_IMAGE_FOLDERS.find((f) => f.key === cmsImages.folder);
+  if (!folder) {
+    await cmsAlert("Choose a folder first (Card sets, Wax packs, Figures, Money Wax or Core Content), then upload.");
+    return;
+  }
+  openCmsPicker({
+    title: `Upload to ${folder.label}`, dir: folder.dir, process: folder.process, uploadOnly: true,
+    slotChoice: folder.key === "cards",
+    // The upload already added the new keys to the shared file list (cmsImages.files is that same array).
+    onSelect: (fileName) => {
+      renderImagesGrid();
+      selectImage(folder.dir + fileName);
+      document.getElementById("imagesSelectionStatus").textContent = `Uploaded ${fileName}.`;
+    }
   });
 }
 
-function fetchBlogImageList() {
-  return fetch("https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev")
-    .then(res => res.json())
-    .then(data => {
-      return (data.files || [])
-        .filter(f => f.startsWith("img/blog/"))
-        .filter(f => !f.endsWith("/"));   // ⭐ exclude the root directory
-    });
+/************************************* Where it's used *************************************/
+
+// Read endpoints for every content type with images; the draft and blog lists need the token.
+const CMS_IMAGE_USAGE_SOURCES = {
+  liveSets: "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod", // getPublicCardSets API
+  draftSets: "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev", // getStagedCardSets API
+  setByID: "https://733bwunxq6.execute-api.us-east-2.amazonaws.com/dev", // getCardSetByID API
+  waxPacks: "https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod", // getWaxPacks API
+  figures: "https://j35hpf8jb8.execute-api.us-east-2.amazonaws.com/prod", // getSportspicks API
+  moneyWax: "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod", // getMoneyWax API
+  liveBlogs: "https://pqf303gfq6.execute-api.us-east-2.amazonaws.com/dev", // getBlogsForUpdate API
+  draftBlogs: "https://sh8girwnxg.execute-api.us-east-2.amazonaws.com/dev" // getStagedBlogsForUpdate API
+};
+const CMS_IMAGE_USAGE_CONCURRENCY = 3; // the Cards table has a throughput cap, so card sets load 3 at a time
+
+/** Every record that can hold an image, as { kind, label, href, text }: loaded once per visit, on first use. */
+function loadImageUsageIndex() {
+  cmsImages.usage ||= (async () => {
+    const token = await getAuthToken();
+    const s = CMS_IMAGE_USAGE_SOURCES;
+    const [live, draft, packs, figures, moneyWax, liveBlogs, draftBlogs] = await Promise.all([
+      fetchCmsList(s.liveSets), fetchCmsList(s.draftSets, token), fetchCmsList(s.waxPacks), fetchCmsList(s.figures),
+      fetchCmsList(s.moneyWax), fetchCmsList(s.liveBlogs, token), fetchCmsList(s.draftBlogs, token)]);
+    if ([live, draft, packs, figures, moneyWax, liveBlogs, draftBlogs].includes(null)) {
+      cmsImages.usage = null;
+      throw new Error("A content list didn't load.");
+    }
+    const sets = await loadUsageCardSets([...live, ...draft], token);
+    const entry = (kind, label, href, item) => ({ kind, label, href, text: JSON.stringify(item) });
+    return [
+      ...sets.map((set) => entry("Card set", set.setName, `/cms/setEdit.html?setID=${encodeURIComponent(set.setID)}`, set)),
+      ...packs.map((pack) => entry("Wax pack", `${pack.year} ${pack.name}`,
+        `/cms/waxPackEdit.html?year=${pack.year}&packKey=${encodeURIComponent(pack.packKey)}`, pack)),
+      ...figures.map((figure) => entry("Figure", `${figure.playerName}${figure.variant ? ` (${figure.variant})` : ""}`,
+        `/cms/sportspickEdit.html?releaseYear=${figure.releaseYear}&figureKey=${encodeURIComponent(figure.figureKey)}`, figure)),
+      ...moneyWax.map((item) => entry("Money Wax", item.title,
+        `/cms/moneyWaxEdit.html?setID=${encodeURIComponent(item.setID)}&itemKey=${encodeURIComponent(item.itemKey)}`, item)),
+      ...[...liveBlogs, ...draftBlogs].map((blog) => entry("Core Content", blog.title,
+        `/cms/blogEdit.html?blogID=${encodeURIComponent(blog.blogID)}&blogType=${encodeURIComponent(blog.blogType)}`, blog))
+    ];
+  })();
+  return cmsImages.usage;
 }
 
-
-
-function renderBlogImageList(files, targetFieldId, filterText = "") {
-  const container = document.getElementById("imageList");
-  container.innerHTML = "";
-
-  const normalizedFilter = filterText.toLowerCase();
-
-  files
-    .filter(file => file.toLowerCase().includes(normalizedFilter))
-    .forEach(file => {
-      const fileName = file.replace("img/blog/", "");
-      const imageUrl = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/" + file;
-
-      const wrapper = document.createElement("button");
-      wrapper.type = "button";
-      wrapper.style.display = "flex";
-      wrapper.style.flexDirection = "column";
-      wrapper.style.alignItems = "center";
-      wrapper.style.padding = "8px";
-      wrapper.style.borderRadius = "6px";
-      wrapper.style.border = "1px solid #ccc";
-      wrapper.style.backgroundColor = "#eee";
-      wrapper.style.cursor = "pointer";
-
-      const img = document.createElement("img");
-      img.src = imageUrl;
-      img.alt = fileName;
-      img.style.maxWidth = "150px";
-      img.style.maxHeight = "80px";
-      img.style.objectFit = "contain";
-      img.style.marginBottom = "6px";
-
-      const label = document.createElement("span");
-      label.textContent = fileName;
-      label.style.fontSize = "14px";
-
-      wrapper.appendChild(img);
-      wrapper.appendChild(label);
-
-      wrapper.onclick = () => {
-        // Blog posts expect the FULL URL in imgName
-        document.getElementById(targetFieldId).value = imageUrl;
-        closeImageBrowser();
-      };
-
-      container.appendChild(wrapper);
-    });
+/** Each card set's full record (images live in its body as well as its header/footer fields), 3 at a time. */
+async function loadUsageCardSets(sets, token) {
+  const ids = [...new Set(sets.map((set) => set.setID))];
+  const records = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++];
+      const list = await fetchCmsList(`${CMS_IMAGE_USAGE_SOURCES.setByID}?setID=${encodeURIComponent(id)}`, token);
+      if (!list) throw new Error(`Card set ${id} didn't load.`);
+      records.push(...list);
+    }
+  };
+  await Promise.all(Array.from({ length: CMS_IMAGE_USAGE_CONCURRENCY }, worker));
+  return records;
 }
 
-function filterBlogImageList() {
-  const searchInput = document.getElementById("imageSearch");
-  if (!searchInput) return;
-  const filterText = searchInput.value || "";
-  renderBlogImageList(_blogImageFiles, _blogImageTargetFieldId, filterText);
-}
-/** Let's make sure the image name is always beside the "Pick a File" button*/
-document.addEventListener("DOMContentLoaded", function () {
-  const input = document.getElementById("uploadFileInput");
-  if (input) {
-    input.addEventListener("change", function () {
-      const file = this.files[0];
-      document.getElementById("selectedFileName").textContent = file ? file.name : "No file chosen";
-      processChosenImage(file);
-    });
+/** Lists every record whose fields mention the selected file name (as a whole name, not inside a longer one). */
+async function showImageUsage() {
+  const key = cmsImages.selected;
+  const status = document.getElementById("imagesSelectionStatus");
+  const list = document.getElementById("imagesUsageList");
+  const name = key.slice(key.lastIndexOf("/") + 1);
+  const pattern = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+  list.replaceChildren();
+  status.textContent = cmsImages.usage ? "Checking…" : "Checking every card set, pack, figure, Money Wax item and post…";
+
+  try {
+    const uses = (await loadImageUsageIndex()).filter((record) => pattern.test(record.text));
+    if (cmsImages.selected !== key) return;
+    status.textContent = uses.length ? `Used in ${uses.length} place${uses.length === 1 ? "" : "s"}:` : "Not used anywhere.";
+    list.replaceChildren(...uses.map((use) => {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = use.href;
+      link.textContent = use.label;
+      li.append(`${use.kind}: `, link);
+      return li;
+    }));
+  } catch (error) {
+    console.log("Image usage error:", error);
+    if (cmsImages.selected === key) status.textContent = "Couldn't check where it's used. Try again.";
   }
-});
+}

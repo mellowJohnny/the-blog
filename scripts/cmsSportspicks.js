@@ -190,7 +190,7 @@ function browseSportspickImage() {
   openImageBrowser("spImage", (fileName) => {
     sportspickField("spImage").value = fileName;
     showSportspickImage();
-  }, SPORTSPICK_IMAGE_DIR, processSportspickImage);
+  }, SPORTSPICK_IMAGE_DIR, processSportspickImage, "Choose the figure image");
 }
 
 function showSportspickImage() {

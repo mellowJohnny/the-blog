@@ -20,13 +20,14 @@ export const handler = async (event) => {
   }
 
   try {
-    const command = new ListObjectsV2Command({
-      Bucket: "mellowjohnny.cc.files"
-    });
-
-    const result = await s3.send(command);
-
-    const files = (result.Contents || []).map(obj => obj.Key);
+    // S3 returns at most 1,000 keys per call, so page on the continuation token until every key is listed.
+    const files = [];
+    let ContinuationToken;
+    do {
+      const result = await s3.send(new ListObjectsV2Command({ Bucket: "mellowjohnny.cc.files", ContinuationToken }));
+      files.push(...(result.Contents || []).map(obj => obj.Key));
+      ContinuationToken = result.IsTruncated ? result.NextContinuationToken : undefined;
+    } while (ContinuationToken);
 
     return {
       statusCode: 200,

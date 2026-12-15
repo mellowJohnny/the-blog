@@ -5140,55 +5140,263 @@ body:has(.site-footer) {
 }
 
 /**********************************************************
-*********************** S3 BUCKET MODAL *******************
+****************** CMS IMAGE PICKER AND IMAGES ************
 ***********************************************************/
 
-/* The Modal (background) */
-.modal {
-  display: none; /* Hidden by default */
-  position: fixed; /* Stay in place */
-  z-index: 1000; 
-  left: 0;
-  top: 0;
-  width: 100%; /* Full width */
-  height: 100%; /* Full height */
-  overflow: auto; /* Enable scroll if needed; transparent, like the other CMS modal overlays */
-}
-
-/* Modal Content/Box */
-.modal-content {
-  background-color: #fefefe;
-  margin: 5% auto;
-  padding: 20px 30px;
-  border: 1px solid #888;
-  width: 900px;
-  max-width: 90%;
-  border-radius: 8px;
-  box-shadow: 0 0 20px rgba(0,0,0,0.3);
+/* The image picker (cmsImageBrowser.js): a native modal <dialog>, its grid scrolling inside it */
+.cms-picker {
+  box-sizing: border-box;
+  width: min(920px, 100% - 48px);
+  max-width: none;
+  max-height: min(820px, 100% - 48px);
+  padding: 24px;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--color-text) 30%, transparent);
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+  color: var(--color-text);
 }
 
-/* Image list grid */
-#imageList {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-  margin-top: 20px;
+.cms-picker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-/* The Close Button */
-.close {
-  color: #aaa;
-  float: right;
-  font-size: 28px;
-  font-weight: bold;
+/* The grid and the slot field are display: grid/flex, which would otherwise beat their hidden attribute */
+.cms-picker [hidden] {
+  display: none;
 }
 
-.close:hover,
-.close:focus {
-  color: var(--color-accent-hover);
-  text-decoration: none;
+.cms-picker:modal {
+  overscroll-behavior: contain;
+}
+
+.cms-picker::backdrop {
+  background-color: color-mix(in srgb, var(--color-text-dark) 45%, transparent);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.cms-picker-head,
+.cms-picker-bar,
+.cms-picker-foot,
+.cms-picker-actions,
+.cms-images-selection-bar,
+.cms-images-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.cms-picker h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--color-text-dark);
+}
+
+.cms-picker-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: none;
+  font-size: 26px;
+  color: var(--color-grey-dark);
   cursor: pointer;
+}
+
+.cms-picker-folder {
+  padding: 6px 12px;
+  border-radius: 16px;
+  background-color: var(--color-page-bg);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.cms-picker-bar input,
+.cms-picker-slot select {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.cms-picker-bar input {
+  flex: 1 1 240px;
+}
+
+.cms-picker-drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 2px dashed var(--color-input-border);
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--color-page-bg) 40%, var(--color-white));
+  color: var(--color-button);
+}
+
+.cms-picker-drop-over {
+  background-color: var(--color-page-bg);
+}
+
+.cms-picker-drop-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text);
+}
+
+.cms-picker-drop-text p {
+  margin: 0;
+}
+
+.cms-picker-drop-text strong {
+  color: var(--color-text-dark);
+}
+
+.cms-picker-note,
+.cms-picker-status {
+  font-size: 13px;
+  color: var(--color-byline);
+}
+
+.cms-picker-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.cms-picker-preview {
+  max-width: 120px;
+  max-height: 120px;
+  border: 1px solid var(--color-grey-light);
+  border-radius: 6px;
+}
+
+.cms-picker-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  padding: 2px;
+}
+
+.cms-picker-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-nav-shelf);
+  color: var(--color-grey-dark);
+}
+
+.cms-picker-actions .input-button,
+.cms-images-selection-actions .input-button {
+  margin: 0;
+}
+
+/* One image tile, in the picker (16:9 thumbnail) and on the Images page (square) */
+.cms-image-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 2px solid var(--color-nav-shelf);
+  border-radius: 10px;
+  background-color: var(--color-white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cms-image-tile:hover {
+  border-color: var(--color-input-border);
+}
+
+.cms-image-tile[aria-pressed="true"] {
+  border-color: var(--color-button);
+}
+
+.cms-image-tile img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background-color: var(--color-page-bg);
+  object-fit: contain;
+}
+
+.cms-image-tile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cms-image-tile-folder {
+  font-size: 13px;
+  color: var(--color-byline);
+}
+
+/* The Images page (images.html) */
+.cms-list-head button.dash-action-primary {
+  border-color: var(--color-button);
+  background-color: var(--color-button);
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.cms-list-head button.dash-action-primary:hover {
+  background-color: var(--color-text-dark);
+}
+
+.cms-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.cms-images-grid .cms-image-tile img {
+  aspect-ratio: 1;
+}
+
+/* Sticks to the bottom of the window, so a tile picked high in the grid still shows its actions */
+.cms-images-selection {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background-color: var(--color-page-bg);
+  box-shadow: 0 -6px 16px color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+
+.cms-images-selected {
+  font-weight: 600;
+  color: var(--color-text-dark);
+  overflow-wrap: anywhere;
+}
+
+.cms-images-selection p {
+  margin: 8px 0 0;
+}
+
+.cms-images-selection p:empty {
+  display: none;
+}
+
+.cms-images-usage {
+  margin: 6px 0 0;
+  padding-left: 20px;
 }
 
 /* The previous/next row under a review (wax.js). The #cardSetDiv prefix out-ranks

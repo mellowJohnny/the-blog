@@ -347,7 +347,7 @@ function browseWaxPackImage(side) {
     waxPackDirty = true;
     showWaxPackImage(side);
     updateWaxPackPreview();
-  }, WAX_PACK_IMAGE_DIR, processWaxPackImage);
+  }, WAX_PACK_IMAGE_DIR, processWaxPackImage, `Choose the ${side.toLowerCase()} image`);
 }
 
 function removeWaxPackImage(side) {

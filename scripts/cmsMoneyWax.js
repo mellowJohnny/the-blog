@@ -322,7 +322,7 @@ function browseMoneyWaxImage() {
     moneyWaxDirty = true;
     showMoneyWaxImage();
     updateMoneyWaxPreview();
-  }, WORTH_IMAGE_DIR, processWaxPackImage);
+  }, WORTH_IMAGE_DIR, processWaxPackImage, "Choose the item image");
 }
 
 /** Fills the slot: the image (hidden when empty or broken), its file name and the button's label. */

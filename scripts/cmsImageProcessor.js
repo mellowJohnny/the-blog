@@ -134,7 +134,7 @@ async function processSportspickImage(file) {
 /************************************* Card set images: resized, never cropped *************************************/
 
 /** Same result shape as processWaxPackImage. Scales down to the slot's width (never up), sharpens lightly, keeps
- * transparency. extras holds the phone copy (<name>-sm.webp), which uploadNewImage() sends first. */
+ * transparency. extras holds the phone copy (<name>-sm.webp), which useCmsPickerChoice() sends first. */
 async function processCardSetImage(file, slotName) {
   const slot = CARD_SET_IMAGE_SLOTS[slotName];
   const bitmap = await decodeCmsImage(file);

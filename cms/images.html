@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Without this, mobile Safari renders at a wide desktop-width virtual
+     viewport and just zooms the page out to fit, so the @media
+     (max-width: 600px) rules in styles.css never trigger -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<html lang="en">
+  <head>
+    <script src="/scripts/auth.js"></script>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex, nofollow">
+    <title>cardStack cms - images</title>
+    <link
+      rel="icon"
+      href="/favicon.ico"
+      sizes="16x16 32x32 48x48">
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/images/icons/icon-192.png">
+    <link
+      rel="apple-touch-icon"
+      href="/images/icons/apple-touch-icon.png">
+    <link rel="stylesheet" type="text/css" href="/styles/styles.css">
+
+    <script src="/scripts/cmsImageBrowser.js"></script>
+    <script src="/scripts/cmsImageProcessor.js"></script>
+    <script src="/scripts/cmsShell.js"></script>
+    <script src="/scripts/helper.js"></script>
+
+    <script>
+      window.addEventListener('load', () => {
+        fetchCopyrightYear();
+        renderCmsShell("images");
+        initImagesPage();
+      });
+    </script>
+  </head>
+
+  <body>
+    <a class="skip-link input-button" href="#content">Skip to content</a>
+    <header class="cms-bar">
+      <a class="cms-bar-name" href="/cms/wlcms.html">CardStack CMS</a>
+      <nav class="cms-bar-links" aria-label="Site">
+        <a href="/" target="_blank" rel="noopener">View live site</a>
+        <a href="/">Exit</a>
+      </nav>
+    </header>
+    <div class="cms-shell">
+      <nav class="cms-rail" id="cmsRail" aria-label="CMS"></nav>
+      <div class="cms-work" id="content">
+        <main class="cms-list">
+          <div class="cms-list-head">
+            <h1>Images</h1>
+            <button type="button" class="dash-action dash-action-primary" id="imagesUpload">Upload image</button>
+          </div>
+
+          <search class="cms-list-filters">
+            <div class="cms-list-fields">
+              <div class="cms-pills" id="imagesFolders" role="group" aria-label="Folder">
+                <button type="button" data-folder="" aria-pressed="true">All</button>
+                <button type="button" data-folder="cards" aria-pressed="false">Card sets</button>
+                <button type="button" data-folder="waxPacks" aria-pressed="false">Wax packs</button>
+                <button type="button" data-folder="figures" aria-pressed="false">Figures</button>
+                <button type="button" data-folder="moneyWax" aria-pressed="false">Money Wax</button>
+                <button type="button" data-folder="blog" aria-pressed="false">Core Content</button>
+                <button type="button" data-folder="other" aria-pressed="false">Other</button>
+              </div>
+              <label class="visually-hidden" for="imagesSearch">Search file names</label>
+              <input type="search" id="imagesSearch" placeholder="Search file names" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+          </search>
+
+          <div class="cms-images-grid" id="imagesGrid"></div>
+
+          <div class="cms-images-selection" id="imagesSelection" hidden>
+            <div class="cms-images-selection-bar">
+              <span class="cms-images-selected" id="imagesSelectedName"></span>
+              <div class="cms-images-selection-actions">
+                <button type="button" class="input-button btn-secondary" id="imagesCopy">Copy link</button>
+                <button type="button" class="input-button btn-secondary" id="imagesUsage">Where it's used</button>
+              </div>
+            </div>
+            <p id="imagesSelectionStatus" role="status"></p>
+            <ul class="cms-images-usage" id="imagesUsageList"></ul>
+          </div>
+
+          <p class="cms-list-foot"><span id="imagesStatus" role="status">Loading…</span> <button type="button" class="cms-link-btn" id="imagesMore" hidden>Load more</button></p>
+        </main>
+
+        <footer class="page-footer">
+          <!-- Insert the page copyright: populated by calling fetchCopyrightYear() on page load -->
+          <div id="copy"></div>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

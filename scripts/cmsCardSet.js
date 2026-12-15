@@ -14,7 +14,7 @@ function browseCardSetImage(fieldId, slot) {
   openImageBrowser(fieldId, (fileName) => {
     document.getElementById(fieldId).value = fileName;
     showCardSetImagePreview(fieldId);
-  }, "img/cards/", (file) => processCardSetImage(file, slot));
+  }, "img/cards/", (file) => processCardSetImage(file, slot), `Choose the ${slot} image`);
 }
 
 /** Fills the field's slot: its image (#<fieldId>Preview, hidden when empty or broken), its file name

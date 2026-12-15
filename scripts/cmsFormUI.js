@@ -114,7 +114,7 @@ function registerCardImageBlockButtons(editor) {
     onAction: () => {
       // A new upload is resized for its slot first (processCardSetImage(), cmsImageProcessor.js)
       openImageBrowser(null, (fileName, imageUrl) => openWrapImageDialog(editor, imageUrl), "img/cards/",
-        (file) => processCardSetImage(file, "wrap"));
+        (file) => processCardSetImage(file, "wrap"), "Choose the wrap image");
     }
   });
 
@@ -123,7 +123,7 @@ function registerCardImageBlockButtons(editor) {
     tooltip: 'Insert middle image',
     onAction: () => {
       openImageBrowser(null, (fileName, imageUrl) => openMiddleImageDialog(editor, imageUrl), "img/cards/",
-        (file) => processCardSetImage(file, "middle"));
+        (file) => processCardSetImage(file, "middle"), "Choose the middle image");
     }
   });
 

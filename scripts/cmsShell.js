@@ -15,6 +15,9 @@ const CMS_RAIL = [
     { label: "Money Wax", href: "/cms/pickMoneyWax.html", pages: ["pickMoneyWax", "moneyWaxEdit", "newMoneyWax"], count: "moneyWax" },
     { label: "Core Content", href: "/cms/pickBlog.html", pages: ["pickBlog", "blogEdit", "createBlogPost"] }
   ] },
+  { heading: "Media", items: [
+    { label: "Images", href: "/cms/images.html", pages: ["images"], count: "images" }
+  ] },
   { heading: "Tools", items: [
     { label: "AMP SMS", href: "/cms/smsAdmin.html", pages: ["smsAdmin"] }
   ] },
@@ -28,7 +31,8 @@ const CMS_RAIL = [
 const CMS_RAIL_SOURCES = {
   liveSets: "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod", // getPublicCardSets API
   draftSets: "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev", // getStagedCardSets API (needs the token)
-  moneyWax: "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod" // getMoneyWax API
+  moneyWax: "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod", // getMoneyWax API
+  images: "https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev" // cmsImagePicker API
 };
 const CMS_RAIL_COUNTS_KEY = "cmsRailCounts";
 const CMS_RAIL_COUNTS_TTL_MS = 60 * 60 * 1000; // owner's choice: stored counts are trusted for an hour
@@ -50,7 +54,9 @@ function cmsRailHtml(pageId) {
 function renderCmsShell(pageId) {
   document.getElementById("cmsRail").innerHTML = cmsRailHtml(pageId);
   const stored = readCmsRailCounts();
-  if (stored) paintCmsRailCounts(stored.counts);
+  // Stored counts missing a key (saved before that count existed) are refetched.
+  const keys = CMS_RAIL.flatMap((group) => group.items).filter((item) => item.count).map((item) => item.count);
+  if (stored && keys.every((key) => key in stored.counts)) paintCmsRailCounts(stored.counts);
   else refreshCmsRailCounts();
 }
 
@@ -71,33 +77,36 @@ function paintCmsRailCounts(counts) {
   });
 }
 
-// One list as an array, or null if it fails; getStagedCardSets has wrapped its list in several shapes over time.
-async function fetchCmsRailList(url, token) {
+// One list as an array, or null if it fails. The read Lambdas wrap their lists in several shapes
+// (a bare array, body, Items, items, files), some of which have shifted over time.
+async function fetchCmsList(url, token) {
   try {
     const response = await fetch(url, { cache: "no-store", headers: token ? { "Authorization": token } : {} });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (Array.isArray(data)) return data;
     if (typeof data.body === "string") return JSON.parse(data.body);
-    return Array.isArray(data.body) ? data.body : Array.isArray(data.Items) ? data.Items : null;
+    return [data.body, data.Items, data.items, data.files].find(Array.isArray) || null;
   } catch (error) {
-    console.log("Rail count error:", url, error);
+    console.log("CMS list error:", url, error);
     return null;
   }
 }
 
-/** Fetches the three counts once (concurrent calls share it); a failed source is left blank and not stored. */
+/** Fetches the four counts once (concurrent calls share it); a failed source is left blank and not stored. */
 function refreshCmsRailCounts() {
   cmsRailCountsRefresh ||= (async () => {
     const token = await getAuthToken().catch(() => null);
-    const [live, draft, moneyWax] = await Promise.all([fetchCmsRailList(CMS_RAIL_SOURCES.liveSets),
-      token ? fetchCmsRailList(CMS_RAIL_SOURCES.draftSets, token) : null, fetchCmsRailList(CMS_RAIL_SOURCES.moneyWax)]);
+    const [live, draft, moneyWax, images] = await Promise.all([fetchCmsList(CMS_RAIL_SOURCES.liveSets),
+      token ? fetchCmsList(CMS_RAIL_SOURCES.draftSets, token) : null, fetchCmsList(CMS_RAIL_SOURCES.moneyWax),
+      fetchCmsList(CMS_RAIL_SOURCES.images)]);
     const counts = {};
     if (live && draft) counts.cardSets = live.length + draft.length;
     if (live) counts.checklists = live.filter((set) => set.hasChecklist).length;
     if (moneyWax) counts.moneyWax = moneyWax.length;
+    if (images) counts.images = images.filter((key) => !key.endsWith("/")).length; // folder keys aren't images
     paintCmsRailCounts(counts);
-    if (Object.keys(counts).length === 3) {
+    if (Object.keys(counts).length === 4) {
       localStorage.setItem(CMS_RAIL_COUNTS_KEY, JSON.stringify({ at: new Date().toISOString(), counts }));
     }
     cmsRailCountsRefresh = null;
