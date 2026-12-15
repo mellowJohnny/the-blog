@@ -407,42 +407,6 @@ async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, autho
 }
 
 
-//* ---------------------------------------------------------------- Delete Card Set ------------------------------------------------------ *
-
-/**
- * Deletes a card set review (confirmed first - irreversible). Cards'
- * key is setName+year, both required; setID also sent as a Lambda-side
- * safety check before deleting.
- */
-
-async function deleteCardSet(setID, setName, year) {
-  const ok = await cmsConfirm("Delete this card set? This cannot be undone.");
-  if (!ok) return;
-
-  const payload = {
-    setID: setID,
-    setName: setName,
-    year: Number(year)
-  };
-
-  getAuthToken().then(token => fetch("https://8q5ly5ixej.execute-api.us-east-2.amazonaws.com/dev", { // deleteCardSetHandler API
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", "Authorization": token },
-    body: JSON.stringify(payload)
-  }))
-    .then(response => response.json())
-    .then(async result => {
-      clearCmsRailCounts();
-      await cmsAlert(result.message || "Card set deleted.");
-      window.location.href = "/cms/pickCardSet.html";
-    })
-    .catch(async error => {
-      console.log("Error deleting card set:", error);
-      await cmsAlert("Error deleting card set.");
-    });
-}
-
-
 //*---------------------------------- The card set forms (createCardSet.html, setEdit.html) ----------------------------*
 
 const CARD_SET_CHECKLIST_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev"; // getChecklistBySetName, as in wax.js
@@ -476,10 +440,6 @@ function saveCardSetForm(mode) {
   const extras = [v("printRun"), v("keyRookies"), v("retailPrice"), v("waxPack"), v("waxPack2")];
   if (mode === "new") createCardSet(...common, cardSetRadioValue("blogCat"), ...extras);
   else updateCardSet(...common, ...extras);
-}
-
-function deleteCardSetForm() {
-  deleteCardSet(new URLSearchParams(location.search).get("setID"), cardSetFieldValue("setName"), cardSetFieldValue("year"));
 }
 
 /** setEdit.html's heading, breadcrumb, status badge, View live review link and Last saved date. */
