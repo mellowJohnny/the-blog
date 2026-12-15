@@ -1430,8 +1430,14 @@ body:has(.cms-shell) {
 .dash-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto 1fr; /* row 2 takes any extra height a long To do adds, so row 1 stays tight */
   gap: 24px;
   align-items: start;
+}
+
+/* To do fills the right column down both rows, so a long list never pushes Site health down */
+.dash-columns > .dash-todo {
+  grid-row: span 2;
 }
 
 .dash-recent {
