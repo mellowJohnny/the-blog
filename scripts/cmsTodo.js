@@ -8,7 +8,10 @@ const TODO_MAX_TEXT = 300;
 
 // todos is the saved order: open items in display order, done ones anywhere (they're shown newest done first).
 const todoState = { todos: [], updatedAt: null, loaded: false, pending: false, saving: false, failed: false,
-  conflict: false, timer: null, undo: null, drag: null, announceTimer: null };
+  conflict: false, timer: null, undo: null, drag: null, announceTimer: null, finishing: new Map() };
+
+// How long a ticked item stays put, checked and struck through, before it moves to Done.
+const TODO_FINISH_DELAY = 1000;
 
 function todoEl(id) {
   return document.getElementById(id);
@@ -26,7 +29,10 @@ async function initTodoList() {
   // One listener per list for every row's controls, including rows drawn later.
   ["todoOpen", "todoDone"].forEach((id) => {
     todoEl(id).addEventListener("change", (event) => {
-      if (event.target.type === "checkbox") toggleTodo(event.target.closest("li").dataset.id, event.target.checked);
+      if (event.target.type !== "checkbox") return;
+      const { id } = event.target.closest("li").dataset;
+      if (todoState.finishing.has(id) || (event.target.checked && event.currentTarget.id === "todoOpen")) finishTodoSoon(id, event.target.checked);
+      else toggleTodo(id, event.target.checked);
     });
     todoEl(id).addEventListener("click", (event) => {
       if (event.target.closest(".dash-todo-delete")) deleteTodo(event.target.closest("li").dataset.id);
@@ -35,7 +41,7 @@ async function initTodoList() {
   todoEl("todoOpen").addEventListener("pointerdown", startTodoDrag);
   todoEl("todoOpen").addEventListener("keydown", moveTodoByKey);
   window.addEventListener("beforeunload", (event) => {
-    if (todoState.pending || todoState.saving) event.preventDefault();
+    if (todoState.pending || todoState.saving || todoState.finishing.size) event.preventDefault();
   });
   await loadTodos();
 }
@@ -83,8 +89,9 @@ function todoItemHtml(todo, open) {
   const doneOn = open ? "" : ` <span class="dash-todo-when">${escapeHtml(dashShortDate(todo.doneAt))}</span>`;
   // Only the checkbox (in a 44px label) ticks the item; its text stays selectable and names it.
   const textId = `todo-text-${escapeHtml(todo.id)}`;
-  return `<li class="dash-todo-item" data-id="${escapeHtml(todo.id)}">${handle}` +
-    `<div class="dash-todo-check"><label class="dash-todo-box"><input type="checkbox" aria-labelledby="${textId}"${open ? "" : " checked"}></label>` +
+  const finishing = todoState.finishing.has(todo.id); // a redraw mid-wait keeps the tick showing
+  return `<li class="dash-todo-item${finishing ? " dash-todo-finishing" : ""}" data-id="${escapeHtml(todo.id)}">${handle}` +
+    `<div class="dash-todo-check"><label class="dash-todo-box"><input type="checkbox" aria-labelledby="${textId}"${open && !finishing ? "" : " checked"}></label>` +
     `<span id="${textId}">${text}</span>${doneOn}</div>` +
     `<button type="button" class="cms-link-btn cms-link-danger dash-todo-delete" aria-label="Delete: ${text}">Delete</button></li>`;
 }
@@ -118,9 +125,26 @@ function addTodo() {
 }
 
 /** Ticking moves an item to Done (stamped now); unticking puts it back at the end of the open list. */
+// Ticking an open item shows it checked and struck through for a moment before it moves to Done;
+// unticking it in that moment leaves it where it is.
+function finishTodoSoon(id, done) {
+  clearTimeout(todoState.finishing.get(id));
+  todoState.finishing.delete(id);
+  const item = todoEl("todoOpen").querySelector(`li[data-id="${CSS.escape(id)}"]`);
+  item?.classList.toggle("dash-todo-finishing", done);
+  if (!done) return;
+  todoState.finishing.set(id, setTimeout(() => {
+    todoState.finishing.delete(id);
+    toggleTodo(id, true);
+  }, TODO_FINISH_DELAY));
+}
+
 function toggleTodo(id, done) {
   const index = todoState.todos.findIndex((todo) => todo.id === id);
   if (index < 0) return;
+  // Focus follows only if it was still on this item; after the pause it may have moved on.
+  const active = document.activeElement;
+  const keepFocus = active === document.body || active?.closest("li")?.dataset.id === id;
   const openBefore = todoState.todos.filter((todo) => !todo.done);
   const [todo] = todoState.todos.splice(index, 1);
   todoState.todos.push(done ? { id: todo.id, text: todo.text, done: true, doneAt: new Date().toISOString() }
@@ -131,7 +155,7 @@ function toggleTodo(id, done) {
   const list = todoEl(fromOpen ? "todoOpen" : "todoDone");
   const spot = fromOpen ? openBefore.findIndex((item) => item.id === id) : 0;
   const next = list.querySelectorAll("input[type=checkbox]")[Math.min(spot, list.children.length - 1)];
-  (next || todoEl("todoText")).focus();
+  if (keepFocus) (next || todoEl("todoText")).focus();
   saveTodosSoon();
 }
 

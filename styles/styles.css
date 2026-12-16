@@ -1750,7 +1750,8 @@ body:has(.cms-shell) {
   translate: 0 3px;
 }
 
-.dash-todo-done .dash-todo-check span {
+.dash-todo-done .dash-todo-check span,
+.dash-todo-finishing .dash-todo-check span {
   color: var(--color-byline);
   text-decoration: line-through;
 }
