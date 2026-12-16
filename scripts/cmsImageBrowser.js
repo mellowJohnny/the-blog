@@ -333,25 +333,24 @@ function failCmsPickerUpload(message) {
 /************************************* The Images page *************************************/
 
 const CMS_IMAGES_PAGE = 60;
-const CMS_IMAGES_BUCKET = "mellowjohnny.cc.files";
-const CMS_IMAGES_START = "img/";
-// path is the open folder as an S3 prefix: "" is the bucket, "img/cards/" a folder in it.
-const cmsImages = { files: [], path: CMS_IMAGES_START, q: "", shown: CMS_IMAGES_PAGE, selected: null, usage: null };
-
-const CMS_FOLDER_SVG = '<svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" focusable="false"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.8l2 2h8.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="currentColor"/></svg>';
+// sub narrows a folder pill to one of its subfolders: "" all of it, "/" only its own files, "v2/" that subfolder.
+const cmsImages = { files: [], folder: "", sub: "", q: "", shown: CMS_IMAGES_PAGE, selected: null, usage: null };
 
 async function initImagesPage() {
   const status = document.getElementById("imagesStatus");
-  // The path's steps and the folder tiles are links (?path=…); a plain click opens the folder in place.
-  const followFolderLink = (event) => {
-    const link = event.target.closest("a[data-path]");
-    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    openImagesFolder(link.dataset.path, { push: true, focus: true });
-  };
-  document.getElementById("imagesPath").addEventListener("click", followFolderLink);
-  document.getElementById("imagesGrid").addEventListener("click", followFolderLink);
-  window.addEventListener("popstate", () => openImagesFolder(imagesPathFromUrl()));
+  document.getElementById("imagesFolders").addEventListener("click", (event) => {
+    const pill = event.target.closest("button[data-folder]");
+    if (!pill) return;
+    document.querySelectorAll("#imagesFolders button").forEach((b) => b.setAttribute("aria-pressed", b === pill));
+    setImagesFilter({ folder: pill.dataset.folder, sub: "" });
+    renderImagesSubfolders();
+  });
+  document.getElementById("imagesSubfolders").addEventListener("click", (event) => {
+    const pill = event.target.closest("button[data-sub]");
+    if (!pill) return;
+    document.querySelectorAll("#imagesSubfolders button").forEach((b) => b.setAttribute("aria-pressed", b === pill));
+    setImagesFilter({ sub: pill.dataset.sub });
+  });
   document.getElementById("imagesSearch").addEventListener("input", (event) => setImagesFilter({ q: event.target.value }));
   document.getElementById("imagesMore").addEventListener("click", () => {
     cmsImages.shown += CMS_IMAGES_PAGE;
@@ -367,49 +366,7 @@ async function initImagesPage() {
     return;
   }
   setCmsRailCount("images", cmsImages.files.length);
-  openImagesFolder(imagesPathFromUrl());
-  history.replaceState(null, "", imagesFolderHref(cmsImages.path));
-}
-
-// The folder named by ?path=, if the bucket has it; else where the page starts.
-function imagesPathFromUrl() {
-  const path = new URLSearchParams(location.search).get("path") ?? CMS_IMAGES_START;
-  return path === "" || (path.endsWith("/") && cmsImages.files.some((key) => key.startsWith(path))) ? path : CMS_IMAGES_START;
-}
-
-function imagesFolderHref(path) {
-  return `?path=${encodeURIComponent(path)}`;
-}
-
-/** Opens a folder: its path, subfolders and images. push adds a history step (so Back goes up); focus moves
- *  keyboard focus to the path's current step, as the clicked tile is gone. */
-function openImagesFolder(path, { push = false, focus = false } = {}) {
-  if (push && path !== cmsImages.path) history.pushState(null, "", imagesFolderHref(path));
-  Object.assign(cmsImages, { path, shown: CMS_IMAGES_PAGE, selected: null });
-  document.getElementById("imagesSelection").hidden = true;
-  renderImagesPath();
-  renderImagesUpload();
   renderImagesGrid();
-  if (focus) document.querySelector("#imagesPath [aria-current]").focus();
-}
-
-/** The bucket, then each folder down to the open one (the last marked current), as links. */
-function renderImagesPath() {
-  const parts = cmsImages.path.split("/").filter(Boolean);
-  const steps = [{ name: CMS_IMAGES_BUCKET, path: "" },
-    ...parts.map((name, i) => ({ name, path: `${parts.slice(0, i + 1).join("/")}/` }))];
-  document.querySelector("#imagesPath ol").innerHTML = steps.map((step, i) =>
-    `<li><a href="${imagesFolderHref(step.path)}" data-path="${escapeHtml(step.path)}"${i === steps.length - 1 ? ` aria-current="page"` : ""}>` +
-    `${escapeHtml(step.name)}</a></li>`).join("");
-}
-
-// Upload goes to the CMS folder the open folder sits in (img/cards/v2/ is still Card sets); elsewhere it's off.
-function renderImagesUpload() {
-  const folder = cmsImageFolder(cmsImages.path);
-  const button = document.getElementById("imagesUpload");
-  button.disabled = !folder;
-  button.textContent = folder ? `Upload to ${folder.label}` : "Upload image";
-  document.getElementById("imagesUploadNote").hidden = Boolean(folder);
 }
 
 function setImagesFilter(change) {
@@ -417,55 +374,45 @@ function setImagesFilter(change) {
   renderImagesGrid();
 }
 
-/** Without a search: the open folder's subfolders, then its own images. With one: every matching image
- *  in it or below, each naming its folder. Images in S3's alphabetical order, a page at a time. */
-function renderImagesGrid() {
-  const { path } = cmsImages;
-  const query = cmsImages.q.trim().toLowerCase();
-  const below = cmsImages.files.filter((key) => key.startsWith(path));
-  const fileName = (key) => key.slice(key.lastIndexOf("/") + 1);
-  const matches = query
-    ? below.filter((key) => fileName(key).toLowerCase().includes(query))
-    : below.filter((key) => !key.slice(path.length).includes("/"));
-  const folders = query ? [] : imagesSubfolders(below, path);
+// The pills' folder's subfolders (Card sets has v2/), from the file list; [] for All, Other or a flat folder.
+function imagesSubfolderNames(dir) {
+  return [...new Set(cmsImages.files.filter((key) => key.startsWith(dir))
+    .map((key) => key.slice(dir.length)).filter((rest) => rest.includes("/")).map((rest) => rest.split("/")[0] + "/"))].sort();
+}
 
+/** A second row of pills when the chosen folder has subfolders: All, the folder's own files, then each subfolder. */
+function renderImagesSubfolders() {
+  const folder = CMS_IMAGE_FOLDERS.find((f) => f.key === cmsImages.folder);
+  const names = folder ? imagesSubfolderNames(folder.dir) : [];
+  const row = document.getElementById("imagesSubfolders");
+  row.hidden = !names.length;
+  if (!names.length) return;
+  const short = folder.dir.slice("img/".length);
+  row.setAttribute("aria-label", `${folder.label} subfolder`);
+  row.innerHTML = [["", "All"], ["/", short], ...names.map((name) => [name, short + name])]
+    .map(([sub, label]) => `<button type="button" data-sub="${escapeHtml(sub)}" aria-pressed="${sub === cmsImages.sub}">${escapeHtml(label)}</button>`).join("");
+}
+
+/** The filtered images, in S3's alphabetical order, a page at a time. */
+function renderImagesGrid() {
+  const query = cmsImages.q.trim().toLowerCase();
+  const matches = cmsImages.files.filter((key) => {
+    const folder = cmsImageFolder(key);
+    if (cmsImages.folder === "other" ? folder : cmsImages.folder && folder?.key !== cmsImages.folder) return false;
+    const rest = folder ? key.slice(folder.dir.length) : "";
+    if (cmsImages.sub === "/" ? rest.includes("/") : cmsImages.sub && !rest.startsWith(cmsImages.sub)) return false;
+    return !query || key.slice(key.lastIndexOf("/") + 1).toLowerCase().includes(query);
+  });
   const grid = document.getElementById("imagesGrid");
-  grid.replaceChildren(...folders.map(imagesFolderTile), ...matches.slice(0, cmsImages.shown).map((key) => {
-    const where = key.slice(path.length, key.length - fileName(key).length);
-    return cmsImageTile(key, fileName(key), key === cmsImages.selected, () => selectImage(key), query ? (where || "This folder") : "");
-  }));
+  grid.replaceChildren(...matches.slice(0, cmsImages.shown).map((key) =>
+    cmsImageTile(key, key.slice((cmsImageFolder(key)?.dir || "img/").length), key === cmsImages.selected,
+      () => selectImage(key), cmsImageFolder(key)?.label || "Other")));
 
   const shown = Math.min(cmsImages.shown, matches.length);
-  const count = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
-  document.getElementById("imagesStatus").textContent = query
-    ? (matches.length ? `Showing ${shown.toLocaleString("en-US")} of ${count(matches.length, "match")}` : "No images match.")
-    : [folders.length ? count(folders.length, "folder") : "", matches.length ? `${shown.toLocaleString("en-US")} of ${count(matches.length, "image")}` : ""]
-      .filter(Boolean).join(", ") || "This folder is empty.";
+  document.getElementById("imagesStatus").textContent = matches.length
+    ? `Showing ${shown.toLocaleString("en-US")} of ${matches.length.toLocaleString("en-US")}`
+    : "No images match.";
   document.getElementById("imagesMore").hidden = shown >= matches.length;
-}
-
-// The direct subfolders of path, A to Z, each with how many images sit anywhere below it.
-function imagesSubfolders(keys, path) {
-  const counts = new Map();
-  keys.forEach((key) => {
-    const rest = key.slice(path.length);
-    const slash = rest.indexOf("/");
-    if (slash < 0) return;
-    const name = rest.slice(0, slash);
-    counts.set(name, (counts.get(name) || 0) + 1);
-  });
-  return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => ({ name, path: `${path}${name}/`, count }));
-}
-
-function imagesFolderTile(folder) {
-  const tile = document.createElement("a");
-  tile.className = "cms-image-tile cms-image-folder";
-  tile.href = imagesFolderHref(folder.path);
-  tile.dataset.path = folder.path;
-  tile.innerHTML = `<span class="cms-image-folder-icon">${CMS_FOLDER_SVG}</span>` +
-    `<span class="cms-image-tile-name">${escapeHtml(folder.name)}</span>` +
-    `<span class="cms-image-tile-folder">${folder.count.toLocaleString("en-US")} image${folder.count === 1 ? "" : "s"}</span>`;
-  return tile;
 }
 
 function selectImage(key) {
@@ -487,19 +434,21 @@ async function copyImageLink() {
   }
 }
 
-/** Upload into the CMS folder the open folder sits in (the button is off outside one). */
-function uploadFromImagesPage() {
-  const folder = cmsImageFolder(cmsImages.path);
-  if (!folder) return;
+/** Upload into the selected folder tab; under All (or Other) it asks for a folder first. */
+async function uploadFromImagesPage() {
+  const folder = CMS_IMAGE_FOLDERS.find((f) => f.key === cmsImages.folder);
+  if (!folder) {
+    await cmsAlert("Choose a folder first (Card sets, Wax packs, Figures, Money Wax or Core Content), then upload.");
+    return;
+  }
   openCmsPicker({
     title: `Upload to ${folder.label}`, dir: folder.dir, process: folder.process, uploadOnly: true,
     slotChoice: folder.key === "cards",
     // The upload already added the new keys to the shared file list (cmsImages.files is that same array).
-    // The new image's folder opens (a card set image lands in img/cards/v2/), with the image selected.
     onSelect: (fileName) => {
-      const key = folder.dir + fileName;
-      openImagesFolder(key.slice(0, key.lastIndexOf("/") + 1), { push: true });
-      selectImage(key);
+      renderImagesSubfolders(); // a first upload can add a subfolder (card set images go in v2/)
+      renderImagesGrid();
+      selectImage(folder.dir + fileName);
       document.getElementById("imagesSelectionStatus").textContent = `Uploaded ${fileName}.`;
     }
   });
