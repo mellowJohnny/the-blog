@@ -411,12 +411,21 @@ async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, autho
 
 const CARD_SET_CHECKLIST_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev"; // getChecklistBySetName, as in wax.js
 
+const CARD_SET_MFGS = ["O-Pee-Chee", "Topps", "Upper Deck", "Score", "Pro Set", "Fleer", "Leaf", "Pinnacle", "Pacific", "Ultimate"];
+
 const cardSetFieldValue = (id) => document.getElementById(id).value;
+
+// Both forms' Manufacturer drop-down; a saved value missing from the list is kept as an extra option.
+function fillCardSetMfgs(current = "") {
+  const names = current && !CARD_SET_MFGS.includes(current) ? [...CARD_SET_MFGS, current] : CARD_SET_MFGS;
+  document.getElementById("mfg").replaceChildren(...names.map((name) => new Option(name, name, false, name === current)));
+}
 const cardSetRadioValue = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
 
 /** Starts a card set form: "new" (createCardSet.html) or "edit" (setEdit.html, which loads ?setID=). */
 function initCardSetForm(mode) {
   initTinyEditor("#postBody", { cardImageBlocks: true, reviewStarter: mode === "new", width: "100%" });
+  fillCardSetMfgs();
   initStarRatingWidget();
   initPreviewDialog();
   document.getElementById("seoURLSlug").addEventListener("input", showSlugAddress);
@@ -829,7 +838,7 @@ function setStarRating(value, containerId = "starRatingWidget") {
   document.getElementById("seoURLSlug").value = seoURLSlug;
   document.getElementById("seoTags").value = seoTags;
   document.getElementById("author").value = author;
-  document.getElementById("mfg").value = mfg;
+  fillCardSetMfgs(mfg);
   document.getElementById("size").value = size;
   document.getElementById("subsets").value = subsets;
   document.getElementById("stars").value = stars;
