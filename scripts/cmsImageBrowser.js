@@ -3,6 +3,7 @@
 
 const CMS_IMAGE_LIST_URL = "https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev"; // cmsImagePicker API
 const CMS_IMAGE_UPLOAD_URL = "https://k95rdenpn5.execute-api.us-east-2.amazonaws.com/dev"; // cmsImageUploader API
+const CMS_IMAGE_DELETE_URL = ""; // deleteCmsImage API: TODO, the prod URL once it exists
 const CMS_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/";
 
 // The folders the CMS uploads to. process(file, slot) turns a chosen photo into the file to upload; none: as chosen.
@@ -359,6 +360,7 @@ async function initImagesPage() {
   document.getElementById("imagesUpload").addEventListener("click", uploadFromImagesPage);
   document.getElementById("imagesCopy").addEventListener("click", copyImageLink);
   document.getElementById("imagesUsage").addEventListener("click", showImageUsage);
+  document.getElementById("imagesDelete").addEventListener("click", deleteSelectedImage);
 
   cmsImages.files = await loadCmsImageFiles();
   if (!cmsImages.files.length) {
@@ -422,6 +424,7 @@ function selectImage(key) {
   showCmsImagePath(document.getElementById("imagesSelectedName"), "Selected", key);
   document.getElementById("imagesSelectionStatus").textContent = "";
   document.getElementById("imagesUsageList").replaceChildren();
+  document.getElementById("imagesDelete").hidden = !CMS_IMAGE_DELETE_URL || !cmsImageFolder(key);
 }
 
 async function copyImageLink() {
@@ -515,30 +518,110 @@ async function loadUsageCardSets(sets, token) {
   return records;
 }
 
-/** Lists every record whose fields mention the selected file name (as a whole name, not inside a longer one). */
+/** The records whose fields mention a key's file name (as a whole name, not inside a longer one). */
+async function findImageUses(key) {
+  const name = key.slice(key.lastIndexOf("/") + 1);
+  const pattern = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+  return (await loadImageUsageIndex()).filter((record) => pattern.test(record.text));
+}
+
+function listImageUses(uses) {
+  document.getElementById("imagesUsageList").replaceChildren(...uses.map((use) => {
+    const li = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = use.href;
+    link.textContent = use.label;
+    li.append(`${use.kind}: `, link);
+    return li;
+  }));
+}
+
+const imageUsageCheckingText = () => cmsImages.usage ? "Checking…" : "Checking every card set, pack, figure, Money Wax item and post…";
+const imageUsesText = (n) => `${n} place${n === 1 ? "" : "s"}`;
+
 async function showImageUsage() {
   const key = cmsImages.selected;
   const status = document.getElementById("imagesSelectionStatus");
-  const list = document.getElementById("imagesUsageList");
-  const name = key.slice(key.lastIndexOf("/") + 1);
-  const pattern = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-  list.replaceChildren();
-  status.textContent = cmsImages.usage ? "Checking…" : "Checking every card set, pack, figure, Money Wax item and post…";
+  listImageUses([]);
+  status.textContent = imageUsageCheckingText();
 
   try {
-    const uses = (await loadImageUsageIndex()).filter((record) => pattern.test(record.text));
+    const uses = await findImageUses(key);
     if (cmsImages.selected !== key) return;
-    status.textContent = uses.length ? `Used in ${uses.length} place${uses.length === 1 ? "" : "s"}:` : "Not used anywhere.";
-    list.replaceChildren(...uses.map((use) => {
-      const li = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = use.href;
-      link.textContent = use.label;
-      li.append(`${use.kind}: `, link);
-      return li;
-    }));
+    status.textContent = uses.length ? `Used in ${imageUsesText(uses.length)}:` : "Not used anywhere.";
+    listImageUses(uses);
   } catch (error) {
     console.log("Image usage error:", error);
     if (cmsImages.selected === key) status.textContent = "Couldn't check where it's used. Try again.";
   }
+}
+
+/************************************* Delete *************************************/
+
+/** Deletes the selected image and its phone copy, but only once the usage check finds it unused. */
+async function deleteSelectedImage() {
+  const selected = cmsImages.selected;
+  const key = selected.replace(/-sm\.webp$/, ".webp"); // a phone copy goes through its full-size image
+  const name = key.slice(key.lastIndexOf("/") + 1);
+  const status = document.getElementById("imagesSelectionStatus");
+  const button = document.getElementById("imagesDelete");
+  button.disabled = true;
+  listImageUses([]);
+  status.textContent = imageUsageCheckingText();
+
+  try {
+    let uses;
+    try {
+      uses = await findImageUses(key);
+    } catch (error) {
+      console.log("Image usage error:", error);
+      status.textContent = "Couldn't check where it's used, so it wasn't deleted. Try again.";
+      return;
+    }
+    if (cmsImages.selected !== selected) return;
+    if (uses.length) {
+      status.textContent = `Can't delete: it's used in ${imageUsesText(uses.length)}. Remove it from ${uses.length === 1 ? "there" : "those"} first.`;
+      listImageUses(uses);
+      return;
+    }
+    status.textContent = "";
+    const pair = key.endsWith(".webp") && cmsImages.files.includes(key.replace(/\.webp$/, "-sm.webp"));
+    if (!await cmsConfirm(`Delete ${name}${pair ? " and its phone copy" : ""}? This cannot be undone.`)) return;
+    await sendImageDelete(selected);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function sendImageDelete(key) {
+  try {
+    const response = await fetch(CMS_IMAGE_DELETE_URL, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", "Authorization": await getAuthToken() },
+      body: JSON.stringify({ key })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      await cmsAlert(data.error || "An unknown error occurred.");
+      return;
+    }
+    removeDeletedImages(data.deleted || [key]);
+    await cmsAlert(data.message || "Image deleted.", { success: true });
+  } catch (error) {
+    console.log("Image delete error:", error);
+    await cmsAlert("Network error deleting the image.");
+  }
+}
+
+// Drops the keys from the shared file list in place (the picker reads the same array), then redraws.
+function removeDeletedImages(keys) {
+  for (const key of keys) {
+    const at = cmsImages.files.indexOf(key);
+    if (at !== -1) cmsImages.files.splice(at, 1);
+  }
+  cmsImages.selected = null;
+  document.getElementById("imagesSelection").hidden = true;
+  setCmsRailCount("images", cmsImages.files.length);
+  renderImagesSubfolders();
+  renderImagesGrid();
 }
