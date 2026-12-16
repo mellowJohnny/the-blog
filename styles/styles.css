@@ -7998,7 +7998,12 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   text-wrap: pretty; /* avoids a lone word on a paragraph's last line */
 }
 
+/* A set's entries two to a row where there's room (one on phones and narrow tablets). auto-fill keeps a lone
+   entry at half width, so every set's columns line up. */
 .worth-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  column-gap: 32px;
   list-style: none;
   margin: 0 0 18px;
   padding: 0;
