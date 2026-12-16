@@ -5784,6 +5784,70 @@ body:has(.site-footer) {
   aspect-ratio: 1;
 }
 
+/* Upload goes to the CMS folder that's open; elsewhere the button is off and the note says why */
+.cms-images-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.cms-images-upload small {
+  font-size: 13px;
+  color: var(--color-byline);
+}
+
+.cms-list-head button.dash-action-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cms-list-head button.dash-action-primary:disabled:hover {
+  background-color: var(--color-button);
+}
+
+/* The open folder's path, S3-style: bucket › img › cards. The separators are CSS, so screen readers skip them. */
+.cms-images-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+}
+
+.cms-images-path li + li::before {
+  content: "›" / "";
+  margin-inline-end: 6px;
+}
+
+.cms-images-path a:is(:link, :visited) {
+  color: var(--color-link);
+}
+
+.cms-images-path a[aria-current] {
+  font-weight: 700;
+  color: var(--color-text-dark);
+  text-decoration: none;
+}
+
+/* A folder tile: an image tile's frame with a folder icon in the image's square, its name and image count */
+.cms-image-folder:is(:link, :visited) {
+  color: var(--color-text-dark);
+  text-decoration: none;
+}
+
+.cms-image-folder-icon {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background-color: var(--color-page-bg);
+  color: var(--color-button);
+}
+
 /* Sticks to the bottom of the window, so a tile picked high in the grid still shows its actions */
 .cms-images-selection {
   position: sticky;

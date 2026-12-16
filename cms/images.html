@@ -53,22 +53,18 @@
         <main class="cms-list">
           <div class="cms-list-head">
             <h1>Images</h1>
-            <button type="button" class="dash-action dash-action-primary" id="imagesUpload">Upload image</button>
+            <div class="cms-images-upload">
+              <button type="button" class="dash-action dash-action-primary" id="imagesUpload" aria-describedby="imagesUploadNote">Upload image</button>
+              <small id="imagesUploadNote">Open Card sets, Wax packs, Figures, Money Wax or Core Content (blog) to upload.</small>
+            </div>
           </div>
+
+          <nav class="cms-crumbs cms-images-path" id="imagesPath" aria-label="Folder"><ol></ol></nav>
 
           <search class="cms-list-filters">
             <div class="cms-list-fields">
-              <div class="cms-pills" id="imagesFolders" role="group" aria-label="Folder">
-                <button type="button" data-folder="" aria-pressed="true">All</button>
-                <button type="button" data-folder="cards" aria-pressed="false">Card sets</button>
-                <button type="button" data-folder="waxPacks" aria-pressed="false">Wax packs</button>
-                <button type="button" data-folder="figures" aria-pressed="false">Figures</button>
-                <button type="button" data-folder="moneyWax" aria-pressed="false">Money Wax</button>
-                <button type="button" data-folder="blog" aria-pressed="false">Core Content</button>
-                <button type="button" data-folder="other" aria-pressed="false">Other</button>
-              </div>
-              <label class="visually-hidden" for="imagesSearch">Search file names</label>
-              <input type="search" id="imagesSearch" placeholder="Search file names" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+              <label class="visually-hidden" for="imagesSearch">Search file names in this folder and below</label>
+              <input type="search" id="imagesSearch" placeholder="Search this folder and below" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
             </div>
           </search>
 
