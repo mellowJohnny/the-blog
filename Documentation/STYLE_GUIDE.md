@@ -238,9 +238,19 @@ The rail's entries are 8px 14px pills with 8px corners in
 `--color-text-dark`; hover fills them with `--color-nav-shelf`. The current
 section has `aria-current="page"` and the filled pill (`--color-button`,
 white text), the same idea as the public year picker, with a 2px outline
-under `forced-colors: active`. Group headings (Content, Tools, Previews) are
-12px uppercase `<p class="cms-rail-heading">` in `--color-byline`, with 1px
-letter spacing.
+under `forced-colors: active`.
+
+Each group (Content, Media, Tools, Previews) is a collapsible
+`<details class="cms-rail-group">`. Its heading is the
+`<summary class="cms-rail-heading">`: 12px uppercase in `--color-byline`
+with 1px letter spacing, and a chevron before the text that points down when
+the group is open and right when it's collapsed. A group's links are
+indented, with a 2px `--color-nav-shelf` line down their left, so they read
+as children of the heading. Dashboard, which has no group, stays a plain
+entry at the top. The groups you collapse are remembered in this browser
+(`localStorage` `cmsRailCollapsed`, no expiry), but the group holding the
+current page always opens, so its highlighted entry stays visible. The
+summary holds plain text only: no heading element inside it.
 
 ### Colours and type
 

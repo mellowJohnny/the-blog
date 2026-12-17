@@ -40,21 +40,52 @@ const CMS_RAIL_COUNTS_KEY = "cmsRailCounts";
 const CMS_RAIL_COUNTS_TTL_MS = 60 * 60 * 1000; // owner's choice: stored counts are trusted for an hour
 let cmsRailCountsRefresh = null;
 
+// Sections the owner has collapsed (keys like "tools"), kept in this browser with no expiry (owner's choice).
+const CMS_RAIL_COLLAPSED_KEY = "cmsRailCollapsed";
+const cmsRailGroupKey = (group) => group.heading.toLowerCase();
+
+function readCmsRailCollapsed() {
+  try {
+    const keys = JSON.parse(localStorage.getItem(CMS_RAIL_COLLAPSED_KEY));
+    return Array.isArray(keys) ? keys : [];
+  } catch {
+    return [];
+  }
+}
+
+// A headed group is a <details>: collapsed if saved so, but the one holding the current page always opens.
 function cmsRailHtml(pageId) {
+  const collapsed = readCmsRailCollapsed();
   return CMS_RAIL.map((group) => {
-    const heading = group.heading ? `<p class="cms-rail-heading">${group.heading}</p>` : "";
     const links = group.items.map((item) => {
       const current = item.pages.includes(pageId) ? ' aria-current="page"' : "";
       // The space keeps the link's name "Card Sets 64", not "Card Sets64"; flex layout drops it visually.
       const count = item.count ? ` <span class="cms-rail-count" data-count="${item.count}"></span>` : "";
       return `<li><a href="${item.href}"${current}><span>${escapeHtml(item.label)}</span>${count}</a></li>`;
     }).join("");
-    return `${heading}<ul class="cms-rail-list">${links}</ul>`;
+    const list = `<ul class="cms-rail-list">${links}</ul>`;
+    if (!group.heading) return list;
+    const key = cmsRailGroupKey(group);
+    const open = !collapsed.includes(key) || group.items.some((item) => item.pages.includes(pageId));
+    return `<details class="cms-rail-group" data-group="${key}"${open ? " open" : ""}>`
+      + `<summary class="cms-rail-heading">${escapeHtml(group.heading)}</summary>${list}</details>`;
   }).join("");
 }
 
 function renderCmsShell(pageId) {
-  document.getElementById("cmsRail").innerHTML = cmsRailHtml(pageId);
+  const rail = document.getElementById("cmsRail");
+  rail.innerHTML = cmsRailHtml(pageId);
+  // toggle doesn't bubble, so one listener per section. A section rendered open also fires one toggle on
+  // insert: skipped (no change), so a section opened only for the current page keeps its saved "collapsed".
+  rail.querySelectorAll(".cms-rail-group").forEach((section) => {
+    let wasOpen = section.open;
+    section.addEventListener("toggle", () => {
+      if (section.open === wasOpen) return;
+      wasOpen = section.open;
+      const keys = readCmsRailCollapsed().filter((key) => key !== section.dataset.group);
+      localStorage.setItem(CMS_RAIL_COLLAPSED_KEY, JSON.stringify(section.open ? keys : [...keys, section.dataset.group]));
+    });
+  });
   initCmsHints();
   const stored = readCmsRailCounts();
   // Stored counts missing a key (saved before that count existed) are refetched.

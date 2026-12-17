@@ -1274,12 +1274,76 @@ body:has(.cms-shell) {
   font-size: 16px;
 }
 
+/* A section's heading is its <summary>: click it to collapse the section (cmsRailHtml(), cmsShell.js) */
 .cms-rail-heading {
-  margin: 18px 14px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 6px;
+  padding: 4px 14px 4px 6px;
+  border-radius: 6px;
+  list-style: none;
   font-size: 12px;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--color-byline);
+  cursor: pointer;
+}
+
+.cms-rail-heading::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron: points down when open, right when collapsed */
+.cms-rail-heading::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+  rotate: -90deg;
+}
+
+.cms-rail-group[open] > .cms-rail-heading::before {
+  rotate: 0deg;
+}
+
+.cms-rail-heading:hover {
+  color: var(--color-text-dark);
+}
+
+.cms-rail-heading:focus-visible {
+  outline: 2px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+/* A section's links hang off its heading: inset, with a line down their left */
+.cms-rail-group > .cms-rail-list {
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 2px solid var(--color-nav-shelf);
+}
+
+.cms-rail-group::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.cms-rail-group:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cms-rail-heading::before {
+    transition: rotate 0.2s;
+  }
+
+  .cms-rail-group::details-content {
+    transition: block-size 0.2s ease-in-out, content-visibility 0.2s, display 0.2s;
+    transition-behavior: allow-discrete;
+  }
 }
 
 .cms-rail-list {
@@ -1347,6 +1411,15 @@ body:has(.cms-shell) {
 
   .cms-rail {
     padding-inline: 8px;
+  }
+
+  .cms-rail-group > .cms-rail-list {
+    margin-left: 8px;
+    padding-left: 4px;
+  }
+
+  .cms-rail-group .cms-rail-list a {
+    padding-inline: 10px;
   }
 
   .cms-work {
