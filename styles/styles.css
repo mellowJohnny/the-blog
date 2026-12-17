@@ -1318,10 +1318,11 @@ body:has(.cms-shell) {
   outline-offset: 2px;
 }
 
-/* A section's links hang off its heading: inset */
+/* A section's links hang off its heading: inset, with a line down their left */
 .cms-rail-group > .cms-rail-list {
   margin-left: 12px;
   padding-left: 8px;
+  border-left: 2px solid var(--color-nav-shelf);
 }
 
 .cms-rail-group::details-content {
@@ -1684,7 +1685,7 @@ body:has(.cms-shell) {
 }
 
 /* flex: 1 sizes it from the free space; width and margin undo the CMS text box's fixed 450px and 8px */
-.dash-todo-add input {
+:is(.dash-todo-add, .dash-todo-edit) input {
   flex: 1;
   width: auto;
   min-width: 0;
@@ -1828,6 +1829,24 @@ body:has(.cms-shell) {
   text-decoration: line-through;
 }
 
+/* Edit and Delete, side by side in the row's last column */
+.dash-todo-actions {
+  display: flex;
+  gap: 12px;
+}
+
+/* The row being edited: the form takes the text and actions columns */
+.dash-todo-edit {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-todo-done .dash-todo-edit {
+  grid-column: 1 / -1;
+}
+
 .dash-todo-when {
   flex: none;
   font-size: 13px;
@@ -1844,7 +1863,7 @@ body:has(.cms-shell) {
   margin-top: 8px;
 }
 
-.dash-todo-done .cms-link-btn {
+.dash-todo-done > .cms-link-btn {
   margin-top: 10px;
 }
 

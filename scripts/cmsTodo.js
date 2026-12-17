@@ -8,7 +8,7 @@ const TODO_MAX_TEXT = 300;
 
 // todos is the saved order: open items in display order, done ones anywhere (they're shown newest done first).
 const todoState = { todos: [], updatedAt: null, loaded: false, pending: false, saving: false, failed: false,
-  conflict: false, timer: null, undo: null, drag: null, announceTimer: null, finishing: new Map() };
+  conflict: false, timer: null, undo: null, drag: null, announceTimer: null, finishing: new Map(), editing: null };
 
 // How long a ticked item stays put, checked and struck through, before it moves to Done.
 const TODO_FINISH_DELAY = 1000;
@@ -35,13 +35,29 @@ async function initTodoList() {
       else toggleTodo(id, event.target.checked);
     });
     todoEl(id).addEventListener("click", (event) => {
-      if (event.target.closest(".dash-todo-delete")) deleteTodo(event.target.closest("li").dataset.id);
+      const rowId = event.target.closest("li")?.dataset.id;
+      if (event.target.closest(".dash-todo-delete")) deleteTodo(rowId);
+      if (event.target.closest(".dash-todo-edit-btn")) startTodoEdit(rowId);
+      if (event.target.closest(".dash-todo-cancel")) cancelTodoEdit();
+    });
+    todoEl(id).addEventListener("submit", (event) => {
+      event.preventDefault();
+      saveTodoEdit();
+    });
+    todoEl(id).addEventListener("input", (event) => {
+      if (todoState.editing && event.target.closest(".dash-todo-edit")) todoState.editing.draft = event.target.value;
+    });
+    todoEl(id).addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && event.target.closest(".dash-todo-edit")) {
+        event.preventDefault();
+        cancelTodoEdit();
+      }
     });
   });
   todoEl("todoOpen").addEventListener("pointerdown", startTodoDrag);
   todoEl("todoOpen").addEventListener("keydown", moveTodoByKey);
   window.addEventListener("beforeunload", (event) => {
-    if (todoState.pending || todoState.saving || todoState.finishing.size) event.preventDefault();
+    if (todoState.pending || todoState.saving || todoState.finishing.size || todoEditChanged()) event.preventDefault();
   });
   await loadTodos();
 }
@@ -71,11 +87,19 @@ async function loadTodos() {
 function renderTodos() {
   const open = todoState.todos.filter((todo) => !todo.done);
   const done = todoState.todos.filter((todo) => todo.done).sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)));
+  // A redraw mid-edit keeps the form (drawn from the draft) and puts the caret back where it was.
+  const field = document.activeElement?.closest(".dash-todo-edit") ? document.activeElement : null;
+  const caret = field?.type === "text" ? [field.selectionStart, field.selectionEnd] : null;
   todoEl("todoOpen").innerHTML = open.map((todo) => todoItemHtml(todo, true)).join("");
   todoEl("todoDone").innerHTML = done.map((todo) => todoItemHtml(todo, false)).join("");
   todoEl("todoEmpty").hidden = open.length > 0;
   todoEl("todoDoneWrap").hidden = !done.length;
   todoEl("todoDoneCount").textContent = done.length;
+  const input = document.querySelector(".dash-todo-edit input");
+  if (field && input) {
+    input.focus();
+    if (caret) input.setSelectionRange(...caret);
+  }
 }
 
 // The handle's six dots; its name says which item it moves, and the hint says how.
@@ -90,10 +114,22 @@ function todoItemHtml(todo, open) {
   // Only the checkbox (in a 44px label) ticks the item; its text stays selectable and names it.
   const textId = `todo-text-${escapeHtml(todo.id)}`;
   const finishing = todoState.finishing.has(todo.id); // a redraw mid-wait keeps the tick showing
-  return `<li class="dash-todo-item${finishing ? " dash-todo-finishing" : ""}" data-id="${escapeHtml(todo.id)}">${handle}` +
+  const start = `<li class="dash-todo-item${finishing ? " dash-todo-finishing" : ""}" data-id="${escapeHtml(todo.id)}">${handle}`;
+  if (todoState.editing?.id === todo.id) return start + todoEditFormHtml(todo) + "</li>";
+  return start +
     `<div class="dash-todo-check"><label class="dash-todo-box"><input type="checkbox" aria-labelledby="${textId}"${open && !finishing ? "" : " checked"}></label>` +
     `<span id="${textId}">${text}</span>${doneOn}</div>` +
-    `<button type="button" class="cms-link-btn cms-link-danger dash-todo-delete" aria-label="Delete: ${text}">Delete</button></li>`;
+    `<div class="dash-todo-actions"><button type="button" class="cms-link-btn dash-todo-edit-btn" aria-label="Edit: ${text}">Edit</button>` +
+    `<button type="button" class="cms-link-btn cms-link-danger dash-todo-delete" aria-label="Delete: ${text}">Delete</button></div></li>`;
+}
+
+/** The row's edit form: Enter submits natively (IME-safe), Escape or Cancel closes it. */
+function todoEditFormHtml(todo) {
+  const inputId = `todo-edit-${escapeHtml(todo.id)}`;
+  return `<form class="dash-todo-edit"><label class="visually-hidden" for="${inputId}">Edit to-do</label>` +
+    `<input type="text" id="${inputId}" maxlength="${TODO_MAX_TEXT}" required value="${escapeHtml(todoState.editing.draft)}">` +
+    `<button type="submit" class="cms-link-btn">Save</button>` +
+    `<button type="button" class="cms-link-btn dash-todo-cancel">Cancel</button></form>`;
 }
 
 /** The status line, with an optional action button (Undo, Retry or Reload) beside it. */
@@ -186,6 +222,54 @@ async function clearDoneTodos() {
   renderTodos();
   todoEl("todoText").focus();
   saveTodosSoon();
+}
+
+/************************************* Editing *************************************/
+
+/** One row at a time: opening another row's form saves this one first (or drops it if it's blank). */
+function startTodoEdit(id) {
+  const todo = todoState.todos.find((item) => item.id === id);
+  if (!todo) return;
+  if (todoState.editing) commitTodoEdit();
+  todoState.editing = { id, draft: todo.text };
+  renderTodos();
+  const input = document.querySelector(".dash-todo-edit input");
+  input?.focus();
+  input?.select();
+}
+
+function todoEditChanged() {
+  const { editing } = todoState;
+  return Boolean(editing) && todoState.todos.find((todo) => todo.id === editing.id)?.text !== editing.draft.trim();
+}
+
+// Writes the draft into the list (blank or unchanged: nothing); returns the id. The caller redraws.
+function commitTodoEdit() {
+  const { id, draft } = todoState.editing;
+  todoState.editing = null;
+  const todo = todoState.todos.find((item) => item.id === id);
+  const text = draft.trim().slice(0, TODO_MAX_TEXT);
+  if (todo && text && text !== todo.text) {
+    todo.text = text;
+    saveTodosSoon();
+  }
+  return id;
+}
+
+function saveTodoEdit() {
+  if (todoState.editing) closeTodoEdit(commitTodoEdit());
+}
+
+function cancelTodoEdit() {
+  if (!todoState.editing) return;
+  const { id } = todoState.editing;
+  todoState.editing = null;
+  closeTodoEdit(id);
+}
+
+function closeTodoEdit(id) {
+  renderTodos();
+  document.querySelector(`li[data-id="${CSS.escape(id)}"] .dash-todo-edit-btn`)?.focus();
 }
 
 /************************************* Saving *************************************/
@@ -296,7 +380,7 @@ function moveTodoByKey(event) {
 /** Pointer drag from a handle: the real row follows the pointer, a line marks the drop spot, the move happens on release. */
 function startTodoDrag(event) {
   const handle = event.target.closest(".dash-todo-handle");
-  if (!handle || event.button !== 0 || todoState.drag) return;
+  if (!handle || event.button !== 0 || todoState.drag || handle.closest("li").querySelector(".dash-todo-edit")) return;
   event.preventDefault();
   const item = handle.closest("li");
   item.getAnimations().forEach((animation) => animation.finish());
