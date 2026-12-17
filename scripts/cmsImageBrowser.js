@@ -3,7 +3,7 @@
 
 const CMS_IMAGE_LIST_URL = "https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev"; // cmsImagePicker API
 const CMS_IMAGE_UPLOAD_URL = "https://k95rdenpn5.execute-api.us-east-2.amazonaws.com/dev"; // cmsImageUploader API
-const CMS_IMAGE_DELETE_URL = ""; // deleteCmsImage API: TODO, the prod URL once it exists
+const CMS_IMAGE_DELETE_URL = "https://oku49y7oo6.execute-api.us-east-2.amazonaws.com/prod"; // deleteCmsImage
 const CMS_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/";
 
 // The folders the CMS uploads to. process(file, slot) turns a chosen photo into the file to upload; none: as chosen.
