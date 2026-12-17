@@ -1280,7 +1280,7 @@ body:has(.cms-shell) {
   align-items: center;
   gap: 6px;
   margin: 18px 0 6px;
-  padding: 4px 14px 4px 6px;
+  padding: 4px 14px;
   border-radius: 6px;
   list-style: none;
   font-size: 12px;
@@ -1294,8 +1294,8 @@ body:has(.cms-shell) {
   display: none;
 }
 
-/* The chevron: points down when open, right when collapsed */
-.cms-rail-heading::before {
+/* The chevron, just after the text (owner's choice): points down when open, right when collapsed */
+.cms-rail-heading::after {
   content: "";
   flex: none;
   width: 12px;
@@ -1305,7 +1305,7 @@ body:has(.cms-shell) {
   rotate: -90deg;
 }
 
-.cms-rail-group[open] > .cms-rail-heading::before {
+.cms-rail-group[open] > .cms-rail-heading::after {
   rotate: 0deg;
 }
 
@@ -1318,11 +1318,10 @@ body:has(.cms-shell) {
   outline-offset: 2px;
 }
 
-/* A section's links hang off its heading: inset, with a line down their left */
+/* A section's links hang off its heading: inset */
 .cms-rail-group > .cms-rail-list {
   margin-left: 12px;
   padding-left: 8px;
-  border-left: 2px solid var(--color-nav-shelf);
 }
 
 .cms-rail-group::details-content {
@@ -1336,7 +1335,7 @@ body:has(.cms-shell) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cms-rail-heading::before {
+  .cms-rail-heading::after {
     transition: rotate 0.2s;
   }
 
