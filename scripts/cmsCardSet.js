@@ -51,9 +51,10 @@ const waxPackKey = (pack) => `${pack.year}-${pack.packKey}`;
 const waxPackLabel = (pack) => String(pack.name).startsWith(String(pack.year)) ? pack.name : `${pack.name} (${pack.year})`;
 
 // Every pack, fetched once per page; a failed fetch clears the promise so the next keystroke retries.
+// no-store: the public endpoint is browser-cached for 30 minutes, which would hide newly added packs.
 function loadWaxPackIndex() {
   if (!waxPackIndexPromise) {
-    waxPackIndexPromise = fetch(CARD_SET_WAX_PACKS_URL)
+    waxPackIndexPromise = fetch(CARD_SET_WAX_PACKS_URL, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
       .then((packs) => (Array.isArray(packs) ? packs : []).filter((pack) => pack.packKey && pack.name))
       .catch((err) => {
