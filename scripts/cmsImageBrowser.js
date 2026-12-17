@@ -343,7 +343,7 @@ async function initImagesPage() {
     const pill = event.target.closest("button[data-folder]");
     if (!pill) return;
     document.querySelectorAll("#imagesFolders button").forEach((b) => b.setAttribute("aria-pressed", b === pill));
-    setImagesFilter({ folder: pill.dataset.folder, sub: "" });
+    setImagesFilter({ folder: pill.dataset.folder, sub: imagesDefaultSub(pill.dataset.folder) });
     renderImagesSubfolders();
   });
   document.getElementById("imagesSubfolders").addEventListener("click", (event) => {
@@ -368,6 +368,10 @@ async function initImagesPage() {
     return;
   }
   setCmsRailCount("images", cmsImages.files.length);
+  // Opens on the folder pill the page marks pressed (Card sets).
+  const folder = document.querySelector('#imagesFolders button[aria-pressed="true"]')?.dataset.folder || "";
+  Object.assign(cmsImages, { folder, sub: imagesDefaultSub(folder) });
+  renderImagesSubfolders();
   renderImagesGrid();
 }
 
@@ -382,7 +386,18 @@ function imagesSubfolderNames(dir) {
     .map((key) => key.slice(dir.length)).filter((rest) => rest.includes("/")).map((rest) => rest.split("/")[0] + "/"))].sort();
 }
 
-/** A second row of pills when the chosen folder has subfolders: All, the folder's own files, then each subfolder. */
+function imagesHasOwnFiles(dir) {
+  return cmsImages.files.some((key) => key.startsWith(dir) && !key.slice(dir.length).includes("/"));
+}
+
+// A folder with no files of its own opens on its first subfolder (Card sets: everything is in v2/).
+function imagesDefaultSub(folderKey) {
+  const folder = CMS_IMAGE_FOLDERS.find((f) => f.key === folderKey);
+  return folder && !imagesHasOwnFiles(folder.dir) ? imagesSubfolderNames(folder.dir)[0] || "" : "";
+}
+
+/** A second row of pills when the chosen folder has subfolders: All and the folder's own files (each only
+ * when it adds something), then each subfolder. */
 function renderImagesSubfolders() {
   const folder = CMS_IMAGE_FOLDERS.find((f) => f.key === cmsImages.folder);
   const names = folder ? imagesSubfolderNames(folder.dir) : [];
@@ -390,8 +405,10 @@ function renderImagesSubfolders() {
   row.hidden = !names.length;
   if (!names.length) return;
   const short = folder.dir.slice("img/".length);
+  const own = imagesHasOwnFiles(folder.dir);
+  const pills = [...(own || names.length > 1 ? [["", "All"]] : []), ...(own ? [["/", short]] : []), ...names.map((name) => [name, short + name])];
   row.setAttribute("aria-label", `${folder.label} subfolder`);
-  row.innerHTML = [["", "All"], ["/", short], ...names.map((name) => [name, short + name])]
+  row.innerHTML = pills
     .map(([sub, label]) => `<button type="button" data-sub="${escapeHtml(sub)}" aria-pressed="${sub === cmsImages.sub}">${escapeHtml(label)}</button>`).join("");
 }
 
