@@ -361,6 +361,15 @@ async function initImagesPage() {
   document.getElementById("imagesCopy").addEventListener("click", copyImageLink);
   document.getElementById("imagesUsage").addEventListener("click", showImageUsage);
   document.getElementById("imagesDelete").addEventListener("click", deleteSelectedImage);
+  // A click outside the grid, or Escape, unselects. The selection bar's buttons and any open
+  // dialog or alert (upload picker, delete confirm) don't count as outside.
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#imagesGrid, #imagesSelection, dialog, .cms-alert-overlay")) clearImageSelection();
+  });
+  document.addEventListener("keydown", (event) => {
+    const alertOpen = [...document.querySelectorAll(".cms-alert-overlay")].some((overlay) => overlay.style.display === "flex");
+    if (event.key === "Escape" && !alertOpen && !document.querySelector("dialog[open]")) clearImageSelection();
+  });
 
   cmsImages.files = await loadCmsImageFiles();
   if (!cmsImages.files.length) {
@@ -442,6 +451,13 @@ function selectImage(key) {
   document.getElementById("imagesSelectionStatus").textContent = "";
   document.getElementById("imagesUsageList").replaceChildren();
   document.getElementById("imagesDelete").hidden = !CMS_IMAGE_DELETE_URL || !cmsImageFolder(key);
+}
+
+function clearImageSelection() {
+  if (!cmsImages.selected) return;
+  cmsImages.selected = null;
+  document.querySelectorAll('#imagesGrid button[aria-pressed="true"]').forEach((tile) => tile.setAttribute("aria-pressed", "false"));
+  document.getElementById("imagesSelection").hidden = true;
 }
 
 async function copyImageLink() {
@@ -636,8 +652,7 @@ function removeDeletedImages(keys) {
     const at = cmsImages.files.indexOf(key);
     if (at !== -1) cmsImages.files.splice(at, 1);
   }
-  cmsImages.selected = null;
-  document.getElementById("imagesSelection").hidden = true;
+  clearImageSelection();
   setCmsRailCount("images", cmsImages.files.length);
   renderImagesSubfolders();
   renderImagesGrid();
