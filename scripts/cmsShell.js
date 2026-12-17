@@ -55,6 +55,7 @@ function cmsRailHtml(pageId) {
 
 function renderCmsShell(pageId) {
   document.getElementById("cmsRail").innerHTML = cmsRailHtml(pageId);
+  initCmsHints();
   const stored = readCmsRailCounts();
   // Stored counts missing a key (saved before that count existed) are refetched.
   const keys = CMS_RAIL.flatMap((group) => group.items).filter((item) => item.count).map((item) => item.count);
@@ -130,4 +131,25 @@ function setCmsRailCount(key, n) {
 /** After a save or delete that can change a count: the next page load counts again. */
 function clearCmsRailCounts() {
   localStorage.removeItem(CMS_RAIL_COUNTS_KEY);
+}
+
+// Field hints: an "i" button (.cms-hint-btn) opens its popover="hint" on hover/focus (interestfor)
+// and on click (popovertarget). Markup and ARIA are in each page; this adds what browsers lack.
+function initCmsHints() {
+  if (!document.querySelector(".cms-hint-btn")) return;
+  if (!("interestForElement" in HTMLButtonElement.prototype)) import("/scripts/vendor/interestfor.min.js");
+  // toggle doesn't bubble, so capture. The popover is the truth: Escape and click-away close it too.
+  document.addEventListener("toggle", ({ target, newState }) => {
+    if (!target.classList?.contains("cms-hint")) return;
+    document.querySelectorAll(`.cms-hint-btn[popovertarget="${CSS.escape(target.id)}"]`)
+      .forEach((btn) => btn.setAttribute("aria-expanded", String(newState === "open")));
+  }, true);
+  // Without popover="hint" (Safari) a hint acts as "manual" and a clicked one never closes: open it as "auto".
+  const probe = document.createElement("div");
+  probe.setAttribute("popover", "hint");
+  if (probe.popover !== "hint") {
+    document.addEventListener("beforetoggle", ({ target, newState }) => {
+      if (newState === "open" && target.classList?.contains("cms-hint")) target.setAttribute("popover", "auto");
+    }, true);
+  }
 }

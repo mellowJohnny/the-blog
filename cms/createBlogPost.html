@@ -70,13 +70,15 @@
             <div class="cms-form-main">
               <section class="cms-form-sec" aria-labelledby="secEntry">
                 <h2 id="secEntry">Entry</h2>
-                <fieldset class="cms-field">
-                  <legend>Type <span class="cms-req" aria-hidden="true">*</span></legend>
+                <fieldset class="cms-field" aria-describedby="blogTypeNote">
+                  <legend class="cms-field-label"><span>Type <span class="cms-req" aria-hidden="true">*</span></span>
+                    <button type="button" class="cms-hint-btn" interestfor="blogTypeNote" popovertarget="blogTypeNote" popovertargetaction="show" aria-label="About type" aria-expanded="false">i</button>
+                    <span popover="hint" id="blogTypeNote" class="cms-hint" role="tooltip">Fixed once saved. The archived types (Tech, Mach-E, SYNC Updates, Raspberry Pi) are no longer offered.</span>
+                  </legend>
                   <div class="cms-seg">
                     <label><input type="radio" name="blogType" value="98" required>About</label>
                     <label><input type="radio" name="blogType" value="99">Home Page</label>
                   </div>
-                  <small>Fixed once saved. The archived types (Tech, Mach-E, SYNC Updates, Raspberry Pi) are no longer offered.</small>
                 </fieldset>
                 <label class="cms-field">
                   <span>Title <span class="cms-req" aria-hidden="true">*</span></span>
@@ -105,10 +107,14 @@
                       <button type="button" class="input-button btn-secondary" id="blImageButton" onclick="browseBlogImage()">Choose or upload</button>
                       <button type="button" class="cms-link-btn cms-link-danger" id="blImageRemove" onclick="removeBlogImage()" hidden>Remove</button>
                     </div>
-                    <label class="cms-field">Caption
-                      <input type="text" id="blCaption" maxlength="200">
-                      <small>Optional. With no image, the entry shows no image or caption.</small>
-                    </label>
+                    <div class="cms-field">
+                      <div class="cms-field-label">
+                        <label for="blCaption">Caption</label>
+                        <button type="button" class="cms-hint-btn" interestfor="blCaptionNote" popovertarget="blCaptionNote" popovertargetaction="show" aria-label="About caption" aria-expanded="false">i</button>
+                        <span popover="hint" id="blCaptionNote" class="cms-hint" role="tooltip">Optional. With no image, the entry shows no image or caption.</span>
+                      </div>
+                      <input type="text" id="blCaption" maxlength="200" aria-describedby="blCaptionNote">
+                    </div>
                   </div>
                   <input type="hidden" id="blImage" value="none">
                 </div>
@@ -123,13 +129,15 @@
             <aside class="cms-form-side" aria-label="Saving">
               <section class="cms-card cms-card-publish" aria-labelledby="secSave">
                 <h2 id="secSave">Save</h2>
-                <fieldset class="cms-field">
-                  <legend>Status</legend>
+                <fieldset class="cms-field" aria-describedby="blPublishedNote">
+                  <legend class="cms-field-label">Status
+                    <button type="button" class="cms-hint-btn" interestfor="blPublishedNote" popovertarget="blPublishedNote" popovertargetaction="show" aria-label="About status" aria-expanded="false">i</button>
+                    <span popover="hint" id="blPublishedNote" class="cms-hint" role="tooltip">Starts as Staged, so nothing goes on the site until you switch it to Live.</span>
+                  </legend>
                   <div class="cms-seg">
                     <label><input type="radio" name="blPublished" value="true">Live</label>
                     <label><input type="radio" name="blPublished" value="false" checked>Staged</label>
                   </div>
-                  <small>Starts as Staged, so nothing goes on the site until you switch it to Live.</small>
                 </fieldset>
                 <button type="submit" class="input-button" id="cmsSubmitButton">Save entry</button>
                 <p class="cms-form-status" id="blSaveStatus" role="status"></p>

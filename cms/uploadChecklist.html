@@ -89,27 +89,35 @@
             <section class="cms-form-sec" aria-labelledby="secWhere">
               <h2 id="secWhere">Which set is it for?</h2>
               <div class="cms-field cms-field-narrow">
-                <label for="checklistSetName">Set name <span class="cms-req" aria-hidden="true">*</span></label>
+                <div class="cms-field-label">
+                  <label for="checklistSetName">Set name <span class="cms-req" aria-hidden="true">*</span></label>
+                  <button type="button" class="cms-hint-btn" interestfor="checklistSetNameHint" popovertarget="checklistSetNameHint" popovertargetaction="show" aria-label="About set name" aria-expanded="false">i</button>
+                  <span popover="hint" id="checklistSetNameHint" class="cms-hint" role="tooltip">Pick from the sets, or type a new one for Player Search.</span>
+                </div>
                 <div class="checklist-typeahead-wrap">
                   <input type="search" id="checklistSetName" required autocomplete="off" aria-describedby="checklistSetNameHint">
                   <ul id="checklistSetSuggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
                 </div>
-                <small id="checklistSetNameHint">Pick from the sets, or type a new one for Player Search.</small>
               </div>
-              <fieldset class="cms-field">
-                <legend>This checklist is the</legend>
+              <fieldset class="cms-field" aria-describedby="checklistKindNote">
+                <legend class="cms-field-label">This checklist is the
+                  <button type="button" class="cms-hint-btn" interestfor="checklistKindNote" popovertarget="checklistKindNote" popovertargetaction="show" aria-label="About checklist kinds" aria-expanded="false">i</button>
+                  <span popover="hint" id="checklistKindNote" class="cms-hint" role="tooltip">An insert set is chase cards. An extended set belongs with the main set: a box set, mail-away or test run.</span>
+                </legend>
                 <div class="cms-seg">
                   <label><input type="radio" name="checklistKind" value="main" checked>Main set</label>
                   <label><input type="radio" name="checklistKind" value="insertSet">Insert set</label>
                   <label><input type="radio" name="checklistKind" value="extendedSet">Extended set</label>
                 </div>
-                <small>An insert set is chase cards. An extended set belongs with the main set: a box set, mail-away or test run.</small>
               </fieldset>
-              <label class="cms-field cms-field-narrow">
-                <span id="checklistGroupLabel">Insert or extended set name</span>
+              <div class="cms-field cms-field-narrow">
+                <div class="cms-field-label">
+                  <label for="checklistInsertSetName" id="checklistGroupLabel">Insert or extended set name</label>
+                  <button type="button" class="cms-hint-btn" interestfor="checklistGroupHint" popovertarget="checklistGroupHint" popovertargetaction="show" aria-label="About this name" aria-expanded="false">i</button>
+                  <span popover="hint" id="checklistGroupHint" class="cms-hint" role="tooltip"></span>
+                </div>
                 <input type="text" id="checklistInsertSetName" aria-describedby="checklistGroupHint">
-                <small id="checklistGroupHint"></small>
-              </label>
+              </div>
             </section>
 
             <section class="cms-form-sec" aria-labelledby="secCards">

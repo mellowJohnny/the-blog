@@ -69,25 +69,30 @@
             <div class="cms-form-main">
               <section class="cms-form-sec" aria-labelledby="secDetails">
                 <h2 id="secDetails">Set details</h2>
-                <fieldset class="cms-field">
-                  <legend>Category <span class="cms-req" aria-hidden="true">*</span></legend>
+                <fieldset class="cms-field" aria-describedby="blogCatNote">
+                  <legend class="cms-field-label"><span>Category <span class="cms-req" aria-hidden="true">*</span></span>
+                    <button type="button" class="cms-hint-btn" interestfor="blogCatNote" popovertarget="blogCatNote" popovertargetaction="show" aria-label="About category" aria-expanded="false">i</button>
+                    <span popover="hint" id="blogCatNote" class="cms-hint" role="tooltip">Regular sets go in Browse By Set's main column; Tim Hortons and McDonald's go in the fast food column.</span>
+                  </legend>
                   <div class="cms-seg">
                     <label><input type="radio" name="blogCat" value="reg" checked>Regular</label>
                     <label><input type="radio" name="blogCat" value="tims">Tim Hortons</label>
                     <label><input type="radio" name="blogCat" value="mcd">McDonald's</label>
                   </div>
-                  <small>Regular sets go in Browse By Set's main column; Tim Hortons and McDonald's go in the fast food column.</small>
                 </fieldset>
                 <div class="cms-field-grid">
                   <label class="cms-field">
                     <span>Set name <span class="cms-req" aria-hidden="true">*</span></span>
                     <input type="text" id="setName" required autocomplete="off" placeholder="e.g. 1990-91 O-Pee-Chee Premier">
                   </label>
-                  <label class="cms-field">
-                    <span>Release year <span class="cms-req" aria-hidden="true">*</span></span>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="year">Release year <span class="cms-req" aria-hidden="true">*</span></label>
+                      <button type="button" class="cms-hint-btn" interestfor="yearNote" popovertarget="yearNote" popovertargetaction="show" aria-label="About release year" aria-expanded="false">i</button>
+                      <span popover="hint" id="yearNote" class="cms-hint" role="tooltip">The season's first year: 1990 for 1990-91</span>
+                    </div>
                     <input type="text" id="year" required autocomplete="off" inputmode="numeric" maxlength="4" placeholder="e.g. 1990" aria-describedby="yearNote">
-                    <small id="yearNote">The season's first year: 1990 for 1990-91</small>
-                  </label>
+                  </div>
                   <label class="cms-field">
                     <span>Author</span>
                     <input type="text" id="author" readonly value="Christian Couillard">
@@ -112,16 +117,22 @@
                     <span>Formats</span>
                     <input type="text" id="formats" autocomplete="off">
                   </label>
-                  <label class="cms-field">
-                    <span>Retail pack price</span>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="retailPrice">Retail pack price</label>
+                      <button type="button" class="cms-hint-btn" interestfor="retailPriceNote" popovertarget="retailPriceNote" popovertargetaction="show" aria-label="About retail pack price" aria-expanded="false">i</button>
+                      <span popover="hint" id="retailPriceNote" class="cms-hint" role="tooltip">Leave blank to hide the row. The review's price wins over a linked wax pack's.</span>
+                    </div>
                     <input type="text" id="retailPrice" autocomplete="off" placeholder="e.g. 35¢ a pack" aria-describedby="retailPriceNote">
-                    <small id="retailPriceNote">Leave blank to hide the row. The review's price wins over a linked wax pack's.</small>
-                  </label>
-                  <label class="cms-field">
-                    <span>Key rookies</span>
+                  </div>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="keyRookies">Key rookies</label>
+                      <button type="button" class="cms-hint-btn" interestfor="keyRookiesNote" popovertarget="keyRookiesNote" popovertargetaction="show" aria-label="About key rookies" aria-expanded="false">i</button>
+                      <span popover="hint" id="keyRookiesNote" class="cms-hint" role="tooltip">Full names, comma-separated. The page shows surnames only; search engines get the full names. Leave blank to hide the row.</span>
+                    </div>
                     <input type="text" id="keyRookies" autocomplete="off" placeholder="e.g. Jaromir Jagr, Martin Brodeur" aria-describedby="keyRookiesNote">
-                    <small id="keyRookiesNote">Full names, comma-separated. The page shows surnames only; search engines get the full names. Leave blank to hide the row.</small>
-                  </label>
+                  </div>
                 </div>
               </section>
 
@@ -190,13 +201,15 @@
             <aside class="cms-form-side" aria-label="Publishing">
               <section class="cms-card cms-card-publish" aria-labelledby="secPublish">
                 <h2 id="secPublish">Publish</h2>
-                <fieldset class="cms-field">
-                  <legend>Status</legend>
+                <fieldset class="cms-field" aria-describedby="statusNote">
+                  <legend class="cms-field-label">Status
+                    <button type="button" class="cms-hint-btn" interestfor="statusNote" popovertarget="statusNote" popovertargetaction="show" aria-label="About status" aria-expanded="false">i</button>
+                    <span popover="hint" id="statusNote" class="cms-hint" role="tooltip">Draft keeps it off the site. Live starts a site build when you save.</span>
+                  </legend>
                   <div class="cms-seg">
                     <label><input type="radio" name="blogStatus" value="staged" checked>Draft</label>
                     <label><input type="radio" name="blogStatus" value="OK">Live</label>
                   </div>
-                  <small>Draft keeps it off the site. Live starts a site build when you save.</small>
                 </fieldset>
                 <button type="button" class="input-button" id="cmsSubmitButton" onclick="saveCardSetForm('new')">Create set</button>
                 <button type="button" class="input-button btn-secondary" onclick="openPreview()">Preview</button>
@@ -228,16 +241,22 @@
               <section class="cms-card" aria-labelledby="secSeo">
                 <h2 id="secSeo">SEO</h2>
                 <div class="cms-field">
-                  <h3>Page title</h3>
-                  <small>Set automatically by the build from the set name and its checklist.</small>
+                  <div class="cms-field-label">
+                    <h3>Page title</h3>
+                    <button type="button" class="cms-hint-btn" interestfor="pageTitleNote" popovertarget="pageTitleNote" popovertargetaction="show" aria-label="About page title" aria-expanded="false">i</button>
+                    <span popover="hint" id="pageTitleNote" class="cms-hint" role="tooltip">Set automatically by the build from the set name and its checklist.</span>
+                  </div>
                 </div>
                 <div class="cms-field">
                   <div class="cms-field-row">
-                    <label for="seoURLSlug">Page address <span class="cms-req" aria-hidden="true">*</span></label>
+                    <div class="cms-field-label">
+                      <label for="seoURLSlug">Page address <span class="cms-req" aria-hidden="true">*</span></label>
+                      <button type="button" class="cms-hint-btn" interestfor="seoURLSlugNote" popovertarget="seoURLSlugNote" popovertargetaction="show" aria-label="About page address" aria-expanded="false">i</button>
+                      <span popover="hint" id="seoURLSlugNote" class="cms-hint" role="tooltip">Must be unique among live sets. Generate builds it from the set name.</span>
+                    </div>
                     <button type="button" class="seo-generate-btn" onclick="generateSeoSlug()">Generate</button>
                   </div>
                   <input type="text" id="seoURLSlug" required autocomplete="off" placeholder="e.g. 1990-91-o-pee-chee-premier" aria-describedby="seoURLSlugNote seoURLSlugPath">
-                  <small id="seoURLSlugNote">Must be unique among live sets. Generate builds it from the set name.</small>
                   <small id="seoURLSlugPath" hidden></small>
                 </div>
                 <div class="cms-field">

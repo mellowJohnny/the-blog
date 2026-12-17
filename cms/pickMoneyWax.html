@@ -97,11 +97,14 @@
         <button type="button" class="cms-picker-close" id="mwIntroClose" aria-label="Close">×</button>
       </div>
       <form id="mwIntroForm" class="cms-mw-intro-form">
-        <label class="cms-field">
-          <span>Intro text <span class="cms-req" aria-hidden="true">*</span></span>
+        <div class="cms-field">
+          <div class="cms-field-label">
+            <label for="mwIntroText">Intro text <span class="cms-req" aria-hidden="true">*</span></label>
+            <button type="button" class="cms-hint-btn" interestfor="mwIntroNote" popovertarget="mwIntroNote" popovertargetaction="show" aria-label="About intro text" aria-expanded="false">i</button>
+            <span popover="hint" id="mwIntroNote" class="cms-hint" role="tooltip">Shown under the set's heading on What's It Worth?, before its cards. Leave a blank line to start a new paragraph. Plain text, up to 2,000 characters.</span>
+          </div>
           <textarea id="mwIntroText" rows="4" maxlength="2000" required aria-describedby="mwIntroNote" autofocus></textarea>
-          <small id="mwIntroNote">Shown under the set's heading on What's It Worth?, before its cards. Leave a blank line to start a new paragraph. Plain text, up to 2,000 characters.</small>
-        </label>
+        </div>
         <section class="cms-mw-intro-preview" aria-labelledby="mwIntroPreviewTitle">
           <h2 id="mwIntroPreviewTitle">On the page</h2>
           <div class="worth-list cms-mws-preview" id="mwIntroPreview"></div>

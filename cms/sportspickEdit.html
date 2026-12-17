@@ -71,27 +71,41 @@
               <section class="cms-form-sec" aria-labelledby="secFigure">
                 <h2 id="secFigure">Figure</h2>
                 <div class="cms-field-grid cms-grid-3">
-                  <label class="cms-field">Release year
-                    <input type="text" id="spReleaseYear" readonly>
-                    <small>Fixed once saved</small>
-                  </label>
-                  <label class="cms-field">
-                    <span>Player name <span class="cms-req" aria-hidden="true">*</span></span>
-                    <input type="text" id="spPlayerName" maxlength="100" required>
-                    <small>Or a team, for a three-pack</small>
-                  </label>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="spReleaseYear">Release year</label>
+                      <button type="button" class="cms-hint-btn" interestfor="spReleaseYearNote" popovertarget="spReleaseYearNote" popovertargetaction="show" aria-label="About release year" aria-expanded="false">i</button>
+                      <span popover="hint" id="spReleaseYearNote" class="cms-hint" role="tooltip">Fixed once saved</span>
+                    </div>
+                    <input type="text" id="spReleaseYear" readonly aria-describedby="spReleaseYearNote">
+                  </div>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="spPlayerName">Player name <span class="cms-req" aria-hidden="true">*</span></label>
+                      <button type="button" class="cms-hint-btn" interestfor="spPlayerNameNote" popovertarget="spPlayerNameNote" popovertargetaction="show" aria-label="About player name" aria-expanded="false">i</button>
+                      <span popover="hint" id="spPlayerNameNote" class="cms-hint" role="tooltip">Or a team, for a three-pack</span>
+                    </div>
+                    <input type="text" id="spPlayerName" maxlength="100" required aria-describedby="spPlayerNameNote">
+                  </div>
                 </div>
                 <div class="cms-field-grid">
-                  <label class="cms-field">
-                    <span>Series <span class="cms-req" aria-hidden="true">*</span></span>
-                    <input type="text" id="spSeries" list="spSeriesList" maxlength="100" required>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="spSeries">Series <span class="cms-req" aria-hidden="true">*</span></label>
+                      <button type="button" class="cms-hint-btn" interestfor="spSeriesNote" popovertarget="spSeriesNote" popovertargetaction="show" aria-label="About series" aria-expanded="false">i</button>
+                      <span popover="hint" id="spSeriesNote" class="cms-hint" role="tooltip">Pick one already used, or type a new one.</span>
+                    </div>
+                    <input type="text" id="spSeries" list="spSeriesList" maxlength="100" required aria-describedby="spSeriesNote">
                     <datalist id="spSeriesList"></datalist>
-                    <small>Pick one already used, or type a new one.</small>
-                  </label>
-                  <label class="cms-field">Variant
-                    <input type="text" id="spVariant" maxlength="60">
-                    <small>Leave blank for the regular figure. Filled in, it gets the “Chase!” starburst on McFarlane's Garage.</small>
-                  </label>
+                  </div>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="spVariant">Variant</label>
+                      <button type="button" class="cms-hint-btn" interestfor="spVariantNote" popovertarget="spVariantNote" popovertargetaction="show" aria-label="About variant" aria-expanded="false">i</button>
+                      <span popover="hint" id="spVariantNote" class="cms-hint" role="tooltip">Leave blank for the regular figure. Filled in, it gets the “Chase!” starburst on McFarlane's Garage.</span>
+                    </div>
+                    <input type="text" id="spVariant" maxlength="60" aria-describedby="spVariantNote">
+                  </div>
                 </div>
               </section>
 
@@ -114,11 +128,17 @@
 
               <section class="cms-form-sec" aria-labelledby="secNotes">
                 <h2 id="secNotes">Notes</h2>
-                <label class="cms-field">
-                  <span class="cms-field-row"><span>Notes</span><span class="char-count" id="spNotesCount"></span></span>
-                  <textarea id="spNotes" rows="2" maxlength="1000"></textarea>
-                  <small>About two lines on a desktop card. Going over is allowed, just flagged.</small>
-                </label>
+                <div class="cms-field">
+                  <div class="cms-field-row">
+                    <div class="cms-field-label">
+                      <label for="spNotes">Notes</label>
+                      <button type="button" class="cms-hint-btn" interestfor="spNotesNote" popovertarget="spNotesNote" popovertargetaction="show" aria-label="About notes" aria-expanded="false">i</button>
+                      <span popover="hint" id="spNotesNote" class="cms-hint" role="tooltip">About two lines on a desktop card. Going over is allowed, just flagged.</span>
+                    </div>
+                    <span class="char-count" id="spNotesCount"></span>
+                  </div>
+                  <textarea id="spNotes" rows="2" maxlength="1000" aria-describedby="spNotesNote"></textarea>
+                </div>
               </section>
             </div>
 

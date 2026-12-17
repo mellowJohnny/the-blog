@@ -2239,6 +2239,65 @@ body:has(.cms-shell) {
   margin: 0;
 }
 
+/* A field's label with its "i" hint button (initCmsHints(), cmsShell.js) */
+.cms-field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cms-field-label :is(label, h3) {
+  margin: 0;
+  font-size: inherit;
+}
+
+.cms-hint-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--color-button);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-white);
+  cursor: help;
+}
+
+.cms-hint-btn:focus-visible {
+  outline: 2px solid var(--color-button);
+  outline-offset: 2px;
+}
+
+.cms-hint {
+  max-width: 320px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-nav-shelf);
+  border-radius: 8px;
+  background-color: var(--color-white);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--color-text) 12%, transparent);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+/* Next to its button where anchor positioning exists; elsewhere the popover keeps its centred default */
+@supports (position-area: block-end) {
+  .cms-hint {
+    inset: auto;
+    margin: 4px 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
 .cms-req {
   color: var(--color-red);
 }

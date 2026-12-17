@@ -69,28 +69,42 @@
             <div class="cms-form-main">
               <section class="cms-form-sec" aria-labelledby="secEntry">
                 <h2 id="secEntry">Entry</h2>
-                <label class="cms-field">
-                  <span>Set <span class="cms-req" aria-hidden="true">*</span></span>
-                  <select id="mwSet" required>
+                <div class="cms-field">
+                  <div class="cms-field-label">
+                    <label for="mwSet">Set <span class="cms-req" aria-hidden="true">*</span></label>
+                    <button type="button" class="cms-hint-btn" interestfor="mwSetNote" popovertarget="mwSetNote" popovertargetaction="show" aria-label="About set" aria-expanded="false">i</button>
+                    <span popover="hint" id="mwSetNote" class="cms-hint" role="tooltip">Live sets with a review page. Fixed once saved.</span>
+                  </div>
+                  <select id="mwSet" required aria-describedby="mwSetNote">
                     <option value="">Choose a set</option>
                   </select>
-                  <small>Live sets with a review page. Fixed once saved.</small>
-                </label>
-                <div class="cms-field-grid cms-grid-3">
-                  <label class="cms-field">Card #
-                    <input type="text" id="mwCardNumber" maxlength="20" autocomplete="off">
-                    <small>Blank for a whole set, box or pack</small>
-                  </label>
-                  <label class="cms-field">
-                    <span>Title <span class="cms-req" aria-hidden="true">*</span></span>
-                    <input type="text" id="mwTitle" maxlength="100" required autocomplete="off">
-                    <small>e.g. Jaromir Jagr RC, Factory set</small>
-                  </label>
                 </div>
-                <label class="cms-field">Notes
-                  <textarea id="mwNotes" rows="1" maxlength="200"></textarea>
-                  <small>Optional, one short line</small>
-                </label>
+                <div class="cms-field-grid cms-grid-3">
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="mwCardNumber">Card #</label>
+                      <button type="button" class="cms-hint-btn" interestfor="mwCardNumberNote" popovertarget="mwCardNumberNote" popovertargetaction="show" aria-label="About card number" aria-expanded="false">i</button>
+                      <span popover="hint" id="mwCardNumberNote" class="cms-hint" role="tooltip">Blank for a whole set, box or pack</span>
+                    </div>
+                    <input type="text" id="mwCardNumber" maxlength="20" autocomplete="off" aria-describedby="mwCardNumberNote">
+                  </div>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="mwTitle">Title <span class="cms-req" aria-hidden="true">*</span></label>
+                      <button type="button" class="cms-hint-btn" interestfor="mwTitleNote" popovertarget="mwTitleNote" popovertargetaction="show" aria-label="About title" aria-expanded="false">i</button>
+                      <span popover="hint" id="mwTitleNote" class="cms-hint" role="tooltip">e.g. Jaromir Jagr RC, Factory set</span>
+                    </div>
+                    <input type="text" id="mwTitle" maxlength="100" required autocomplete="off" aria-describedby="mwTitleNote">
+                  </div>
+                </div>
+                <div class="cms-field">
+                  <div class="cms-field-label">
+                    <label for="mwNotes">Notes</label>
+                    <button type="button" class="cms-hint-btn" interestfor="mwNotesNote" popovertarget="mwNotesNote" popovertargetaction="show" aria-label="About notes" aria-expanded="false">i</button>
+                    <span popover="hint" id="mwNotesNote" class="cms-hint" role="tooltip">Optional, one short line</span>
+                  </div>
+                  <textarea id="mwNotes" rows="1" maxlength="200" aria-describedby="mwNotesNote"></textarea>
+                </div>
               </section>
 
               <section class="cms-form-sec" aria-labelledby="secPrices">

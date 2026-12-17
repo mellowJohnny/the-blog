@@ -71,27 +71,37 @@
               <section class="cms-form-sec" aria-labelledby="secPack">
                 <h2 id="secPack">Pack</h2>
                 <div class="cms-field-grid cms-grid-3">
-                  <label class="cms-field">Season
-                    <input type="text" id="wpSeason" readonly>
-                    <small>Fixed once saved</small>
-                  </label>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="wpSeason">Season</label>
+                      <button type="button" class="cms-hint-btn" interestfor="wpSeasonNote" popovertarget="wpSeasonNote" popovertargetaction="show" aria-label="About season" aria-expanded="false">i</button>
+                      <span popover="hint" id="wpSeasonNote" class="cms-hint" role="tooltip">Fixed once saved</span>
+                    </div>
+                    <input type="text" id="wpSeason" readonly aria-describedby="wpSeasonNote">
+                  </div>
                   <label class="cms-field">
                     <span>Pack name <span class="cms-req" aria-hidden="true">*</span></span>
                     <input type="text" id="wpName" maxlength="100" required autocomplete="off">
                   </label>
                 </div>
-                <fieldset class="cms-field">
-                  <legend>Type <span class="cms-req" aria-hidden="true">*</span></legend>
+                <fieldset class="cms-field" aria-describedby="wpTypeNote">
+                  <legend class="cms-field-label"><span>Type <span class="cms-req" aria-hidden="true">*</span></span>
+                    <button type="button" class="cms-hint-btn" interestfor="wpTypeNote" popovertarget="wpTypeNote" popovertargetaction="show" aria-label="About type" aria-expanded="false">i</button>
+                    <span popover="hint" id="wpTypeNote" class="cms-hint" role="tooltip">Sets which shelf of The Wax Museum it sits on.</span>
+                  </legend>
                   <div class="cms-seg">
                     <label><input type="radio" name="wpType" value="main" required>Main</label>
                     <label><input type="radio" name="wpType" value="fast food">Fast Food</label>
                   </div>
-                  <small>Sets which shelf of The Wax Museum it sits on.</small>
                 </fieldset>
-                <label class="cms-field">Related review
-                  <select id="wpReviewSlug"></select>
-                  <small>Live reviews only. The pack's card in The Wax Museum links to it.</small>
-                </label>
+                <div class="cms-field">
+                  <div class="cms-field-label">
+                    <label for="wpReviewSlug">Related review</label>
+                    <button type="button" class="cms-hint-btn" interestfor="wpReviewSlugNote" popovertarget="wpReviewSlugNote" popovertargetaction="show" aria-label="About related review" aria-expanded="false">i</button>
+                    <span popover="hint" id="wpReviewSlugNote" class="cms-hint" role="tooltip">Live reviews only. The pack's card in The Wax Museum links to it.</span>
+                  </div>
+                  <select id="wpReviewSlug" aria-describedby="wpReviewSlugNote"></select>
+                </div>
               </section>
 
               <section class="cms-form-sec" aria-labelledby="secDetails">
@@ -109,10 +119,14 @@
                     <span>Cards per pack <span class="cms-req" aria-hidden="true">*</span></span>
                     <input type="number" id="wpNumCards" min="1" max="200" step="1" required>
                   </label>
-                  <label class="cms-field">Price
-                    <input type="text" id="wpPrice" maxlength="20" autocomplete="off">
-                    <small>As printed, e.g. 50¢ or $1.99</small>
-                  </label>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="wpPrice">Price</label>
+                      <button type="button" class="cms-hint-btn" interestfor="wpPriceNote" popovertarget="wpPriceNote" popovertargetaction="show" aria-label="About price" aria-expanded="false">i</button>
+                      <span popover="hint" id="wpPriceNote" class="cms-hint" role="tooltip">As printed, e.g. 50¢ or $1.99</span>
+                    </div>
+                    <input type="text" id="wpPrice" maxlength="20" autocomplete="off" aria-describedby="wpPriceNote">
+                  </div>
                 </div>
               </section>
 
@@ -151,11 +165,17 @@
 
               <section class="cms-form-sec" aria-labelledby="secNotes">
                 <h2 id="secNotes">Notes</h2>
-                <label class="cms-field">
-                  <span class="cms-field-row"><span>Front of the pack</span><span class="char-count" id="wpNotesFrontCount"></span></span>
-                  <textarea id="wpNotesFront" rows="2" maxlength="1000"></textarea>
-                  <small>About two lines on a desktop card. Going over is allowed, just flagged.</small>
-                </label>
+                <div class="cms-field">
+                  <div class="cms-field-row">
+                    <div class="cms-field-label">
+                      <label for="wpNotesFront">Front of the pack</label>
+                      <button type="button" class="cms-hint-btn" interestfor="wpNotesFrontNote" popovertarget="wpNotesFrontNote" popovertargetaction="show" aria-label="About front of the pack" aria-expanded="false">i</button>
+                      <span popover="hint" id="wpNotesFrontNote" class="cms-hint" role="tooltip">About two lines on a desktop card. Going over is allowed, just flagged.</span>
+                    </div>
+                    <span class="char-count" id="wpNotesFrontCount"></span>
+                  </div>
+                  <textarea id="wpNotesFront" rows="2" maxlength="1000" aria-describedby="wpNotesFrontNote"></textarea>
+                </div>
                 <p class="cms-form-warn" id="wpPriceWarning" role="status"></p>
                 <label class="cms-field">
                   <span class="cms-field-row"><span>Back of the pack</span><span class="char-count" id="wpNotesBackCount"></span></span>

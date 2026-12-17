@@ -113,16 +113,22 @@
                     <span>Formats</span>
                     <input type="text" id="formats" autocomplete="off">
                   </label>
-                  <label class="cms-field">
-                    <span>Retail pack price</span>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="retailPrice">Retail pack price</label>
+                      <button type="button" class="cms-hint-btn" interestfor="retailPriceNote" popovertarget="retailPriceNote" popovertargetaction="show" aria-label="About retail pack price" aria-expanded="false">i</button>
+                      <span popover="hint" id="retailPriceNote" class="cms-hint" role="tooltip">Leave blank to hide the row. The review's price wins over a linked wax pack's.</span>
+                    </div>
                     <input type="text" id="retailPrice" autocomplete="off" placeholder="e.g. 35¢ a pack" aria-describedby="retailPriceNote">
-                    <small id="retailPriceNote">Leave blank to hide the row. The review's price wins over a linked wax pack's.</small>
-                  </label>
-                  <label class="cms-field">
-                    <span>Key rookies</span>
+                  </div>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="keyRookies">Key rookies</label>
+                      <button type="button" class="cms-hint-btn" interestfor="keyRookiesNote" popovertarget="keyRookiesNote" popovertargetaction="show" aria-label="About key rookies" aria-expanded="false">i</button>
+                      <span popover="hint" id="keyRookiesNote" class="cms-hint" role="tooltip">Full names, comma-separated. The page shows surnames only; search engines get the full names. Leave blank to hide the row.</span>
+                    </div>
                     <input type="text" id="keyRookies" autocomplete="off" aria-describedby="keyRookiesNote">
-                    <small id="keyRookiesNote">Full names, comma-separated. The page shows surnames only; search engines get the full names. Leave blank to hide the row.</small>
-                  </label>
+                  </div>
                 </div>
               </section>
 
@@ -191,13 +197,15 @@
             <aside class="cms-form-side" aria-label="Publishing">
               <section class="cms-card cms-card-publish" aria-labelledby="secPublish">
                 <h2 id="secPublish">Publish</h2>
-                <fieldset class="cms-field">
-                  <legend>Status</legend>
+                <fieldset class="cms-field" aria-describedby="statusNote">
+                  <legend class="cms-field-label">Status
+                    <button type="button" class="cms-hint-btn" interestfor="statusNote" popovertarget="statusNote" popovertargetaction="show" aria-label="About status" aria-expanded="false">i</button>
+                    <span popover="hint" id="statusNote" class="cms-hint" role="tooltip">Saving a live set starts a site build. It's on the site in a few minutes.</span>
+                  </legend>
                   <div class="cms-seg">
                     <label><input type="radio" name="blogStatus" value="staged">Draft</label>
                     <label><input type="radio" name="blogStatus" value="OK">Live</label>
                   </div>
-                  <small>Saving a live set starts a site build. It's on the site in a few minutes.</small>
                 </fieldset>
                 <button type="button" class="input-button" id="cmsSubmitButton" onclick="saveCardSetForm('edit')">Save</button>
                 <button type="button" class="input-button btn-secondary" onclick="openPreview()">Preview</button>
@@ -229,8 +237,11 @@
               <section class="cms-card" aria-labelledby="secSeo">
                 <h2 id="secSeo">SEO</h2>
                 <div class="cms-field">
-                  <h3>Page title</h3>
-                  <small>Set automatically by the build from the set name and its checklist ("Key Rookies" when it has rookie cards).</small>
+                  <div class="cms-field-label">
+                    <h3>Page title</h3>
+                    <button type="button" class="cms-hint-btn" interestfor="pageTitleNote" popovertarget="pageTitleNote" popovertargetaction="show" aria-label="About page title" aria-expanded="false">i</button>
+                    <span popover="hint" id="pageTitleNote" class="cms-hint" role="tooltip">Set automatically by the build from the set name and its checklist ("Key Rookies" when it has rookie cards).</span>
+                  </div>
                 </div>
                 <div class="cms-field">
                   <div class="cms-field-row">

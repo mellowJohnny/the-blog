@@ -79,17 +79,25 @@
                   <input type="text" id="blTitle" maxlength="200" required>
                 </label>
                 <div class="cms-field-grid cms-grid-even">
-                  <label class="cms-field">Type
-                    <input type="text" id="blType" readonly>
-                    <small>Fixed once saved</small>
-                  </label>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="blType">Type</label>
+                      <button type="button" class="cms-hint-btn" interestfor="blTypeNote" popovertarget="blTypeNote" popovertargetaction="show" aria-label="About type" aria-expanded="false">i</button>
+                      <span popover="hint" id="blTypeNote" class="cms-hint" role="tooltip">Fixed once saved</span>
+                    </div>
+                    <input type="text" id="blType" readonly aria-describedby="blTypeNote">
+                  </div>
                   <label class="cms-field">Author
                     <input type="text" id="blAuthor" readonly>
                   </label>
-                  <label class="cms-field">Posted
-                    <input type="text" id="blPosted" readonly>
-                    <small>Fixed once saved</small>
-                  </label>
+                  <div class="cms-field">
+                    <div class="cms-field-label">
+                      <label for="blPosted">Posted</label>
+                      <button type="button" class="cms-hint-btn" interestfor="blPostedNote" popovertarget="blPostedNote" popovertargetaction="show" aria-label="About posted" aria-expanded="false">i</button>
+                      <span popover="hint" id="blPostedNote" class="cms-hint" role="tooltip">Fixed once saved</span>
+                    </div>
+                    <input type="text" id="blPosted" readonly aria-describedby="blPostedNote">
+                  </div>
                 </div>
               </section>
 

@@ -280,6 +280,51 @@ letter spacing.
 | Button | `.input-button`, as on the public pages |
 | Alert or confirm | `cmsAlert()` / `cmsConfirm()` (`helper.js`), never the browser's `alert()`/`confirm()` |
 | Pop-up | `.modal` or `.preview-modal`: `position: fixed`, so it covers the whole window from inside the shell |
+| Help for one form field | An "i" toggletip next to the field's label, never a hint under the field: see "Field help" below |
+
+### Field help: tooltips, not text under the field
+
+**Rule:** help for a single form field goes in an "i" toggletip next to its
+label: an 18px `--color-button` circle with a white "i" (`.cms-hint-btn`).
+It shows the hint (`.cms-hint`) on hover, on keyboard focus and on click,
+and closes with Escape, a click elsewhere, or (if it was hovered) when the
+pointer leaves. Never put a grey `<small>` hint under a field.
+
+Markup, the same on every form page:
+
+```html
+<div class="cms-field">
+  <div class="cms-field-label">
+    <label for="wpPrice">Price</label>
+    <button type="button" class="cms-hint-btn" interestfor="wpPriceNote" popovertarget="wpPriceNote"
+      popovertargetaction="show" aria-label="About price" aria-expanded="false">i</button>
+    <span popover="hint" id="wpPriceNote" class="cms-hint" role="tooltip">As printed, e.g. 50¢ or $1.99</span>
+  </div>
+  <input type="text" id="wpPrice" aria-describedby="wpPriceNote">
+</div>
+```
+
+- **The field is a `div.cms-field` with `<label for>`**, not a wrapping
+  `<label class="cms-field">`. A wrapping label with a button inside would
+  name the button instead of the input.
+- **Radio groups:** the button and hint go inside the `<legend
+  class="cms-field-label">`, wrap the legend's text in a `<span>`, and the
+  `<fieldset>` gets `aria-describedby`. **A field with no control** (such as
+  the SEO "Page title" note) puts them beside its `<h3>`.
+- **The hint sits right after its button.** The button's `aria-label` is
+  "About <field name>". The control keeps `aria-describedby` pointing at the
+  hint, so screen readers still read it.
+- **`initCmsHints()` (`cmsShell.js`, run by `renderCmsShell()`) adds the
+  rest.** It keeps `aria-expanded` in step with the hint, and outside Chrome
+  and Edge it loads the vendored `scripts/vendor/interestfor.min.js`
+  polyfill. Where `popover="hint"` isn't supported (Safari) it opens the hint
+  as `popover="auto"`. Placement uses CSS anchor positioning; a browser
+  without it shows the hint centred.
+
+**What stays visible:** status lines that change as you work (a linked wax
+pack's "Links to …", the slug's page path, character counts, "Last saved"),
+section-level notes (`p.cms-form-note`) and the instructions inside the
+checklist PDF drop zone.
 
 ### Markup
 
@@ -304,6 +349,8 @@ letter spacing.
    (including the pages with the editor), and the current rail entry is
    right.
 3. The page still has one `<main>` and no skipped heading level.
+4. Field help is an "i" toggletip ("Field help" above), not text under the
+   field.
 
 ## The style check
 
