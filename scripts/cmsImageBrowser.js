@@ -396,16 +396,16 @@ function imagesDefaultSub(folderKey) {
   return folder && !imagesHasOwnFiles(folder.dir) ? imagesSubfolderNames(folder.dir)[0] || "" : "";
 }
 
-/** A second row of pills when the chosen folder has subfolders: All and the folder's own files (each only
- * when it adds something), then each subfolder. */
+/** A second row of pills when the chosen folder has a choice to make: All and the folder's own files (each
+ * only when it adds something), then each subfolder. One subfolder and nothing else (Card sets) needs no row. */
 function renderImagesSubfolders() {
   const folder = CMS_IMAGE_FOLDERS.find((f) => f.key === cmsImages.folder);
   const names = folder ? imagesSubfolderNames(folder.dir) : [];
+  const own = folder ? imagesHasOwnFiles(folder.dir) : false;
   const row = document.getElementById("imagesSubfolders");
-  row.hidden = !names.length;
-  if (!names.length) return;
+  row.hidden = !names.length || (names.length === 1 && !own);
+  if (row.hidden) return;
   const short = folder.dir.slice("img/".length);
-  const own = imagesHasOwnFiles(folder.dir);
   const pills = [...(own || names.length > 1 ? [["", "All"]] : []), ...(own ? [["/", short]] : []), ...names.map((name) => [name, short + name])];
   row.setAttribute("aria-label", `${folder.label} subfolder`);
   row.innerHTML = pills
