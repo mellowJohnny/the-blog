@@ -440,7 +440,7 @@ function autosizeTextarea(box) {
 // "142 / 160": the description's length against the most a search result shows. Also refits
 // the multi-line boxes, since every programmatic fill comes through here.
 function updateSeoCharCounts() {
-  ["seoMetaDesc", "seoTags", "keyRookies"].forEach((id) => {
+  ["seoMetaDesc", "seoTags"].forEach((id) => {
     const box = document.getElementById(id);
     if (box) autosizeTextarea(box);
   });
@@ -478,7 +478,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The multi-line boxes are for room, not line breaks: Enter is blocked and a
   // pasted break becomes a space, so a meta tag never contains one.
   const lineBreaks = /\s*[\r\n]+\s*/g;
-  ["seoMetaDesc", "seoTags", "keyRookies"].forEach((id) => {
+  ["seoMetaDesc", "seoTags"].forEach((id) => {
     const box = document.getElementById(id);
     if (!box) return;
     box.addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); });
