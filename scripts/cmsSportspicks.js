@@ -13,7 +13,7 @@ let _sportspickBeingEdited = null;
 let sportspickDirty = false;
 
 // The list page's figures and filters; opened holds the years opened by hand, kept across re-renders.
-const sportspickList = { figures: [], dupes: new Set(), filters: { q: "", series: "", chase: false, noNotes: false, longNotes: false, dupes: false },
+const sportspickList = { figures: [], dupes: new Set(), filters: { q: "", chase: false, noNotes: false, longNotes: false, dupes: false },
   opened: new Set(), wasFiltering: false };
 
 function sportspickField(id) {
@@ -67,11 +67,6 @@ async function initSportspickList() {
     seen.add(key);
   });
 
-  const seriesSelect = sportspickField("figSeries");
-  [...new Set(figures.map((figure) => figure.series).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
-    .forEach((series) => seriesSelect.add(new Option(series, series)));
-
   Object.entries(SPORTSPICK_GAPS).forEach(([key, gap]) => {
     const button = sportspickField(gap.id);
     button.textContent = `${gap.label} (${figures.filter(gap.test).length})`;
@@ -82,7 +77,6 @@ async function initSportspickList() {
     });
   });
   sportspickField("figSearch").addEventListener("input", (event) => setSportspickFilter("q", event.target.value));
-  seriesSelect.addEventListener("change", (event) => setSportspickFilter("series", event.target.value));
   sportspickField("figExpand").addEventListener("click", () => setSportspickExpanded(true));
   sportspickField("figCollapse").addEventListener("click", () => setSportspickExpanded(false));
   initCmsFold("figYears", "figExpand", "figCollapse");
@@ -96,15 +90,12 @@ function setSportspickFilter(key, value) {
 }
 
 function sportspickFiltering() {
-  const { q, series } = sportspickList.filters;
-  return Boolean(q.trim() || series || Object.keys(SPORTSPICK_GAPS).some((key) => sportspickList.filters[key]));
+  return Boolean(sportspickList.filters.q.trim() || Object.keys(SPORTSPICK_GAPS).some((key) => sportspickList.filters[key]));
 }
 
 function sportspickMatches(figure) {
-  const { q, series } = sportspickList.filters;
-  const query = q.trim().toLowerCase();
+  const query = sportspickList.filters.q.trim().toLowerCase();
   return (!query || `${figure.playerName} ${figure.series}`.toLowerCase().includes(query)) &&
-    (!series || figure.series === series) &&
     Object.entries(SPORTSPICK_GAPS).every(([key, gap]) => !sportspickList.filters[key] || gap.test(figure));
 }
 
