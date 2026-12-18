@@ -94,6 +94,7 @@ async function initWaxPackList() {
   waxPackField("waxPackSearch").addEventListener("input", (event) => setWaxPackFilter("q", event.target.value));
   waxPackField("waxPackExpand").addEventListener("click", () => setWaxPackExpanded(true));
   waxPackField("waxPackCollapse").addEventListener("click", () => setWaxPackExpanded(false));
+  initCmsFold("waxPackSeasons", "waxPackExpand", "waxPackCollapse");
 
   renderWaxPackList();
 }

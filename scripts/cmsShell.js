@@ -164,6 +164,22 @@ function clearCmsRailCounts() {
   localStorage.removeItem(CMS_RAIL_COUNTS_KEY);
 }
 
+// Expand all / Collapse all show as pressed while every group is open / closed, read from the groups
+// themselves so hand toggles and re-renders count too (toggle never fires for a group drawn closed).
+function initCmsFold(groupsId, expandId, collapseId) {
+  const groups = document.getElementById(groupsId);
+  const expand = document.getElementById(expandId);
+  const collapse = document.getElementById(collapseId);
+  const sync = () => {
+    const all = [...groups.querySelectorAll(".cms-group")];
+    const open = all.filter((details) => details.open).length;
+    expand.setAttribute("aria-pressed", String(all.length > 0 && open === all.length));
+    collapse.setAttribute("aria-pressed", String(all.length > 0 && open === 0));
+  };
+  new MutationObserver(sync).observe(groups, { childList: true, subtree: true, attributeFilter: ["open"] });
+  sync();
+}
+
 // Field hints: an "i" button (.cms-hint-btn) opens its popover="hint" on hover/focus (interestfor)
 // and on click (popovertarget). Markup and ARIA are in each page; this adds what browsers lack.
 function initCmsHints() {

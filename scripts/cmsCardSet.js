@@ -581,6 +581,7 @@ async function initCardSetList() {
   });
   document.getElementById("setListExpand").addEventListener("click", () => setCardSetExpanded(true));
   document.getElementById("setListCollapse").addEventListener("click", () => setCardSetExpanded(false));
+  initCmsFold("setGroups", "setListExpand", "setListCollapse");
   renderCardSetList();
 }
 

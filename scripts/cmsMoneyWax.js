@@ -102,6 +102,7 @@ async function initMoneyWaxList() {
   initMoneyWaxIntroDialog();
   moneyWaxField("moneyWaxExpand").addEventListener("click", () => setMoneyWaxExpanded(true));
   moneyWaxField("moneyWaxCollapse").addEventListener("click", () => setMoneyWaxExpanded(false));
+  initCmsFold("moneyWaxSets", "moneyWaxExpand", "moneyWaxCollapse");
   // toggle doesn't bubble, so it's caught on the way down; it records hand-folded sets.
   moneyWaxField("moneyWaxSets").addEventListener("toggle", (event) => {
     const setID = event.target.dataset?.setId;

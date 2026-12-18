@@ -85,6 +85,7 @@ async function initSportspickList() {
   seriesSelect.addEventListener("change", (event) => setSportspickFilter("series", event.target.value));
   sportspickField("figExpand").addEventListener("click", () => setSportspickExpanded(true));
   sportspickField("figCollapse").addEventListener("click", () => setSportspickExpanded(false));
+  initCmsFold("figYears", "figExpand", "figCollapse");
 
   renderSportspickList();
 }
