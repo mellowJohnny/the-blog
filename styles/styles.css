@@ -2004,13 +2004,36 @@ body:has(.cms-shell) {
   font-size: 16px;
 }
 
-/* Sized to the chosen option, so the arrow sits by its text (field-sizing; elsewhere, the longest
-   option), not the global select's fixed 100px */
+/* Sized by its longest option, not the global select's fixed 100px. The browser's own arrow can't be
+   moved, so it's hidden and the label draws one 16px in from the edge, in a token colour. */
 .cms-list-fields select {
-  field-sizing: content;
   width: auto;
-  max-inline-size: 40ch;
   margin: 0;
+  padding-inline-end: 40px;
+  appearance: none;
+}
+
+.cms-list-fields label:has(> select) {
+  position: relative;
+}
+
+.cms-list-fields label:has(> select)::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 16px;
+  top: 50%;
+  width: 12px;
+  height: 8px;
+  translate: 0 -50%;
+  background-color: var(--color-text-dark);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .cms-list-fields label:has(> select)::after {
+    background-color: CanvasText;
+  }
 }
 
 .cms-list-fields input[type="search"] {
