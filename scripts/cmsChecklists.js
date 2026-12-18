@@ -26,7 +26,6 @@ function fetchChecklistGroups() {
   return checklistSetsPromise;
 }
 
-const seasonOfSetName = (setName) => setName.match(/^\d{4}-\d{2}/)?.[0] || "";
 const checklistCardTotal = (set) => set.groups.reduce((sum, group) => sum + group.count, 0);
 const checklistGroupName = (group) => group.insertSetName || "Main set";
 
@@ -50,7 +49,6 @@ function checklistEl(tag, className, text) {
 
 async function initChecklistList() {
   document.getElementById("checklistSearch").addEventListener("input", renderChecklistList);
-  document.getElementById("checklistSeason").addEventListener("change", renderChecklistList);
   try {
     await fetchChecklistGroups();
   } catch (error) {
@@ -58,18 +56,12 @@ async function initChecklistList() {
     document.getElementById("checklistListStatus").textContent = "Couldn't load the checklists. Try reloading the page.";
     return;
   }
-  const seasons = [...new Set(checklistSets.map((set) => seasonOfSetName(set.setName)).filter(Boolean))].sort();
-  const select = document.getElementById("checklistSeason");
-  seasons.forEach((season) => select.add(new Option(season, season)));
   renderChecklistList();
 }
 
 function renderChecklistList() {
   const query = document.getElementById("checklistSearch").value.trim().toLowerCase();
-  const season = document.getElementById("checklistSeason").value;
-  const shown = checklistSets.filter((set) =>
-    (!query || set.setName.toLowerCase().includes(query)) &&
-    (!season || seasonOfSetName(set.setName) === season));
+  const shown = checklistSets.filter((set) => !query || set.setName.toLowerCase().includes(query));
 
   const rows = shown.flatMap((set) => set.setName === openChecklistSet
     ? [checklistRow(set), checklistDetailRow(set)]
