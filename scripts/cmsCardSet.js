@@ -512,7 +512,7 @@ const CARD_SET_LIST_URLS = {
 const CARD_SET_CATEGORIES = { classicWax: "Classic 80s", junkWax: "Junk Wax", mcd: "McDonald's", timmies: "Tim Hortons" };
 const CARD_SET_PAGE = 25;
 // opened: the "<cat>:<year>" season groups opened by hand, kept across re-renders (as on the Wax Packs list).
-const cardSetList = { rows: [], shown: CARD_SET_PAGE, filters: { cat: "", q: "", season: "", status: "" },
+const cardSetList = { rows: [], shown: CARD_SET_PAGE, filters: { cat: "", q: "" },
   opened: new Set(), wasFiltering: false };
 
 // One list as an array, whichever shape the Lambda wraps it in; null if it fails.
@@ -566,14 +566,7 @@ async function initCardSetList() {
   cardSetList.failed = [live === null && "live sets", draft === null && "draft sets"].filter(Boolean);
   if (live && draft) setCmsRailCount("cardSets", cardSetList.rows.length);
 
-  const seasons = [...new Set(cardSetList.rows.map((r) => r.season).filter(Boolean))].sort();
-  document.getElementById("seasonFilter").insertAdjacentHTML("beforeend",
-    seasons.map((s) => `<option value="${s}">${s}</option>`).join(""));
-
-  const { filters } = cardSetList;
-  document.getElementById("setSearch").value = filters.q;
-  document.getElementById("seasonFilter").value = filters.season;
-  document.getElementById("statusFilter").value = filters.status;
+  document.getElementById("setSearch").value = cardSetList.filters.q;
   document.querySelectorAll("#categoryPills button").forEach((btn) => {
     btn.addEventListener("click", () => setCardSetFilter("cat", btn.dataset.cat));
   });
@@ -582,8 +575,6 @@ async function initCardSetList() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => setCardSetFilter("q", event.target.value.trim()), 200);
   });
-  document.getElementById("seasonFilter").addEventListener("change", (event) => setCardSetFilter("season", event.target.value));
-  document.getElementById("statusFilter").addEventListener("change", (event) => setCardSetFilter("status", event.target.value));
   document.getElementById("setListMore").addEventListener("click", () => {
     cardSetList.shown += CARD_SET_PAGE;
     renderCardSetList();
@@ -604,10 +595,9 @@ function setCardSetFilter(key, value) {
 
 // "All" is one flat, paged table; a category pill shows every match in season groups instead.
 function renderCardSetList() {
-  const { cat, q, season, status } = cardSetList.filters;
+  const { cat, q } = cardSetList.filters;
   const needle = q.toLowerCase();
-  const matches = cardSetList.rows.filter((r) => (!cat || r.pageName === cat) && (!season || r.season === season)
-    && (!status || r.status === status) && (!needle || r.setName.toLowerCase().includes(needle)));
+  const matches = cardSetList.rows.filter((r) => (!cat || r.pageName === cat) && (!needle || r.setName.toLowerCase().includes(needle)));
 
   document.querySelectorAll("#categoryPills button").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(btn.dataset.cat === cat));
@@ -643,13 +633,13 @@ function cardSetCellsHtml(r, withSeason) {
 
 // Draws the season groups and returns the status line. Groups stay as opened by hand, and all open while narrowed.
 function renderCardSetGroups(matches) {
-  const { cat, q, season, status } = cardSetList.filters;
+  const { cat, q } = cardSetList.filters;
   if (!cardSetList.wasFiltering) {
     document.querySelectorAll("#setGroups .cms-group").forEach((d) => {
       cardSetList.opened[d.open ? "add" : "delete"](d.dataset.key);
     });
   }
-  const filtering = Boolean(q || season || status);
+  const filtering = Boolean(q);
   cardSetList.wasFiltering = filtering;
 
   const seasons = new Map();
