@@ -2004,6 +2004,12 @@ body:has(.cms-shell) {
   font-size: 16px;
 }
 
+/* Sized by its longest option, not the global select's fixed 100px */
+.cms-list-fields select {
+  width: auto;
+  margin: 0;
+}
+
 .cms-list-fields input[type="search"] {
   flex: 1 1 280px;
 }
