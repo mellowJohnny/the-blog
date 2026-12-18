@@ -13,7 +13,7 @@ let _moneyWaxBeingEdited = null;
 let moneyWaxDirty = false;
 
 // The list page's data and filters; closed holds the setIDs folded by hand, kept across re-renders.
-const moneyWaxList = { groups: [], filters: { q: "", season: "", noImage: false }, closed: new Set() };
+const moneyWaxList = { groups: [], filters: { q: "", noImage: false }, closed: new Set() };
 
 function moneyWaxField(id) {
   return document.getElementById(id);
@@ -84,12 +84,7 @@ async function initMoneyWaxList() {
       setName: set?.setName || `Set ${setID} (not live)`, entries: sortMoneyWax(entries), intro: intros.get(setID) || "" };
   }).sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.setName.localeCompare(b.setName));
 
-  const seasonSelect = moneyWaxField("moneyWaxSeason");
-  [...new Set(moneyWaxList.groups.map((group) => group.season).filter(Boolean))]
-    .forEach((season) => seasonSelect.add(new Option(season, season)));
-
   moneyWaxField("moneyWaxSearch").addEventListener("input", (event) => setMoneyWaxFilter("q", event.target.value));
-  seasonSelect.addEventListener("change", (event) => setMoneyWaxFilter("season", event.target.value));
   moneyWaxField("moneyWaxNoImage").addEventListener("click", (event) => {
     const pressed = event.currentTarget.getAttribute("aria-pressed") !== "true";
     event.currentTarget.setAttribute("aria-pressed", String(pressed));
@@ -122,9 +117,9 @@ function setMoneyWaxFilter(key, value) {
 /** The groups and entries the filters leave; a set-name match keeps all of that set's entries.
  *  A set with only an intro shows until a search or the no-image filter narrows the list. */
 function moneyWaxFilteredGroups() {
-  const { q, season, noImage } = moneyWaxList.filters;
+  const { q, noImage } = moneyWaxList.filters;
   const query = q.trim().toLowerCase().replace(/^#/, "");
-  return moneyWaxList.groups.filter((group) => !season || group.season === season).map((group) => {
+  return moneyWaxList.groups.map((group) => {
     const setMatches = query && group.setName.toLowerCase().includes(query);
     const entries = group.entries.filter((item) => (!noImage || !item.image) && (!query || setMatches ||
       `${item.cardNumber || ""} ${item.title}`.toLowerCase().includes(query)));
