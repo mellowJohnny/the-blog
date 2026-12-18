@@ -20,7 +20,7 @@ let _waxPackBeingEdited = null;
 let waxPackDirty = false;
 
 // The list page's packs and filters; opened holds the seasons opened by hand, kept across re-renders.
-const waxPackList = { packs: [], filters: { q: "", manufacturer: "", type: "", noBack: false, noReview: false, noNotes: false },
+const waxPackList = { packs: [], filters: { q: "", type: "", noBack: false, noReview: false, noNotes: false },
   opened: new Set(), wasFiltering: false };
 
 function waxPackField(id) {
@@ -78,13 +78,6 @@ async function initWaxPackList() {
   waxPackList.packs = sortWaxPacks(packs);
   setCmsRailCount("waxPacks", packs.length);
 
-  // Manufacturers in the owner's order, then any older ones A to Z; only those with packs.
-  const present = new Set(packs.map((pack) => pack.manufacturer).filter(Boolean));
-  const makers = [...WAX_PACK_MANUFACTURERS.filter((name) => present.has(name)),
-    ...[...present].filter((name) => !WAX_PACK_MANUFACTURERS.includes(name)).sort()];
-  const makerSelect = waxPackField("waxPackMaker");
-  makers.forEach((name) => makerSelect.add(new Option(name, name)));
-
   Object.entries(WAX_PACK_GAPS).forEach(([key, gap]) => {
     const button = waxPackField(gap.id);
     button.textContent = `${gap.label} (${packs.filter(gap.test).length})`;
@@ -99,7 +92,6 @@ async function initWaxPackList() {
     setWaxPackFilter("type", button.dataset.type);
   }));
   waxPackField("waxPackSearch").addEventListener("input", (event) => setWaxPackFilter("q", event.target.value));
-  makerSelect.addEventListener("change", (event) => setWaxPackFilter("manufacturer", event.target.value));
   waxPackField("waxPackExpand").addEventListener("click", () => setWaxPackExpanded(true));
   waxPackField("waxPackCollapse").addEventListener("click", () => setWaxPackExpanded(false));
 
@@ -112,15 +104,14 @@ function setWaxPackFilter(key, value) {
 }
 
 function waxPackFiltering() {
-  const { q, manufacturer, type, noBack, noReview, noNotes } = waxPackList.filters;
-  return Boolean(q.trim() || manufacturer || type || noBack || noReview || noNotes);
+  const { q, type, noBack, noReview, noNotes } = waxPackList.filters;
+  return Boolean(q.trim() || type || noBack || noReview || noNotes);
 }
 
 function waxPackMatches(pack) {
-  const { q, manufacturer, type } = waxPackList.filters;
+  const { q, type } = waxPackList.filters;
   const query = q.trim().toLowerCase();
   return (!query || pack.name.toLowerCase().includes(query)) &&
-    (!manufacturer || pack.manufacturer === manufacturer) &&
     (!type || (pack.type || "main") === type) &&
     Object.entries(WAX_PACK_GAPS).every(([key, gap]) => !waxPackList.filters[key] || gap.test(pack));
 }
