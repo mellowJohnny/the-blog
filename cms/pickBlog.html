@@ -65,8 +65,10 @@
               <label class="visually-hidden" for="blogSearch">Search titles</label>
               <input type="search" id="blogSearch" placeholder="Search titles">
               <div class="cms-list-fold">
-                <button type="button" class="cms-link-btn" id="blogExpand">Expand all</button>
-                <button type="button" class="cms-link-btn" id="blogCollapse">Collapse all</button>
+                <div class="cms-pills" role="group" aria-label="Entry groups">
+                  <button type="button" id="blogExpand">Expand all</button>
+                  <button type="button" id="blogCollapse">Collapse all</button>
+                </div>
               </div>
             </div>
           </search>
