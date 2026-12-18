@@ -20,8 +20,8 @@ full-table Scan to look one up: a `blogID-index` GSI (partition key
 `blogID` (String), no sort key) exists specifically for that, and
 `getBlogByID` was converted to `Query` it directly on 2026-09-04
 (previously it queried `blogType` and filtered the results down to the
-matching `blogID`, reading every post of that type first). `updateBlogPost()`
-and `deleteBlogPost()` still operate on `blogType`+`time` under the
+matching `blogID`, reading every post of that type first). The update
+and delete calls (`submitBlog()`, `deleteBlog()`) still operate on `blogType`+`time` under the
 hood, though, which is why every blog-editing call in the CMS still
 carries `time` around alongside `blogID`, even though it's just
 displayed read-only in a disabled form field.
@@ -36,7 +36,7 @@ key `blogID`, no sort key) — see above.
 | `title` | String | Post title. |
 | `author` | String | Free text; CMS forms currently only offer "Christian Couillard". |
 | `postBody` | String | HTML content, authored via TinyMCE. |
-| `img` | String | Full image URL (or `"none"`, the sentinel `displayBlog()` in `blogs.js` checks for to skip rendering an `<img>` tag at all) — field is called `imgName` in the CMS form/create payload but stored/read back as `img` (see `updateBlogPost()` / `populateBlog()` in `scripts/cmsBlog.js` — this rename is a real inconsistency worth knowing about, not a mistake in this doc). `createBlogPost.html`'s image field defaults to `"none"`; some older posts instead have a bare S3 folder prefix with no filename (`.../img/blog/`) from before that default was fixed — `blogs.js` still tries to render those (so a network request briefly fails, silently caught by an `onerror` handler), functionally the same "no image" outcome, just not as clean. See CMS_GUIDE.md's "Image picker / uploader" section. |
+| `img` | String | Full image URL (or `"none"`, the sentinel `displayBlog()` in `blogs.js` checks for to skip rendering an `<img>` tag at all) — field is called `imgName` in the CMS form/create payload but stored/read back as `img` (see `submitBlog()` / `populateBlogForm()` in `scripts/cmsBlog.js` — this rename is a real inconsistency worth knowing about, not a mistake in this doc). `createBlogPost.html`'s image field defaults to `"none"`; some older posts instead have a bare S3 folder prefix with no filename (`.../img/blog/`) from before that default was fixed — `blogs.js` still tries to render those (so a network request briefly fails, silently caught by an `onerror` handler), functionally the same "no image" outcome, just not as clean. See CMS_GUIDE.md's "Image picker / uploader" section. |
 | `imgCap` | String | Image caption, rendered under the image. |
 | `time` | String (ISO 8601) | Sort key. Creation timestamp, used for sort order (`getSortOrder()` in `scripts/helper.js`) and displayed via `fixDate()`. |
 | `published` | Boolean | `true` = live, `false` = staged/draft. Drives the "live blogs" vs "staged blogs" split in `cms/pickBlog.html`. |
@@ -283,6 +283,65 @@ Optional fields are omitted rather than stored empty. A create that
 would reuse an existing year and key (same series, player and variant)
 is refused with a 409.
 
+## `MoneyWax` table
+
+Backs What's It Worth? (`cms/whatsItWorth.html` and its season pages,
+dark-deployed; see `FRONTEND.md`), added 2026-12-13: the junk-wax cards
+and sets that still sell for real money, each with a price range. One
+item per entry, written from the CMS Money Wax pages
+(`saveMoneyWax`/`deleteMoneyWax`), read by `getMoneyWax`.
+
+**Keys** (as the Lambdas use them, not checked in the console):
+partition key `setID` (String, the `Cards.setID` of the set the entry
+belongs to), sort key `itemKey` (String). `itemKey` is a slug of card
+number and title, made once at creation and kept when either is edited,
+so an edit doesn't orphan the item. The set can't change after creation
+(the edit form locks it), because it's the partition key.
+
+| Field | Type | Notes |
+|---|---|---|
+| `setID` | String | Partition key: lowercase letters and digits, up to 30. Links the entry to its review; an entry whose set has no live review page is left off the page (a build warning). |
+| `itemKey` | String | Sort key; lowercase letters, numbers and single hyphens. `_set` is reserved for the set's intro (below). |
+| `title` | String | Required, up to 100 (for example "Joe Nieuwendyk RC", or "Factory Set" for a whole set). |
+| `cardNumber` | String | Optional, up to 20. Entries sort by it, numeric-aware ("2" before "10"), whole-set entries (no number) last. |
+| `notes` | String | Optional, up to 200. |
+| `image` | String | Optional file name under S3 `img/money-wax/` (a 900x1200 WebP, processed like a wax pack photo). |
+| `ungradedLow` / `ungradedHigh` | Number | Optional price range in dollars, rounded to the cent, 0 to 1,000,000. Both ends or neither, low first. |
+| `gradedLow` / `gradedHigh` | Number | Optional range for a PSA 9 or better copy, same rules. An entry needs at least one of the two ranges. |
+| `updatedAt` | String | ISO timestamp of the last save; the page's "Updated On" date. |
+
+**A set's intro** is its own item under the reserved key `itemKey:
+"_set"`, with just an `intro` field (plain text, up to 2,000 characters,
+paragraphs split by blank lines) and `updatedAt`. It's written from the
+intro dialog on `pickMoneyWax.html`, through the same save and delete
+Lambdas. `getMoneyWax` leaves intros out unless asked (`?intros=1`), so
+only the site build and the CMS read them. An intro alone doesn't list a
+set on the page: it needs at least one entry.
+
+Optional fields are omitted rather than stored empty. A create that
+would reuse an existing set and key (same card number and title) is
+refused with a 409.
+
+**Stream**: the table has a DynamoDB Stream (new and old images) whose
+trigger is `cardsRebuildTrigger`, so any change starts a site build that
+re-renders the What's It Worth? pages. See `LAMBDA_FUNCTIONS.md`.
+
+## `CmsTodos` table
+
+Backs the To Do list on the CMS Dashboard (`cms/wlcms.html`,
+`scripts/cmsTodo.js`), added 2026-12-14. It holds **one item**: partition
+key `listId` (String), always `"dashboard"`, with the whole list in it, so
+the list is the same in every browser.
+
+| Field | Type | Notes |
+|---|---|---|
+| `listId` | String | Partition key, `"dashboard"`. |
+| `todos` | List | Up to 200 entries, in saved order: `{ id, text, done: false }` or `{ id, text, done: true, doneAt }`. `id` is lowercase letters, digits and hyphens (a `crypto.randomUUID()`), `text` 1 to 300 characters, `doneAt` an ISO timestamp. |
+| `updatedAt` | String | ISO timestamp of the last save. Every save must send the `updatedAt` it loaded (`expectedUpdatedAt`), so a save from a stale copy is refused with a 409 instead of overwriting another window's changes. |
+
+Read by `getCmsTodos`, written by `saveCmsTodos`; both are behind the
+Cognito authorizer. See `LAMBDA_FUNCTIONS.md`.
+
 ## `BlogIntro` table — dead, backing an orphaned Lambda
 
 Discovered 2026-08-15 while briefly pulling the full Lambda inventory
@@ -308,8 +367,13 @@ persistent store the site depends on:
 - `img/cards/v2/` — card set images processed in the CMS since 2026-11-18, named `<Set_Name>_<slot>_<code>.webp` (for example `1990-91_Pro_Set_header_edf20e.webp`), each header, middle and footer image with a 750px phone copy beside it (`<name>-sm.webp`). The older `img/cards/` files are being replaced set by set and then deleted. A `Cards` item's `headerImgName`/`footerImgName` holds `v2/<name>` for these. See `CMS_GUIDE.md`'s "Image picker / uploader".
 - `img/wax-packs/` — Wax Museum pack images, front and back (`frontImg`/`backImg` in `WaxPacks`).
 - `img/sportspicks/` — McFarlane's Garage figure images (`image` in `Sportspicks`): 900x1200 WebPs with a transparent background.
+- `img/money-wax/` — What's It Worth? entry images (`image` in `MoneyWax`): 900x1200 WebPs on white.
 - `img/cms/` — CMS-only UI assets (e.g. the Autobus nameplate logo).
 - `img/favicon2.ico` — the CMS's old favicon, no longer linked. The site's favicons, CMS included, are in the repo, not S3 (see `FRONTEND.md`'s "Favicons and home-screen icons").
 
 Uploads happen via the browser doing a direct `PUT` to a presigned URL
 obtained from a Lambda (see `API_ENDPOINTS.md` → "Get S3 upload URL").
+Images are deleted from the CMS Images page through `deleteCmsImage`,
+which only touches the five upload folders (`img/cards/`,
+`img/wax-packs/`, `img/sportspicks/`, `img/money-wax/`, `img/blog/`)
+and always removes a `.webp` together with its `-sm.webp` phone copy.

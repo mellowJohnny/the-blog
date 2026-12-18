@@ -89,7 +89,7 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod`
 - **Method**: GET
 - **Query params**: none
-- **Called from**: `initBrowseBySet()` in `scripts/browseBySet.js` (used by `browseBySet.html`, as `BROWSE_SETS_URL`), `tools/generateReviewPages/generate.mjs` (the review-page generator every Amplify build runs: it builds the `/reviews/<slug>/` pages, `reviews/index.json` and `sitemap.xml` from it; it replaced `tools/generateSitemap` 2026-10-30) and `runReviewPagesCheck()` in `scripts/adminTools.js` (`GET_PUBLIC_CARD_SETS_URL`), `loadRecentlyEdited()` in `scripts/cmsDashboard.js` (the CMS Dashboard's Recently edited list, with `cache: "no-store"`), and `loadWaxReviews()` in `scripts/cmsWaxPack.js` (`WAX_PACK_REVIEWS_URL`, the wax pack form's review-link dropdown).
+- **Called from**: `initBrowseBySet()` in `scripts/browseBySet.js` (used by `browseBySet.html`, as `BROWSE_SETS_URL`), `tools/generateReviewPages/generate.mjs` (the review-page generator every Amplify build runs: it builds the `/reviews/<slug>/` pages, `reviews/index.json` and `sitemap.xml` from it; it replaced `tools/generateSitemap` 2026-10-30) and `runReviewPagesCheck()` in `scripts/adminTools.js` (`GET_PUBLIC_CARD_SETS_URL`), `loadRecentlyEdited()` in `scripts/cmsDashboard.js` (the CMS Dashboard's Recently edited list, with `cache: "no-store"`), `loadWaxReviews()` in `scripts/cmsWaxPack.js` (`WAX_PACK_REVIEWS_URL`, the wax pack form's review-link dropdown), `loadMoneyWaxSets()` in `scripts/cmsMoneyWax.js` (the Money Wax pages' set list) and `loadImageUsageIndex()` in `scripts/cmsImageBrowser.js` (the Images page's "Where it's used" check).
 - **Response**: JSON array directly, one small object per live set: `{ setID, setName, blogCat, year, stars, hasChecklist, checklistUpdatedAt, now, updatedAt, seoURLSlug, seoPageTitle, seoMetaDesc, seoTags, headerImg, headerImgName }` (`hasChecklist` is absent on a set that has never had a checklist; `checklistUpdatedAt`, the last checklist save, dates the checklist page in the sitemap and is absent until a checklist is saved after 2026-11-19; `updatedAt` is absent on a set not saved in the CMS since it was introduced; `now`, the publish date, and `updatedAt` feed the sitemap's `<lastmod>`; `stars` decides each year's default set and the generator refuses to run without it; the slug and SEO fields feed the generated pages; `browseBySet.html` uses only `setID`, `setName`, `blogCat`, `year`, `hasChecklist` and `seoURLSlug`). `Cache-Control: public, max-age=1800`, `Access-Control-Allow-Origin: *`. (A `?view=links` slim variant existed briefly on 2026-10-30 and was removed; public pages now read the static `reviews/index.json` instead.)
 - **`/reviews/index.json` is not an API** but a static file the Amplify build writes next to the generated pages (gitignored): `[{ setID, setName, blogCat, year, seoURLSlug, stars }]` for every set that has a page, loaded by `loadReviewLinks()` in `scripts/helper.js` to turn year and `setID` links into `/reviews/<slug>/` URLs. See `REVIEW_PAGES.md`.
 - **Lambda**: `Lambdas/getPublicCardSets/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Queries the `blogStatus-year-index` GSI for `blogStatus = "OK"` with a projection of just those fields, following `LastEvaluatedKey`. Public, no Cognito Authorizer. It exists because the CMS's "Get all live card sets" (below) is login-only and returns every review's full body; a public page can't use that, and calling "Get card sets by year" once per year per category would have meant about 50 requests, each carrying review bodies.
@@ -98,7 +98,7 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod`
 - **Method**: GET
 - **Query params**: none returns every pack; `?year=` (a whole number) returns one season. A non-integer `year` is a 400.
-- **Called from**: `initWaxMuseum()` in `scripts/waxMuseum.js` (`waxMuseum.html`); `openWaxPackModal()` in `scripts/wax.js` (a review's Wax Pack modal, one `?year=` request per distinct year among the set's one or two linked packs); `loadWaxPacks()` in `scripts/cmsWaxPack.js` (the CMS wax pack pages, fetched with `cache: "no-store"` so an edit shows at once); `loadRecentlyEdited()` in `scripts/cmsDashboard.js` (the CMS Dashboard's Recently edited list, also `no-store`); and `loadWaxPackIndex()` in `scripts/cmsCardSet.js` (the card set forms' Wax Pack type-aheads, every pack, fetched once per page load).
+- **Called from**: `initWaxMuseum()` in `scripts/waxMuseum.js` (`waxMuseum.html`); `openWaxPackModal()` in `scripts/wax.js` (a review's Wax Pack modal, one `?year=` request per distinct year among the set's one or two linked packs); `loadWaxPacks()` in `scripts/cmsWaxPack.js` (the CMS wax pack pages, fetched with `cache: "no-store"` so an edit shows at once); `loadRecentlyEdited()` in `scripts/cmsDashboard.js` (the CMS Dashboard's Recently edited list, also `no-store`); `loadWaxPackIndex()` in `scripts/cmsCardSet.js` (the card set forms' Wax Pack type-aheads, every pack, fetched once per page load); and `loadImageUsageIndex()` in `scripts/cmsImageBrowser.js` (the Images page's "Where it's used" check).
 - **Response**: JSON array of `WaxPacks` items (see `DATA_MODEL.md`), sorted by year then `packKey`; the museum re-sorts for display. `Cache-Control: public, max-age=1800`, `Access-Control-Allow-Origin: *`.
 - **Lambda**: `Lambdas/getWaxPacks/`. A `Scan` (all) or a `Query` on `year`, following `LastEvaluatedKey`. Public, no auth by design, the same trust level as the other public reads.
 
@@ -106,9 +106,17 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://j35hpf8jb8.execute-api.us-east-2.amazonaws.com/prod`
 - **Method**: GET
 - **Query params**: none returns every figure; `?releaseYear=` (a whole number) returns one year. A non-integer `releaseYear` is a 400.
-- **Called from**: `initMcfarlanesGarage()` in `scripts/mcfarlanesGarage.js` (the public `mcfarlanesGarage.html`, which also preloads this URL in its head) and `loadSportspicks()` in `scripts/cmsSportspicks.js` (the CMS Sportspicks pages), plus `loadRecentlyEdited()` in `scripts/cmsDashboard.js` (the CMS Dashboard's Recently edited list). The Garage fetches normally, so it uses the 30-minute cache below; the CMS fetches with `cache: "no-store"`, so a save shows there at once.
+- **Called from**: `initMcfarlanesGarage()` in `scripts/mcfarlanesGarage.js` (the public `mcfarlanesGarage.html`, which also preloads this URL in its head) and `loadSportspicks()` in `scripts/cmsSportspicks.js` (the CMS Sportspicks pages), plus `loadRecentlyEdited()` in `scripts/cmsDashboard.js` (the CMS Dashboard's Recently edited list), and `loadImageUsageIndex()` in `scripts/cmsImageBrowser.js` (the Images page's "Where it's used" check). The Garage fetches normally, so it uses the 30-minute cache below; the CMS fetches with `cache: "no-store"`, so a save shows there at once.
 - **Response**: JSON array of `Sportspicks` items (see `DATA_MODEL.md`), sorted by `releaseYear` then `figureKey`; the Garage re-sorts for display. `Cache-Control: public, max-age=1800`, `Access-Control-Allow-Origin: *`.
 - **Lambda**: `Lambdas/getSportspicks/`. A `Scan` (all) or a `Query` on `releaseYear`, following `LastEvaluatedKey`. Public, no auth by design, like "Get wax packs".
+
+### Get Money Wax (public)
+- **URL**: `https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod`
+- **Method**: GET
+- **Query params**: none returns every entry; `?intros=1` adds each set's intro record (`itemKey: "_set"`, see `DATA_MODEL.md`).
+- **Called from**: `tools/generateReviewPages/generate.mjs` (`MONEY_WAX_URL`, with `?intros=1`, to pre-render What's It Worth?; a failure fails the build, since that page is only the list); `loadMoneyWax()` in `scripts/cmsMoneyWax.js` (the CMS Money Wax pages, `cache: "no-store"`; the list page asks for intros); `loadRecentlyEdited()` in `scripts/cmsDashboard.js`; the rail counts in `scripts/cmsShell.js`; and the Images page's "Where it's used" check in `scripts/cmsImageBrowser.js`.
+- **Response**: JSON array of `MoneyWax` items, sorted by `setID` then `itemKey`. `Cache-Control: public, max-age=1800`, `Access-Control-Allow-Origin: *`.
+- **Lambda**: `Lambdas/getMoneyWax/`. A full `Scan`, following `LastEvaluatedKey`. Public, no auth by design: the prices are published on the site.
 
 ### Cast a vote on a card set
 - **URL**: `https://lo07upgip8.execute-api.us-east-2.amazonaws.com/dev`
@@ -122,18 +130,19 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
 - **Query params**: `setName`
-- **Called from**: `openChecklistModal()` in `scripts/wax.js` (used by `waxReviews.html`'s "Checklist" link/modal — see `FRONTEND.md`), `initChecklistPage()` in `scripts/wax.js` (each `/reviews/<slug>/checklist/` page, for its filters and PDF), and `tools/generateReviewPages/generate.mjs` (`fetchChecklists()`, once per set with a checklist, two at a time, to pre-render those pages; it reads the URL from `CHECKLIST_API_URL` in `wax.js`).
+- **Called from**: `openChecklistModal()` in `scripts/wax.js` (used by `waxReviews.html`'s "Checklist" link/modal — see `FRONTEND.md`), `initChecklistPage()` in `scripts/wax.js` (each `/reviews/<slug>/checklist/` page, for its filters and PDF), and `tools/generateReviewPages/generate.mjs` (`fetchChecklists()`, once per set with a checklist, two at a time, to pre-render those pages; it reads the URL from `CHECKLIST_API_URL` in `wax.js`). In the CMS: `loadChecklistGroupForEdit()` in `scripts/checklistUpload.js` (`cms/uploadChecklist.html?mode=edit`, with `cache: "reload"`) and `loadSetChecklistSummary()` in `scripts/cmsCardSet.js` (`cms/setEdit.html`'s Checklist card).
 - **Response**: raw JSON array of every `Checklists` item for that `setName` (main-set and insert-set cards together, undifferentiated) — `Cache-Control: public, max-age=1800`, same convention as "Get card sets by year" above.
 - **Lambda**: `Lambdas/getChecklistBySetName/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). `Query`, not `Scan`, on `Checklists`' partition key. Public, no Cognito Authorizer — built later than the other three endpoints in this section (Step 2 of the checklist feature), but the same public trust level.
 
 ### Search players by name
 - **URL**: `https://evlsyozjb0.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Query params**: `q` (a player name or partial name, minimum 2 characters) **or** `audit=1` **or** `namesOnly=1` — mutually exclusive modes, see below.
-- **Called from**: `scripts/playerSearch.js` (used by `playerSearch.html`)
+- **Query params**: `q` (a player name or partial name, minimum 2 characters) **or** `audit=1` **or** `namesOnly=1` **or** `groups=1` — mutually exclusive modes, see below.
+- **Called from**: `scripts/playerSearch.js` (used by `playerSearch.html`); the `groups=1` mode from `fetchChecklistGroups()` in `scripts/cmsChecklists.js` (the CMS Checklists list and the upload page)
 - **Response** (`q` mode): `{ query, results: [{ setName, year, blogCat, setID, cards: [{ cardNumberDisplay, playerName, notes, type, insertSetName }] }] }` — grouped by set, sorted alphabetically by `setName`. `setID` comes from the same `Cards` item as `year`/`blogCat` and lets the frontend link to that exact set (it is absent when `year`/`blogCat` are `null`). `year`/`blogCat` are `null` when no matching `Cards` item was found for that `setName` (the frontend shows the set name as plain text instead of a link in that case). `{ error }` with a 400 if `q` is missing or under 2 characters.
 - **Response** (`audit=1` mode): `{ totalDistinctSetNames, linkedCount, unlinkedSetNames, orphans }` — a data-integrity check, not part of the search feature itself; enumerates every `setName` in `Checklists` and reports which have no matching `Cards` item (a staged review counts as a match). `orphans` is the same unlinked sets broken down to individual checklists: `[{ setName, insertSetName, type, count }]`, one per group (`insertSetName` is `""` for a set's main checklist, `type` is `main`, `insertSet` or `extendedSet`), sorted by set then group. The CMS Dashboard's Checklist Integrity Check lists and deletes from it; the first three fields are unchanged. The check requests it with `cache: "reload"`, since the response carries a 30-minute cache header. See `DATA_MODEL.md`'s "setName ↔ Cards.setName 1:1 assumption" note.
 - **Response** (`namesOnly=1` mode): `{ playerNames: [...], playerCounts: [...] }` — every distinct `playerName` in `Checklists`, deduped and sorted alphabetically, and a parallel array of how many cards each name is on. A player's count includes the combo cards they appear on ("Nick Suzuki / Cole Caufield" counts for both, when each also has a card of their own); a combo name's own count is just the cards with that exact name. Backs the type-ahead dropdown on `playerSearch.html`: the frontend fetches this once (cached client-side, see `FRONTEND.md`'s "Player search" section), filters it locally per keystroke and ranks matches by card count, rather than hitting `q` mode's expensive `Scan` on every keystroke. The counts are tallied during the same `Scan` that collects the names, so they cost nothing extra.
+- **Response** (`groups=1` mode): `{ sets: [{ setName, setID, groups: [{ insertSetName, type, count }] }] }` — every set in `Checklists`, sorted by name, with each checklist group (`insertSetName` `""` for the main set; `type` `main`, `insertSet` or `extendedSet`) and its card count, plus the `setID` of the set's review (`null` when it has none). Backs the CMS Checklists list (`cms/checklists.html`) and the upload page's "replaces N cards" summary and set type-ahead. The CMS requests it with `cache: "reload"`, so a fresh save shows despite the 30-minute cache header.
 - **Lambda**: `Lambdas/searchPlayerName/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Full paginated `Scan` of `Checklists` (no index on `playerName`), matched case-insensitively in code, plus a per-matched-set `Query` against `Cards`. Public, no Cognito Authorizer — same trust level as "Get checklist by set name" above; `Access-Control-Allow-Origin: "*"`.
 
 ### Get NHL scores
@@ -166,17 +175,17 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://s4ge5t9w06.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: POST
 - **Body**: `{ published, title, imgName, imgCap, author, postBody, blogType }`
-- **Called from**: `createBlogPost()` in `scripts/cmsBlog.js` (used by `cms/createBlogPost.html`)
+- **Called from**: `submitBlog()` in `scripts/cmsBlog.js` on `cms/createBlogPost.html` (no entry loaded)
 - **Response**: `{ message }`
 - **Note**: this exact URL is the worked example in `Documentation/Creating A New Lambda.txt`, so this is likely the very first endpoint built for the site.
-- **Auth**: `createBlogPost()` sends the Cognito token as an `Authorization` header (via `getAuthToken()`), and the endpoint enforces it with a Cognito Authorizer, like every other cardStack create/update/delete/list endpoint — see `AUTH.md`. (This line used to say no header was sent, which stopped being true once the cardStack endpoints were put behind the authorizer.)
+- **Auth**: `submitBlog()` sends the Cognito token as an `Authorization` header (via `getAuthToken()`), and the endpoint enforces it with a Cognito Authorizer, like every other cardStack create/update/delete/list endpoint — see `AUTH.md`. (This line used to say no header was sent, which stopped being true once the cardStack endpoints were put behind the authorizer.)
 - **Lambda**: `Lambdas/createBlogPost/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Generates `blogID` via `crypto.randomUUID()`; `time` (the actual DynamoDB sort key) is set server-side to `new Date().toISOString()`.
 
 ### Update blog post
 - **URL**: `https://836pk40tsl.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: PUT
 - **Body**: `{ blogID, title, img, imgCap, published, blogType, time, postBody }`
-- **Called from**: `updateBlogPost()` in `scripts/cmsBlog.js` (used by `cms/blogEdit.html`)
+- **Called from**: `submitBlog()` in `scripts/cmsBlog.js` on `cms/blogEdit.html` (an entry loaded)
 - **Response**: `{ message }`
 - **Lambda**: `Lambdas/updateBlogPost/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Plain `UpdateCommand` keyed on `blogType`+`time`.
 
@@ -184,29 +193,29 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://j9dhm7nwhk.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: DELETE
 - **Body**: `{ blogID, blogType, time }`
-- **Called from**: `deleteBlogPost()` in `scripts/cmsBlog.js` (used by `cms/blogEdit.html`, confirmed with the user via `cmsConfirm()` first — see `CMS_GUIDE.md`'s "CMS alert / confirm modals" section)
+- **Called from**: `deleteBlog()` in `scripts/cmsBlog.js` (used by `cms/blogEdit.html`, confirmed with the user via `cmsConfirm()` first — see `CMS_GUIDE.md`'s "CMS alert / confirm modals" section)
 - **Response**: `{ message }` on success, `{ error }` on failure (404 if the `blogID`/`blogType`/`time` combination doesn't match an existing item, since the Lambda's `DeleteItemCommand` uses `blogType`+`time` as the key with a `ConditionExpression` requiring `blogID` to also match as a safety check)
 - **Lambda**: `Lambdas/deleteBlogHandler/` (source in this repo — see `LAMBDA_FUNCTIONS.md`)
 
 ### Get all live blogs (for the edit picker)
 - **URL**: `https://pqf303gfq6.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Called from**: `getBlogsForUpdate()` in `scripts/cmsBlog.js` (used by `cms/pickBlog.html`)
+- **Called from**: `initBlogList()` in `scripts/cmsBlog.js` (used by `cms/pickBlog.html`), and `loadImageUsageIndex()` in `scripts/cmsImageBrowser.js` (the Images page's "Where it's used" check)
 - **Response**: `{ items: [...full blog records...] }`. **Corrected 2026-08-15**: previously documented as `{ blogs: [{ title, blogID, blogType }] }`, a narrow projection — the real Lambda (`Lambdas/listBlogsForUpdate/`) does a full unfiltered `Scan` on `Blogs` (`published = true`) with no `ProjectionExpression` at all, so every field comes back, not just `title`/`blogID`/`blogType`. The frontend just doesn't use the extra fields.
-- **Lambda**: `Lambdas/listBlogsForUpdate/` (source in this repo — note the AWS function name doesn't match the frontend's `getBlogsForUpdate()` caller name; see `LAMBDA_FUNCTIONS.md`).
+- **Lambda**: `Lambdas/listBlogsForUpdate/` (source in this repo — note the AWS function name doesn't match the endpoint's API name, `getBlogsForUpdate`; see `LAMBDA_FUNCTIONS.md`).
 
 ### Get all staged (draft) blogs
 - **URL**: `https://sh8girwnxg.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Called from**: `getStagedBlogsForUpdate()` in `scripts/cmsBlog.js` (used by `cms/pickBlog.html`)
+- **Called from**: `initBlogList()` in `scripts/cmsBlog.js` (used by `cms/pickBlog.html`), and `loadImageUsageIndex()` in `scripts/cmsImageBrowser.js`
 - **Response**: `{ items: [...full blog records...] }`. **Corrected 2026-08-15**: same story as "Get all live blogs" above — full `Scan` (`published = false`), full records, not a narrow projection.
 - **Lambda**: `Lambdas/getStagedBlogsForUpdate/` (source in this repo — see `LAMBDA_FUNCTIONS.md`).
 
 ### Get a single blog by ID
 - **URL**: `https://gcd40hir88.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Query params**: `blogID` only — `blogType` used to also be required but was dropped 2026-09-04 once the Lambda no longer needed it (see below); `cms/blogEdit.html` still tracks `blogType` itself for `updateBlogPost()`/`deleteBlogPost()`, it just no longer gets sent to this specific endpoint.
-- **Called from**: `fetchBlogByID()` in `scripts/cmsBlog.js` (used by `cms/blogEdit.html`)
+- **Query params**: `blogID` only — `blogType` used to also be required but was dropped 2026-09-04 once the Lambda no longer needed it (see below); `cms/blogEdit.html` reads `blogType` from the loaded entry for its update and delete requests, it just no longer gets sent to this specific endpoint.
+- **Called from**: `initEditBlogPage()` in `scripts/cmsBlog.js` (used by `cms/blogEdit.html`)
 - **Response**: `{ item: { postBody, published, blogType, time, title, img, imgCap, ... } }`
 - **Lambda**: `Lambdas/getBlogByID/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Converted 2026-09-04 to a `Query` against the `blogID-index` GSI (404 if no match) — previously queried `blogType` (partition key) with a `FilterExpression` on `blogID`, reading every post of that type before filtering. See `DATA_MODEL.md`'s `Blogs` table.
 
@@ -234,22 +243,22 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://8q5ly5ixej.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: DELETE
 - **Body**: `{ setID, setName, year }`
-- **Called from**: `deleteCardSet()` in `scripts/cmsCardSet.js` (used by `cms/setEdit.html`, confirmed with the user via `cmsConfirm()` first — see `CMS_GUIDE.md`'s "CMS alert / confirm modals" section)
+- **Called from**: nothing. **Retired 2026-12-14**: `cms/setEdit.html`'s Delete Set button was removed, because sets are never deleted. The route and the Lambda are still deployed behind their Cognito Authorizer; the Lambda's header marks it safe to delete in AWS (function and API `8q5ly5ixej`), then its directory here.
 - **Response**: `{ message }` on success, `{ error }` on failure (404 if the `setID`/`setName`/`year` combination doesn't match an existing item, since the Lambda's `DeleteItemCommand` uses `setName`+`year` as the key with a `ConditionExpression` requiring `setID` to also match as a safety check)
 - **Lambda**: `Lambdas/deleteCardSetHandler/` (source in this repo — see `LAMBDA_FUNCTIONS.md`)
 
 ### Get all live card sets (for the edit picker)
 - **URL**: `https://tx7romovbd.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Called from**: `fetchAllCardSets()` in `scripts/cmsCardSet.js` (used by `cms/pickCardSet.html`), and `loadCardSetNameIndex()` in `scripts/checklistUpload.js` (the Set Name type-ahead on `cms/uploadChecklist.html`'s Delete Checklist modal, which keeps only items with `hasChecklist` set).
+- **Called from**: `fetchCardSetList()` in `scripts/cmsCardSet.js` (`initCardSetList()`, `cms/pickCardSet.html`, which also reads `hasChecklist` for its Checklist column).
 - **Response**: tolerant of several shapes — a raw array, `{ body: "<json array>" }`, `{ body: [...] }`, or `{ Items: [...] }`.
 - **Lambda**: `Lambdas/getCardSets/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Queries the `blogStatus-year-index` GSI, `blogStatus = "OK"`, projecting only `setName, setID, blogCat, hasChecklist, year` (it returned full items, including every review body, until the picker was slow enough to notice).
 
 ### Get all staged (draft) card sets
 - **URL**: `https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Called from**: `fetchAllStagedCardSets()` in `scripts/cmsCardSet.js` (used by `cms/pickCardSet.html`), and `loadCardSetNameIndex()` in `scripts/checklistUpload.js` (the Set Name type-ahead on `cms/uploadChecklist.html`, alongside the live endpoint above).
-- **Response**: same tolerant unwrapping as above; items include `setID`, `setName`, `blogCat`, `year`, `hasChecklist`. `hasChecklist` was added to the projection (2026-09-30) so the type-ahead can offer only staged sets that have a checklist; it is absent on a set that has never had one, and `pickCardSet.html` ignores it. **Fixed 2026-08-14**: the `getStagedCardSets` Lambda's `ProjectionExpression` originally only requested `setName, setID` from the `blogStatus-year-index` GSI, so `blogCat`/`year` came back `undefined` on every item — this silently broke both category grouping (everything fell back to "Other") and sort order (`year` comparisons were `NaN`). Fixed by expanding the projection to `setName, setID, blogCat, #yr` with `year` aliased via `ExpressionAttributeNames` (`year` is a DynamoDB reserved word, can't appear unescaped in a `ProjectionExpression`). `fetchAllStagedCardSets()` in `scripts/cmsCardSet.js` also keeps a defensive fallback — a staged set with no `blogCat` but a `mfg` value is treated as `"reg"` — kept intentionally in case a record is ever created directly in DynamoDB without going through the CMS form.
+- **Called from**: `fetchCardSetList()` in `scripts/cmsCardSet.js` (`cms/pickCardSet.html`), and `loadImageUsageIndex()` in `scripts/cmsImageBrowser.js` (the Images page's "Where it's used" check, which then reads each set in full through **Get a single card set by ID**).
+- **Response**: same tolerant unwrapping as above; items include `setID`, `setName`, `blogCat`, `year`, `hasChecklist`. `hasChecklist` was added to the projection (2026-09-30) for a checklist type-ahead since removed; the Card Sets list now reads it for its Checklist column, and it is absent on a set that has never had one. **Fixed 2026-08-14**: the `getStagedCardSets` Lambda's `ProjectionExpression` originally only requested `setName, setID` from the `blogStatus-year-index` GSI, so `blogCat`/`year` came back `undefined` on every item — this silently broke both category grouping (everything fell back to "Other") and sort order (`year` comparisons were `NaN`). Fixed by expanding the projection to `setName, setID, blogCat, #yr` with `year` aliased via `ExpressionAttributeNames` (`year` is a DynamoDB reserved word, can't appear unescaped in a `ProjectionExpression`). `cardSetRow()` in `scripts/cmsCardSet.js` also keeps a defensive fallback — a staged set with no `blogCat` but a `mfg` value is treated as `"reg"` — kept intentionally in case a record is ever created directly in DynamoDB without going through the CMS form.
 - **Lambda**: `Lambdas/getStagedCardSets/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Same GSI as `Lambdas/getCardSets/`, filtered to `blogStatus = "staged"`.
 
 ### Generate an SEO meta description (Claude)
@@ -264,7 +273,7 @@ To check an endpoint: `curl -s -D - -o /dev/null -H "Accept-Encoding: gzip"
 - **URL**: `https://733bwunxq6.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
 - **Query params**: `setID`
-- **Called from**: `fetchCardSetByID()` in `scripts/cmsCardSet.js` (used by `cms/setEdit.html`)
+- **Called from**: `fetchCardSetByID()` in `scripts/cmsCardSet.js` (used by `cms/setEdit.html`), and `loadUsageCardSets()` in `scripts/cmsImageBrowser.js` (the Images page's "Where it's used" check reads every set in full, three requests at a time, since images also sit in a review's body)
 - **Response**: array of one item (again tolerant of `{items:[...]}` / raw array / `{body:...}` / `{Items:[...]}`), containing `blogStatus, seoPageTitle, seoMetaDesc, seoURLSlug, seoTags, author, postBody, year, mfg, size, subsets, stars, formats, setName, headerImgName, footerImgName`.
 - **Lambda**: `Lambdas/getCardSetByID/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Converted 2026-09-04 from a PartiQL `SELECT * FROM Cards WHERE setID=?` (a non-key `WHERE` clause, so it forced a full-table Scan under the hood) to a `QueryCommand` against the `setID-index` GSI — a real efficiency win, not just a style change. See `DATA_MODEL.md`'s `Cards` GSI table.
 
@@ -321,10 +330,61 @@ Reads use the public "Get sportspicks" above.
 - **Response**: 200 `{ message }`; 400 for a missing key; 404 if no such figure.
 - **Lambda**: `Lambdas/deleteSportspick/` (`DeleteCommand` with `attribute_exists(figureKey)`).
 
+## CMS — Money Wax (What's It Worth?)
+
+Both back the CMS Money Wax pages (`newMoneyWax.html`, `moneyWaxEdit.html`,
+and the set-intro dialog on `pickMoneyWax.html`, via `scripts/cmsMoneyWax.js`).
+Both send the Cognito ID token in an `Authorization` header
+(`getAuthToken()`), each Lambda's CORS allows only
+`https://www.junkwaxhockey.com`, and API Gateway enforces the token (a
+no-token request gets a 401 before the Lambda runs, verified
+2026-12-17). Reads use the public "Get Money Wax" above. Every save or
+delete starts a site build through the `MoneyWax` table's stream.
+
+### Save a Money Wax entry or set intro (create or edit)
+- **URL**: `https://8ul66e5wm0.execute-api.us-east-2.amazonaws.com/prod`
+- **Method**: POST
+- **Body**: an entry, `{ setID, title, cardNumber?, notes?, image?, ungradedLow?, ungradedHigh?, gradedLow?, gradedHigh?, itemKey? }` (prices as numbers or numeric strings; with no `itemKey` it creates, the key slugified from card number and title; with one it edits that item). Or a set's intro, `{ setID, itemKey: "_set", intro }`, which is created or replaced.
+- **Called from**: `submitMoneyWax()` (entries) and `sendMoneyWaxIntro()` (intros) in `scripts/cmsMoneyWax.js`.
+- **Response**: 200 `{ message, setID, itemKey }`; 400 naming the first problem (a range with only one end, or low above high, or neither range given, or a field too long); 409 if a create's key already exists in that set; 404 if an edit's item doesn't exist (both through a `ConditionExpression`; an intro has no condition).
+- **Lambda**: `Lambdas/saveMoneyWax/` (`PutCommand` on `MoneyWax`).
+
+### Delete a Money Wax entry or set intro
+- **URL**: `https://gznof2yl2b.execute-api.us-east-2.amazonaws.com/prod`
+- **Method**: DELETE
+- **Body**: `{ setID, itemKey }` (`itemKey: "_set"` deletes the set's intro, leaving its entries).
+- **Called from**: `deleteMoneyWax()` (after a `cmsConfirm()`) and `sendMoneyWaxIntro()` in `scripts/cmsMoneyWax.js`.
+- **Response**: 200 `{ message }`; 400 for a missing key; 404 if no such item.
+- **Lambda**: `Lambdas/deleteMoneyWax/` (`DeleteCommand` with `attribute_exists(itemKey)`).
+
+## CMS — Dashboard To Do list
+
+The Dashboard's To Do list (`cms/wlcms.html`, `scripts/cmsTodo.js`).
+Both send the Cognito ID token, allow only the site's origin, and are
+behind a Cognito authorizer (401 without a token, verified 2026-12-17).
+Both answer `Cache-Control: no-store`.
+
+### Get the To Do list
+- **URL**: `https://2j31ewyxzg.execute-api.us-east-2.amazonaws.com/prod`
+- **Method**: GET
+- **Called from**: `loadTodos()` in `scripts/cmsTodo.js` (fetched with `cache: "no-store"`).
+- **Response**: 200 `{ todos: [...], updatedAt }` (`[]` and `null` before the first save).
+- **Lambda**: `Lambdas/getCmsTodos/` (`GetCommand` on `CmsTodos`, key `listId: "dashboard"`).
+
+### Save the To Do list
+- **URL**: `https://f09taxd95b.execute-api.us-east-2.amazonaws.com/prod`
+- **Method**: POST
+- **Body**: `{ todos: [{ id, text, done, doneAt? }], expectedUpdatedAt }` — the whole list, every time; `expectedUpdatedAt` is the `updatedAt` the page last loaded or saved (`null` for a first save).
+- **Called from**: `saveTodos()` in `scripts/cmsTodo.js`, debounced 600ms after any add, tick, edit, move or delete.
+- **Response**: 200 `{ updatedAt }`; 400 naming the problem (more than 200 items, a bad or repeated `id`, text not 1 to 300 characters, a done item without `doneAt`); **409** if the list changed since `expectedUpdatedAt` (another window saved first), which the page reports with a Reload button rather than overwriting.
+- **Lambda**: `Lambdas/saveCmsTodos/` (`PutCommand` conditioned on `updatedAt = :expected`, or `attribute_not_exists(listId)` for a first save).
+
 ## CMS — checklist upload
 
 Both endpoints back `cms/uploadChecklist.html` (`scripts/checklistUpload.js`)
 — upload a checklist PDF, review/correct the parsed result, then save.
+The list of stored checklists (`cms/checklists.html`) comes from "Search
+players by name" in its `groups=1` mode, above.
 See `DATA_MODEL.md`'s `Checklists` table and `LAMBDA_FUNCTIONS.md` for
 the full picture, including why `parseChecklistPdf` needs the .zip
 deploy treatment (a real `pdf-parse` dependency) while `saveChecklist`
@@ -334,7 +394,7 @@ doesn't.
 - **URL**: `https://uurjs2v7i0.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: POST
 - **Body**: `{ fileName, fileContent }` — `fileContent` is the PDF, base64-encoded client-side via `FileReader`. No S3 round-trip; checklist PDFs are small enough (a few hundred KB) to send directly in the request body.
-- **Called from**: `parseChecklistPdf()` in `scripts/checklistUpload.js`
+- **Called from**: `handleChecklistFile()` in `scripts/checklistUpload.js`, as soon as a PDF is chosen or dropped
 - **Response**: `{ setName, insertSetName, cards: [{ cardNumber, playerName, notes }], skippedDuplicates }` on success. `setName`/`insertSetName` are derived from the filename unless overridden (a comma splits base set name from insert set name; `insertSetName` is `""` for a main-set upload) — see `LAMBDA_FUNCTIONS.md` for the exact filename convention, including the trailing-sport-name strip. `skippedDuplicates` lists any duplicate-numbered lines the parser dropped (kept the first occurrence). Never writes to DynamoDB itself — purely parse-and-return, so a bad parse can be corrected in the browser before anything is saved.
 - **Lambda**: `Lambdas/parseChecklistPdf/` (source in this repo — see `LAMBDA_FUNCTIONS.md`).
 
@@ -342,7 +402,7 @@ doesn't.
 - **URL**: `https://w46hwbexed.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: POST
 - **Body**: `{ setName, insertSetName, extended, cards: [{ cardNumber, playerName, notes }] }` — the parsed result, after any hand-editing in the review table (add/delete rows, fix a name, etc). `insertSetName` is optional/empty for a main-set save. `extended` is a boolean, honoured only when `insertSetName` is non-blank (and only when strictly `true`): it saves the group as an Extended Set (`type: "extendedSet"`) instead of an insert set.
-- **Called from**: `saveChecklist()` in `scripts/checklistUpload.js`
+- **Called from**: `saveChecklist()` in `scripts/checklistUpload.js` (both a new upload and `?mode=edit`, which re-saves a stored group's hand-corrected rows the same way)
 - **Response**: `{ message }` on success (e.g. `"Replaced 0 existing card(s) with 264 new card(s) for \"...\" (main set)."`) — the message can also carry a `Warning:` suffix if the (non-fatal) Cards-table linking step failed or found no matching set, so the checklist itself still saved but won't show a checklist link on `waxReviews.html` yet. `{ error }` on a validation failure (400 — missing fields, or two cards sharing the same card number within this group; see `DATA_MODEL.md`'s "Sort-key collision guard") or a partial DynamoDB failure after retries (502).
 - **Lambda**: `Lambdas/saveChecklist/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). Full-replace semantics, scoped to the exact group (main set, or one specific insert set) being saved — deletes every existing item in that group before writing the new set. Also flips `hasChecklist: true` on the matching `Cards` item — see `DATA_MODEL.md`.
 
@@ -350,27 +410,36 @@ doesn't.
 - **URL**: same as "Save a reviewed checklist" above — `https://w46hwbexed.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: POST
 - **Body**: `{ setName, insertSetName, cards: [], confirmDelete: true }` — `insertSetName` empty means the main set. `confirmDelete` must be strictly `true`; it's the only way past the endpoint's non-empty-`cards` guard, so an accidental empty submit still 400s rather than deleting anything.
-- **Called from**: `deleteChecklistGroup()` in `scripts/checklistUpload.js` (the Delete Checklist modal on `cms/uploadChecklist.html`), and `deleteChecklistGroupRequest()` in `scripts/adminTools.js` (the orphaned-checklist Delete in the Dashboard's Site health panel, `cms/wlcms.html`, one call per ticked checklist, with the same bearer token)
+- **Called from**: `deleteChecklistGroup()` in `scripts/cmsChecklists.js` (a group's Delete button on the CMS Checklists list, `cms/checklists.html`), and `deleteChecklistGroupRequest()` in `scripts/adminTools.js` (the orphaned-checklist Delete in the Dashboard's Site health panel, `cms/wlcms.html`, one call per ticked checklist, with the same bearer token)
 - **Response**: `{ message }` on success, naming the group (e.g. `Deleted the "Ice Gems" checklist from the 2023-24 Upper Deck Tim Hortons set.`), plus a note when the set's last group was removed and its `hasChecklist` link cleared. `{ error }` on **404** (no rows for that group — nothing was deleted), **400** (missing `setName`), or **502** (rows still unprocessed after retries, leaving the group partially removed).
 - **Lambda**: same `Lambdas/saveChecklist/`. Reuses that function rather than adding a `deleteChecklist` endpoint: it already holds every needed permission, and a new endpoint would mean standing up an API Gateway REST API, IAM policy, CORS and Cognito Authorizer by hand. Deleting the set's **last** group also clears `hasChecklist` on the matching `Cards` item; deleting one group of several leaves it set.
-- **Listing what's deletable**: the CMS enumerates a set's groups with the **public** "Get a checklist by set name" GET below — no auth, no new endpoint — grouping the returned items by `insertSetName` client-side.
+- **Listing what's deletable**: the Checklists list gets every set's groups from the **public** "Search players by name" in `groups=1` mode — no auth, no new endpoint.
 
 ## CMS — image management (S3)
 
 ### Get S3 upload URL (presigned PUT)
 - **URL**: `https://k95rdenpn5.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: POST
-- **Body**: `{ fileName, directory, contentType }` — `directory` is `"img/cards/"` or `"img/blog/"` depending on which image picker triggered the upload.
-- **Called from**: `uploadNewImage()` in `scripts/cmsImageBrowser.js` (used by both create/edit forms' "Browse" image modal)
+- **Body**: `{ fileName, directory, contentType }` — `directory` is the folder the picker is open on (`img/cards/` plus `v2/` in the file name for card sets, `img/wax-packs/`, `img/sportspicks/`, `img/money-wax/` or `img/blog/`).
+- **Called from**: `putCmsImageFile()` in `scripts/cmsImageBrowser.js`, for the shared image picker on every CMS form with an image and the Images page's Upload (a phone copy is sent first, then the main file)
+- **Auth**: none, and no authorizer: the one CMS gap left (see `AUTH.md`).
 - **Response**: `{ uploadUrl, finalUrl }` — `uploadUrl` is a presigned S3 PUT URL the browser then uploads the raw file bytes to directly (bypassing this Lambda for the actual file transfer); `finalUrl` is the resulting public S3 URL.
 - **Lambda**: `Lambdas/cmsImageUploader/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). 300s presign expiry; sets `CacheControl: public, max-age=31536000, immutable` on the eventual S3 object itself (unrelated to the API response's own caching, if any).
 
 ### List images in the bucket
 - **URL**: `https://y3d5n8hq61.execute-api.us-east-2.amazonaws.com/dev`
 - **Method**: GET
-- **Called from**: `fetchImageList()` / `fetchBlogImageList()` in `scripts/cmsImageBrowser.js` (powers the image-browser modal on both create/edit forms)
-- **Response**: `{ files: [...] }` — full flat list of every object key in the bucket; the frontend filters client-side by prefix (`img/cards/` vs `img/blog/`).
-- **Lambda**: `Lambdas/cmsImagePicker/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). `ListObjectsV2Command` on the whole bucket, no server-side prefix filter.
+- **Called from**: `loadCmsImageFiles()` in `scripts/cmsImageBrowser.js` (the image picker and the Images page, once per page load, `cache: "no-store"`) and the rail counts in `scripts/cmsShell.js`
+- **Response**: `{ files: [...] }` — full flat list of every object key in the bucket; the frontend filters client-side by folder.
+- **Lambda**: `Lambdas/cmsImagePicker/` (source in this repo — see `LAMBDA_FUNCTIONS.md`). `ListObjectsV2Command` on the whole bucket, no server-side prefix filter, following `NextContinuationToken`, so the list isn't capped at 1,000 keys.
+
+### Delete an image
+- **URL**: `https://oku49y7oo6.execute-api.us-east-2.amazonaws.com/prod`
+- **Method**: DELETE
+- **Body**: `{ key }` — the full S3 key, e.g. `img/cards/v2/1990-91_Pro_Set_header_edf20e.webp`.
+- **Called from**: `sendImageDelete()` in `scripts/cmsImageBrowser.js` (the Images page's Delete, offered only after its "Where it's used" check finds the image unused, then a `cmsConfirm()`). Sends the Cognito token; behind a Cognito authorizer (401 without one, verified 2026-12-17); CORS allows only the site's origin.
+- **Response**: 200 `{ message, deleted: [keys] }`; **400** if the key isn't in one of the five upload folders (`img/cards/`, `img/wax-packs/`, `img/sportspicks/`, `img/money-wax/`, `img/blog/`) or contains `..`; **403** for `img/blog/waxPacks_Home.webp`, which site pages hard-code where the usage check can't see it; **404** if the image doesn't exist; 500 if any file failed to delete.
+- **Lambda**: `Lambdas/deleteCmsImage/`. A `-sm.webp` key is turned into its full-size key first, and a `.webp` is deleted together with its `-sm.webp` phone copy in one `DeleteObjectsCommand`, so the pair never splits. The role needs `s3:GetObject` (for the `HeadObject` existence check) and `s3:DeleteObject` on the bucket.
 
 ## Autobus Messaging Platform (SMS)
 

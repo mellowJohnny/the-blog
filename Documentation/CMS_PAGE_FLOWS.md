@@ -10,7 +10,9 @@ from the JS function through the API endpoint (named exactly as in
 table it reads or writes. Every page here loads `scripts/auth.js`
 first, which gates page access via Cognito before any of the rest of
 the page's own logic runs — see `AUTH.md` — that's not repeated per
-page below. The old 1592-line `scripts/cms.js` no longer exists — it
+page below. The pages added in December 2026 (Checklists, Images and the
+three Money Wax pages) have their own sections after the upload
+checklist page. The old 1592-line `scripts/cms.js` no longer exists — it
 was split, moved verbatim with no logic changes, into four files by
 concern: `scripts/cmsBlog.js` (blog CRUD), `scripts/cmsCardSet.js`
 (card-set CRUD), `scripts/cmsImageBrowser.js` (the shared image-browser
@@ -24,26 +26,56 @@ resolves to `helper.js`, with no load-order ambiguity left to call out.
 
 ## The shell on every cardStack page
 
-Sixteen cardStack pages (the Dashboard and every list, edit and create
-page) share the shell described in `CMS_GUIDE.md`'s "The cardStack
-shell": a header bar, the left rail and the working area. Each loads
-`scripts/cmsShell.js` and calls `renderCmsShell("<pageId>")` from its
-`window load` handler, which writes the rail's links into
-`#cmsRail` and marks the current section with `aria-current="page"`.
-No API call is involved: the rail is a fixed list. Every rail and
-header link is an ordinary `<a href>` navigation. The per-page sections
-below say "the shell" rather than repeating this. `rinkRunner.html` and
-`smsAdmin.html` don't use the shell.
+Nineteen cardStack pages (the Dashboard, every list, edit and create
+page, and Images) share the shell described in `CMS_GUIDE.md`'s "The
+cardStack shell": a header bar, the left rail and the working area. Each
+loads `scripts/cmsShell.js` and calls `renderCmsShell("<pageId>")` from
+its `window load` handler, which:
+
+- writes the rail into `#cmsRail` from the fixed `CMS_RAIL` list, marks
+  the current entry with `aria-current="page"`, and renders each headed
+  section as a `<details>`: open unless `localStorage.cmsRailCollapsed`
+  lists it, and always open when it holds the current page;
+- adds a `toggle` listener per section that saves its open or collapsed
+  state to `cmsRailCollapsed` (ignoring the one `toggle` a section fires
+  as it's inserted open, so a section opened only for the current page
+  keeps its saved state);
+- calls `initCmsHints()` for the form-field toggletips (below);
+- paints the rail counts from `localStorage.cmsRailCounts` if they're
+  under an hour old and complete, otherwise `refreshCmsRailCounts()`
+  fetches them all at once: **Get all live sets (public)** →
+  `getPublicCardSets` (card sets and the Checklists count, live sets
+  flagged `hasChecklist`), **Get all staged (draft) card sets** →
+  `getStagedCardSets` (with the token), **Get Money Wax (public)**,
+  **Get wax packs (public)**, **Get sportspicks (public)** and **List
+  images in the bucket** → `cmsImagePicker`, each with `cache:
+  "no-store"`. A failed source leaves its count blank and nothing is
+  stored. List pages overwrite their own count with the total they just
+  loaded (`setCmsRailCount()`); creates and deletes clear the stored
+  counts (`clearCmsRailCounts()`).
+
+**Field toggletips**: on a page with any `button.cms-hint-btn`,
+`initCmsHints()` imports `scripts/vendor/interestfor.min.js` if the
+browser lacks `interestfor` (so hover and focus open the hint; the
+button's `popovertarget` handles click everywhere), keeps each button's
+`aria-expanded` in step with its popover through a capturing `toggle`
+listener, and where `popover="hint"` isn't supported (Safari) switches
+a hint to `popover="auto"` as it opens, so a clicked hint still closes.
+
+Every rail and header link is an ordinary `<a href>` navigation. The
+per-page sections below say "the shell" rather than repeating this.
+`rinkRunner.html`, `smsAdmin.html` and `whatsItWorth.html` don't use the
+shell.
 
 ## `cms/wlcms.html` — the Dashboard
 
 The landing page after Cognito login. Its job is to start the day's
 work: links to every create page, a list of what was saved most
-recently (so you can pick up where you left off), and the on-demand
-site-health checks (formerly the separate `admin.html`).
+recently (so you can pick up where you left off), a shared To Do list,
+and the on-demand site-health checks (formerly the separate `admin.html`).
 
 **What loads**: `auth.js`, `cmsBlog.js`, `adminTools.js`,
-`cmsDashboard.js`, `cmsShell.js`, `helper.js`. Nothing here calls
+`cmsDashboard.js`, `cmsTodo.js`, `cmsShell.js`, `helper.js`. Nothing here calls
 `cmsBlog.js` directly: `adminTools.js` needs its `BLOG_TYPE_LABELS`
 constant. `adminTools.js` also leans on `getAuthToken()` (`auth.js`)
 for the orphaned-checklist delete, and `cmsConfirm()`/`cmsAlert()`
@@ -53,7 +85,8 @@ for the orphaned-checklist delete, and `cmsConfirm()`/`cmsAlert()`
 then `initDashboardPage()` (`cmsDashboard.js`), which writes today's
 date (Toronto time), paints each Site health row's summary from
 `readHealthResults()` (localStorage `cmsHealthChecks`, entries under 7
-days old; older ones are pruned) and calls `loadRecentlyEdited()`.
+days old; older ones are pruned) and calls `loadRecentlyEdited()`;
+then `initTodoList()` (`cmsTodo.js`).
 
 **Recently edited** → `loadRecentlyEdited()` calls four public GETs in
 parallel, each with `cache: "no-store"` (the endpoints are
@@ -63,8 +96,8 @@ moments ago):
   (live sets only; staged sets don't appear);
 - **Get wax packs (public)** → `getWaxPacks` → `WaxPacks`;
 - **Get sportspicks (public)** → `getSportspicks` → `Sportspicks`;
-- the getMoneyWax API → `getMoneyWax` → `MoneyWax` (a full-table scan;
-  not yet in `API_ENDPOINTS.md`).
+- **Get Money Wax (public)** → `getMoneyWax` → `MoneyWax` (a full-table
+  scan).
 
 `recentItems()` turns every item into a title, type, edit link and
 `updatedAt` (Money Wax items show the item's own title), then the 5
@@ -82,10 +115,53 @@ endpoint needs auth and returns no update time.
   this visit) opens the full results under the row; a long list scrolls
   inside it.
 
+**To do** (`cmsTodo.js`). `initTodoList()` wires the panel's controls
+(one delegated listener per list, so redrawn rows need no rewiring),
+then `loadTodos()` calls **Get the To Do list** → `getCmsTodos` →
+`CmsTodos` with the token and `cache: "no-store"`, keeps `{ todos,
+updatedAt }` in `todoState`, enables the add box and draws the open and
+done lists (`renderTodos()`). A failed load shows a Retry button.
+
+Every change edits `todoState.todos` in memory, redraws, and calls
+`saveTodosSoon()`, which waits 600ms (a burst of changes is one request)
+and then `saveTodos()` POSTs the whole list to **Save the To Do list** →
+`saveCmsTodos` → `CmsTodos`, with `expectedUpdatedAt`. One save runs at a
+time; the next waits for it. On success the new `updatedAt` is kept for
+the next save and the status reads "Saved". A **409** (another window
+saved first) stops saving and shows "Changed in another window" with a
+Reload button; any other failure says it couldn't save and tries again
+with the next change. Leaving the page while a save is pending, running
+or a tick is still finishing, or with a changed edit open, asks first.
+
+- **Add** (the form's submit) → `addTodo()`: a new item with a
+  `crypto.randomUUID()` id goes on top.
+- **Tick** an open item → `finishTodoSoon()`: it shows checked and struck
+  through for a second (unticking cancels), then `toggleTodo()` moves it
+  to Done with `doneAt` = now; unticking a done item moves it back to the
+  end of the open list. Focus stays in the list it left.
+- **Edit** → `startTodoEdit()`: the row redraws as a small form (input,
+  Save, Cancel) holding `todoState.editing = { id, draft }`, so a redraw
+  from another row's change keeps the form, the draft and the caret.
+  Enter (the form's native submit, so it's safe for IME input) or Save →
+  `saveTodoEdit()`: trimmed text that changed is written to the item and
+  saved; unchanged or spaces-only text just closes. Escape or Cancel →
+  `cancelTodoEdit()`. Opening Edit on another row saves the first.
+  Focus returns to the row's Edit button. A row being edited can't be
+  dragged.
+- **Delete** → `deleteTodo()`: removed at once, with an **Undo** in the
+  status line until the next change (`undoTodoDelete()` puts it back
+  where it was).
+- **Clear done** → `clearDoneTodos()`, after a `cmsConfirm()`.
+- **Reorder**: pointer-drag an item's handle (`startTodoDrag()`; the row
+  follows the pointer, a line marks the drop spot, Escape cancels) or
+  press Alt+Up/Down on the handle (`moveTodoByKey()`). The move animates
+  (not under reduced motion), is announced in a live region ("Moved … to
+  position 2 of 5") and saved (`finishTodoMove()`).
+
 ## `cms/rinkRunner.html` — Rink Runner
 
 A page with one job: the CMS's 8-bit hockey runner game, purely for fun.
-It's reached from the rail's Tools group. The page itself keeps the
+It's reached from the rail's Previews group. The page itself keeps the
 old banner and the old dropdown nav (`CMS_NAV_ITEMS`/`CMS_NAV_ORDER` in
 `helper.js`), where it's the top-level "Rink Runner" item, after the
 Admin dropdown and before Exit.
@@ -140,109 +216,132 @@ the script, so there are no image files.
 
 **No API calls happen on this page** either: the game touches no data.
 
-## `cms/createBlogPost.html`
+## The image picker (every form with an image)
 
-This is the "author a new blog post" form — its flow is: pick an
-image (optional), write the body in a rich-text editor, submit. The
-image-browsing machinery exists because blog posts store a full S3
-image URL rather than a bare filename (see "Notable" below), so
-picking an image has to happen through a dedicated browser rather than
-a plain text field.
+One `<dialog id="cmsPicker">`, built by `cmsPickerDialog()`
+(`cmsImageBrowser.js`) the first time a page needs it, serves every
+image field in the CMS: card sets, the review body's wrap and middle
+images, Core Content, wax packs, figures and Money Wax.
 
-**What loads**: `auth.js` and the TinyMCE CDN script in `<head>`; then,
-placed just after `</head>` in this order: `helper.js`, `cmsBlog.js`,
-`cmsImageBrowser.js`, `cmsFormUI.js`.
+- **Opening** → `openImageBrowser(targetFieldId, onSelect, directory,
+  processor, title)` → `openCmsPicker()`. Each caller names its folder
+  and its processor: `browseCardSetImage()` (`img/cards/`, the slot's
+  `processCardSetImage()`), `browseBlogImage()` through
+  `openBlogImageBrowser()` (`img/blog/`, no processing),
+  `browseWaxPackImage()`, `browseSportspickImage()` and
+  `browseMoneyWaxImage()`. The Images page opens the same dialog in
+  upload-only mode.
+- **The grid** → `loadCmsImageFiles()` → **List images in the bucket** →
+  `cmsImagePicker` → S3, fetched once per page load and shared with the
+  Images page. `renderCmsPickerGrid()` keeps the folder's keys (phone
+  copies, `-sm.webp`, are never offered) and filters them by the search
+  box. Clicking a tile selects it; a second click, or **Use this image**,
+  uses it.
+- **A new image** (drop it on the drop zone, or **browse your
+  computer**) → `processCmsPickerFile()` runs the folder's processor in
+  the browser and shows the result with its size, so the upload is the
+  finished file: the upload is a presigned PUT straight to S3, with no
+  server step to do the work. On the card set folder a **Use it as**
+  menu picks the slot (header, middle, footer or wrap logo), which
+  decides the size and name.
+- **Use this image** → `useCmsPickerChoice()`. For a new file it calls
+  `putCmsImageFile()` for each extra file first (a card set image's
+  750px phone copy), then the main file, each one **Get S3 upload URL
+  (presigned PUT)** → `cmsImageUploader` → a browser PUT to S3. It stops
+  if a phone copy fails, so a desktop image never goes live without its
+  phone copy. The new keys are added to the shared list and the rail's
+  Images count updates. Close, Cancel and Escape do nothing while an
+  upload is running.
+- **What the field gets**: `onSelect(fileName, imageUrl)`. Card sets,
+  packs, figures and Money Wax store the **file name** (card sets
+  `v2/<name>`), because their pages build the S3 prefix at render time.
+  A Core Content entry stores the **full URL**, because its image could
+  in principle live anywhere. See `CMS_GUIDE.md`'s "Image picker /
+  uploader" for sizes and naming.
 
-**On `window load`**: `fetchCopyrightYear()` (`helper.js`), then
-`initTinyEditor('#postBody')` (`cmsFormUI.js`) — initializes the shared
-TinyMCE config (lists/link/image/code/autoresize plugins, 1000px wide,
-400-500px auto-resizing height) against the Post Body textarea, so the
-rich-text editor is ready before the author starts typing.
+## Core Content pages — `cms/pickBlog.html`, `cms/createBlogPost.html`, `cms/blogEdit.html`
 
-**User interactions**:
-- "Browse" button next to Image → `openBlogImageBrowser('imgName')`
-  (`cmsImageBrowser.js`) — calls `fetchBlogImageList()`, which pulls
-  the full contents of the S3 image bucket via **List images in the
-  bucket**, fronted by the `cmsImagePicker` Lambda
-  (`Lambdas/cmsImagePicker/`, a plain `ListObjectsV2Command` with no
-  server-side prefix filter), then filters the result client-side down
-  to just the `img/blog/` prefix — the filtering happens in the
-  browser rather than the Lambda because the same endpoint/Lambda also
-  backs the card-set picker's `img/cards/` filtering, so one shared
-  unfiltered list serves both. `renderBlogImageList()` then draws a
-  thumbnail grid into `#imageList`. Clicking a thumbnail writes the
-  **complete S3 URL** into `#imgName` (not just a filename — see the
-  "Notable" note below) and closes the modal.
-- Image search box inside the modal (`oninput="filterBlogImageList()"`)
-  — correctly wired, reading `_blogImageFiles`/`_blogImageTargetFieldId`,
-  the state `openBlogImageBrowser()` actually populated on this page.
-  (Fixed 2026-09-02 — this used to call `filterImageList()`, which reads
-  `_imageBrowserFiles`/`_imageBrowserTargetFieldId` instead, the **card
-  set** picker's state, so typing here filtered against whatever
-  empty/stale card-set image list happened to be in memory rather than
-  the blog images actually shown.)
-- "Upload" button in the modal → `uploadNewImage()`
-  (`cmsImageBrowser.js`) exists so an author doesn't have to leave the
-  CMS and manually put a file in S3 first — it branches on which
-  target-field variable is set (`_imageBrowserTargetFieldId` vs
-  `_blogImageTargetFieldId`) to pick the S3 directory; since this page
-  only ever calls `openBlogImageBrowser()`, it correctly resolves to
-  `img/blog/`. It calls **Get S3 upload URL (presigned PUT)**, fronted
-  by the `cmsImageUploader` Lambda (`Lambdas/cmsImageUploader/`, 300s
-  presign expiry), then `PUT`s the raw file directly to the returned
-  presigned URL — the Lambda itself never touches the file bytes, it
-  only hands back a URL the browser can upload straight to S3. On this
-  page's branch it then re-runs `fetchBlogImageList()`/
-  `renderBlogImageList()` so the new image shows up immediately, and
-  sets `#imgName` to the upload response's `finalUrl` (a full URL,
-  matching the click-a-thumbnail behavior above).
-- Close (`×`) → `closeImageBrowser()` (`cmsImageBrowser.js`).
-- "Submit Post" button is the call that actually creates the post →
-  `createBlogPost(published, title, imgName, imgCap, author, blogType)`
-  (`cmsBlog.js`) — first validates `title` is non-blank (`await
-  cmsAlert(...)` + refocus the field if not), then reads the TinyMCE
-  body via `tinymce.activeEditor.getContent()` /
-  `getContent({format:"text"})` and validates it's non-blank the same
-  way, so an empty post can't be submitted. Sets the submit button to
-  its "Crossing Fingers..." state, then calls **Create blog post**,
-  fronted by the `createBlogPost` Lambda (`Lambdas/createBlogPost/`),
-  which writes a new item into the `Blogs` table — it generates the
-  `blogID` server-side via `crypto.randomUUID()` and sets `time` (the
-  table's actual DynamoDB sort key) to `new Date().toISOString()`, so
-  the frontend never has to construct either value itself. On success:
-  `await cmsAlert(data.message)`, then redirect to `pickBlog.html` so
-  the author lands back on the list they'd pick this post from to edit
-  it further. On a non-2xx response: `await cmsAlert(errMsg)`, stays on
-  the page with the form intact so nothing typed is lost. On a
-  malformed JSON response: `await cmsAlert("Unexpected server
-  response.")`.
+The `Blogs` table's entries: the About page's text, Home Page entries
+and the archived Tech, Mach-E, SYNC and Raspberry Pi posts. All three
+pages run on `cmsBlog.js`.
 
-**Notable**: `#imgName` defaults to the literal string `"none"` in the
-HTML (the sentinel `displayBlog()` checks for to skip rendering an
-image on the live site) — see `DATA_MODEL.md`'s `Blogs.img` note. Blog
-posts store the full image URL (unlike card sets, which store a bare
-filename plus a separately-tracked prefix) because a blog post's image
-can in principle live anywhere, while a card set's header/footer images
-always live under a predictable `img/cards/` path that `wax.js` builds
-at render time.
+**`pickBlog.html`** → `initBlogList()`
+- **What loads**, in parallel with the Authorization header:
+  **Get all live blogs (for the edit picker)** → `listBlogsForUpdate`
+  (a `Scan` of `Blogs` for `published = true`), and **Get all staged
+  (draft) blogs** → `getStagedBlogsForUpdate` (`published = false`),
+  each through `fetchCmsList()`. Both lists are sorted newest first and
+  their sizes fill the Live and Staged tab counts.
+- **Live / Staged tabs** (a `tablist`, with arrow keys, Home and End) →
+  `selectBlogTab()`. Each tab groups its entries into `<details>`:
+  **Site pages** (About and Home Page, open at first), then one group
+  per archived type, marked "archived". A group opened or closed by
+  hand keeps its state across tab switches and searches.
+- Each row: title (a link to `blogEdit.html?blogID=&blogType=`), type,
+  posted date (Toronto time) and an **On the site** badge from
+  `blogOnSite()`: "About page" for a live About entry, "Not shown" for a
+  Home Page entry (the Home page is static), "Archived" for the old
+  types, "Hidden" for anything staged.
+- Search filters titles and opens every group while it narrows;
+  **Expand all** / **Collapse all** set every group.
+
+**`createBlogPost.html`** → `initNewBlogPage()`, and
+**`blogEdit.html`** → `initEditBlogPage()`
+- Both wire the same form (`initBlogForm()`): TinyMCE on the body
+  (`initTinyEditor("#postBody")`), dirty tracking on the fields and the
+  editor (`watchBlogEditor()`, attached only after a loaded body is in,
+  so loading doesn't count) and a leave-page prompt.
+- New: Type is a required radio (About or Home Page; the archived types
+  can't be created), Author is fixed, and Posted reads "Set when you
+  first save". Status starts on Staged.
+- Edit: **Get a single blog by ID** → `getBlogByID` → `Blogs` (the
+  `blogID-index` GSI), with the Authorization header.
+  `populateBlogForm()` fills the form; Type and Posted are read-only,
+  because `blogType` + `time` is the table's key. An About entry also
+  gets a **View on the About page** link. A missing entry shows "Not found" and
+  hides the form.
+- **On the site** card → `showBlogWhere()` says where the chosen type
+  shows: About while Live, Home Page nowhere yet, archived types
+  nowhere.
+- **Image** → `browseBlogImage()` opens the picker on `img/blog/` and
+  stores the full URL; **Remove** sets it back to `"none"`, the value
+  the live page reads as "no image" (see `DATA_MODEL.md`'s `Blogs.img`
+  note).
+- **Save** → `submitBlog()`. The browser checks the required fields;
+  the body lives in TinyMCE, so it is checked here. New: POST **Create
+  blog post** → `createBlogPost` → `Blogs` with `{published, title,
+  imgName, imgCap, author, postBody, blogType}`; the Lambda generates
+  `blogID` and sets `time`. Edit: PUT **Update blog post** →
+  `updateBlogPost` with `{blogID, title, img, imgCap, postBody,
+  published, blogType, time}`, an `UpdateCommand` on the `blogType` +
+  `time` key. Both send the Authorization header, show a success alert
+  and return to the list; an error shows in an alert and keeps the
+  form.
+- **Delete entry** (edit page) → `deleteBlog()`, gated on
+  `cmsConfirm()`, then **Delete blog post** → `deleteBlogHandler` →
+  `Blogs` with `{blogID, blogType, time}`. The Lambda deletes by the key
+  pair, with a condition that `blogID` also matches, so a wrong key can
+  never delete another entry. It checks `response.ok` before reporting
+  success.
 
 ## `cms/createCardSet.html`
 
-The card-set equivalent of `createBlogPost.html` — same overall shape
-(pick images, write the review body, submit), but for a card set review
-rather than a blog post, with more fields (star rating, manufacturer,
-SEO fields, etc.) since a card set review carries more structured
-metadata than a blog post does.
+The new card set review form (**+ New** from the Card Sets list). It
+and `setEdit.html` share one layout: a main column (Set details,
+Review, Images, Wax packs, Publish) and a side column (Collectability,
+Checklist, SEO), with the help text in toggletips.
 
-**What loads**: `auth.js` and the TinyMCE CDN script in `<head>`; then
+**What loads**: `auth.js` and the TinyMCE CDN script, then
 `cmsCardSet.js`, `cmsImageBrowser.js`, `cmsImageProcessor.js`,
-`cmsFormUI.js`, `helper.js` (in that order, all in `<head>`), followed
-by the inline `window load` block. `wax.js` is **not** loaded — this
-page never called anything in it.
+`cmsFormUI.js`, `cmsShell.js` and `helper.js`. `wax.js` is **not**
+loaded.
 
-**On `window load`**: `fetchCopyrightYear()`, then
-`initTinyEditor('#postBody', { cardImageBlocks: true, reviewStarter: true })` — unlike
-`createBlogPost.html`'s plain call, this swaps TinyMCE's native image
+**On `window load`**: `renderCmsShell()`, then `initCardSetForm("new")`
+(`cmsCardSet.js`): fills the Manufacturer menu (`fillCardSetMfgs()`),
+wires the star rating (radios, so keys work too), the Preview dialog
+and the Page address line under the slug (`showSlugAddress()`, which
+shows `/reviews/<slug>/`), and starts
+`initTinyEditor('#postBody', { cardImageBlocks: true, reviewStarter: true, width: "100%" })`. This swaps TinyMCE's native image
 button/plugin for two custom ones (see below) that insert this site's
 recurring wrap/middle review images as structured blocks instead of
 hand-typed HTML, adds an **Insert Best of The Set Awards** button, and
@@ -253,38 +352,23 @@ review body content". `createCardSet()` refuses the skeleton if it is
 submitted unchanged.
 
 **User interactions**:
-- "Browse" buttons next to Header/Footer Image Name →
+- Header and Footer **Choose or upload** →
   `browseCardSetImage('headerImgName', 'header')` /
   `browseCardSetImage('footerImgName', 'footer')` (`cmsCardSet.js`),
-  which opens `openImageBrowser()` (`cmsImageBrowser.js`) on
-  `img/cards/` with that slot's processor
-  (`processCardSetImage(file, slot)`, `cmsImageProcessor.js`) and a
-  callback. `openImageBrowser()` calls `fetchImageList()`, the same
-  **List images in the bucket** call (same `cmsImagePicker` Lambda) as
-  the blog picker uses, filtered client-side to the `img/cards/` prefix
-  this time. `renderImageList()` draws the thumbnail grid. Clicking a
-  thumbnail writes the **filename** (relative to `img/cards/`, so
-  `v2/<name>` for a processed image) into the target field — not a
-  full URL, since the `Cards` table stores the S3 prefix separately and
-  `wax.js`'s `displayCardSet()` concatenates the two at render time on
-  the live site (see `createBlogPost.html`'s "Notable" note above for
-  why this differs from the blog form) — and the callback refreshes the
-  field's preview.
-- **Image previews** → under each Browse button, an `<img>`
-  (`#headerImgNamePreview`, `#footerImgNamePreview`, class
-  `.cms-card-img-preview`) shows the field's image, filled by
-  `showCardSetImagePreview(fieldId)` (`cmsCardSet.js`): after a pick or
-  an upload (the browse callback), and as the name is typed or pasted
-  (an `input` listener added on `DOMContentLoaded`). It hides when the
-  field is empty or the image doesn't load. There so the author can see
-  which image a filename is without opening the live page.
-- Image search box (`oninput="filterImageList()"`) — correctly wired
-  on this page, since `openImageBrowser()` is what actually populated
-  the state `filterImageList()` reads.
+  which opens the image picker (above) on `img/cards/` with that slot's
+  processor (`processCardSetImage(file, slot)`,
+  `cmsImageProcessor.js`). The field gets the **file name** (relative
+  to `img/cards/`, so `v2/<name>`), not a full URL, since the live page
+  builds the S3 prefix at render time.
+- **Image slots** → each field shows its image, file name and a
+  Change button, filled by `showCardSetImagePreview(fieldId)`
+  (`cmsCardSet.js`) after a pick or upload. The slot hides the image
+  when the field is empty or the image doesn't load, so the author can
+  see which image a file name is without opening the live page.
 - **Insert wrap image / Insert middle image** — the two TinyMCE toolbar
   buttons `initTinyEditor`'s `cardImageBlocks` flag adds
   (`registerCardImageBlockButtons()`, `cmsFormUI.js`). Each opens the
-  same `openImageBrowser()` picker as the Browse buttons above, with
+  same image picker as the Choose buttons above, with
   the "wrap" or "middle" processor for uploads, but in
   its callback mode (`openImageBrowser(null, onSelect)`) rather than
   writing to a form field. A processed middle image is inserted inside
@@ -308,14 +392,14 @@ submitted unchanged.
 - **SEO fields and their Generate buttons.** There is no SEO Title
   field, only a read-only note saying the build sets it (`reviewPageTitle()`,
   `helper.js`; see `CMS_GUIDE.md`); `createCardSet()` sends
-  `seoPageTitle: ""`. SEO Meta Description, SEO Friendly
-  URL and SEO Keywords each have a small **Generate** button
-  (`generateSeoDescription()`, `generateSeoSlug()`,
-  `generateSeoKeywords()`, `cmsFormUI.js`) that
-  fills the field from this form's own values (set name, maker, year,
-  size, inserts, rating, and the first sentence of the review) with
-  deterministic templates, not AI, so it never states anything the form
-  can't back up. They exist because the live page puts these fields
+  `seoPageTitle: ""`. SEO Friendly URL and SEO Keywords each have a
+  small **Generate** button (`generateSeoSlug()`,
+  `generateSeoKeywords()`, `cmsFormUI.js`) that fills the field from
+  this form's own values (set name, maker, year, size, inserts, rating)
+  with deterministic templates, so it never states anything the form
+  can't back up. The Meta Description's **Generate with Claude**
+  (`generateSeoDescription()`) has Claude read the review and write it
+  instead: see `SEO_DESCRIPTION_GENERATOR.md`. They exist because the live page puts these fields
   straight into the title, description and keywords it serves (see
   `FRONTEND.md`'s "SEO and social tags"), and hand-written values had
   come out thin. A button needs the Set Name first (`cmsAlert()`
@@ -330,21 +414,11 @@ submitted unchanged.
   `/reviews/<slug>/`, so `seoSlugProblem()` (`cmsFormUI.js`) rejects a
   blank or malformed slug before the form is sent. See
   `CMS_GUIDE.md` and `REVIEW_PAGES.md`.
-- "Upload" button → `uploadNewImage()` (`cmsImageBrowser.js`) — same
-  function and same `cmsImageUploader` Lambda as `createBlogPost.html`'s
-  upload, but the chosen file has already been through the slot's
-  processor when it was picked: resized, sharpened and encoded as WebP,
-  named `v2/<set name>_<slot>_<code>.webp` and, for a header, middle or
-  footer image, given a 750px phone copy. Processing happens in the
-  browser because the upload is a presigned PUT straight to S3, with no
-  server step to do it. It uploads the phone copy first
-  (`putCmsImageFile()`; one presigned URL per file) and stops if that
-  fails, so a desktop image never goes live without its phone copy. It
-  then re-runs `fetchImageList()`/`renderImageList()` and sets the
-  target field to the `fileName` (not `finalUrl`) on success, matching
-  the filename-only convention above. See `CMS_GUIDE.md`'s "Image picker
-  / uploader" for sizes and naming.
-- Close (`×`) → `closeImageBrowser()` (`cmsImageBrowser.js`).
+- **Uploading** a new image from the picker: the slot's processor
+  resizes, sharpens and encodes it as WebP, named
+  `v2/<set name>_<slot>_<code>.webp`, and a header, middle or footer
+  image gets a 750px phone copy, uploaded first (see "The image picker"
+  above).
 - Typing in Wax Pack or Second Wax Pack → `onWaxPackSearchInput()`
   (`cmsCardSet.js`): the field's stored link is dropped, and from two
   letters the matching packs are listed. The first search fetches every
@@ -354,7 +428,10 @@ submitted unchanged.
   one (`selectWaxPackSuggestion()`) stores `"<year>-<packKey>"` in the
   hidden `#waxPack`/`#waxPack2`; **Clear** empties it. See `CMS_GUIDE.md`,
   "Wax pack links".
-- "Submit Post" button → `createCardSet(blogStatus,
+- **Preview** → the same dialog as on `setEdit.html` (below); here the
+  date is today's and there is no checklist yet.
+- **Create set** → `saveCardSetForm("new")` gathers every field (the
+  Category and Status radios included) and calls `createCardSet(blogStatus,
   seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets,
   stars, formats, year, headerImgName, footerImgName, mfg, blogCat,
   printRun, keyRookies, retailPrice, waxPack, waxPack2)`
@@ -374,179 +451,53 @@ submitted unchanged.
   `setID` via `Math.random().toString(36)` (not a UUID) server-side.
   The Lambda also hardcodes the S3 image URL prefix for `headerImg`/
   `footerImg` — worth knowing if image hosting ever moves off direct S3
-  URLs. Same success/error/malformed-JSON handling pattern as
-  `createBlogPost()`, redirecting to `pickCardSet.html` on success;
-  additionally has its own network-error `.catch()` showing `await
-  cmsAlert("Network error creating the card set.")` (not present on
-  `createBlogPost()`'s equivalent chain).
+  URLs. On success it clears the rail counts, shows the Lambda's message
+  and returns to `pickCardSet.html`; an error status or unreadable JSON
+  shows an alert and keeps the form, and a network failure shows
+  "Network error creating the card set."
 
-## `cms/pickBlog.html`
+## `cms/pickCardSet.html` — the Card Sets list
 
-This page's job is simply to let an editor find the blog post they
-want to edit, split into two independent lists — live and staged —
-since a live post and a staged draft need separate management (a staged
-post isn't visible on the public site yet, so it's worth keeping the
-two visually and functionally separate rather than one merged list).
+The rail's **Card Sets** entry: every review, live and draft, in one
+list. → `initCardSetList()` (`cmsCardSet.js`)
 
-**What loads**: `auth.js`, `cmsBlog.js`, `helper.js` (in that order, in
-`<head>`). Two separate inline `<script>` blocks each register their
-own `window load` listener (rather than one combined listener) — both
-fire, in the order they were attached.
-
-**On `window load`** (first listener): `getBlogsForUpdate()` (`cmsBlog.js`)
-pulls the live-post list — calls **Get all live blogs (for the edit
-picker)**, fronted by the `listBlogsForUpdate` Lambda
-(`Lambdas/listBlogsForUpdate/` — note the AWS function name doesn't
-match the frontend's `getBlogsForUpdate()` caller name), which does a
-full unfiltered `Scan` of `Blogs` where `published = true`, with the
-Cognito `Authorization` header. Once the result is back, it's grouped
-by `blogType` (via `BLOG_TYPE_LABELS`), inserting an `<h2>` divider
-each time the type changes so an editor can visually scan by category,
-and calls `displayBlogs(title, blogID, blogType)` per entry — each one
-a link to `blogEdit.html?blogID=<id>&blogType=<type>` — into
-`#listBlogsDiv`. An empty result shows a message in `#noBlogsDiv`
-instead. `fetchCopyrightYear()` also runs in this same listener.
-
-**On `window load`** (second listener): `getStagedBlogsForUpdate()`
-(`cmsBlog.js`) pulls the parallel staged-draft list — calls **Get all
-staged (draft) blogs**, fronted by the `getStagedBlogsForUpdate` Lambda
-(`Lambdas/getStagedBlogsForUpdate/`), the same kind of full `Scan` of
-`Blogs` but filtered to `published = false` instead. Same
-grouping/display shape as the live list above, inserting an `<h2>`
-divider (matching the live list — a prior `<h3>` inconsistency here was
-corrected during the 2026-09 CMS HTML cleanup pass) into
-`#listStagedBlogsDiv`, empty case falling back to `#noStagedBlogsDiv`.
-
-**User interactions**: none beyond the plain `blogEdit.html?...` links
-built by `displayBlogs()`/`displayStagedBlogs()` — this page exists
-purely to get an editor to the right edit form, nothing more.
-
-## `cms/pickCardSet.html`
-
-The card-set equivalent of `pickBlog.html` — same live/staged split,
-same reasoning (a staged set isn't public yet, so it's kept visually
-separate).
-
-**What loads**: `auth.js`, `cmsCardSet.js`, `helper.js` (in that order,
-in `<head>`). Two separate inline `window load` listeners again —
-this time `fetchCopyrightYear()` is grouped into the **second**
-listener (alongside the staged-sets fetch), the opposite grouping from
-`pickBlog.html`, where it's in the first.
-
-**On `window load`** (first listener): `fetchAllCardSets()`
-(`cmsCardSet.js`, `async`) pulls the live-set list — calls **Get all
-live card sets (for the edit picker)**, fronted by the `getCardSets`
-Lambda (`Lambdas/getCardSets/`), which queries the
-`blogStatus-year-index` GSI filtered to `blogStatus = "OK"`, with no
-projection (full items, not just the fields the picker needs). It
-tolerantly unwraps whichever response shape comes back (raw array /
-`data.body` as a JSON string / `data.body` as an array / `data.Items`)
-— defensive coding against this Lambda's response shape having drifted
-over time — then sorts by `blogCat` then `year`, groups with an `<h2>`
-divider via `CARDSET_CATEGORY_LABELS`, and calls
-`displayCardSets(container, setID, setName)` per entry — a link to
-`setEdit.html?setID=<id>` — into `#editBlogsDiv`. Empty result →
-`#noBlogsDiv`.
-
-**On `window load`** (second listener): `fetchAllStagedCardSets()`
-(`cmsCardSet.js`, `async`) + `fetchCopyrightYear()` (`helper.js`). The
-staged fetch calls **Get all staged (draft) card sets**, fronted by the
-`getStagedCardSets` Lambda (`Lambdas/getStagedCardSets/` — same GSI as
-the live-set Lambda, filtered to `blogStatus = "staged"` instead), same
-tolerant unwrap as above, then applies a defensive fallback — any
-staged item with a `mfg` value but no `blogCat` (a record predating
-that field, or created directly in DynamoDB) is treated as
-`blogCat: "reg"` before sorting/grouping the same way as the live list,
-via `displayStagedCardSets(setID, setName)` into `#stagedBlogsDiv`.
-Empty result → `#noStagedBlogsDiv`.
-
-**User interactions**: none beyond the plain `setEdit.html?...` links —
-same "get the editor to the right form" purpose as `pickBlog.html`.
-
-## `cms/blogEdit.html`
-
-Where an existing blog post actually gets edited or deleted — the
-flow is: load the post's current data into the form, let the editor
-change it, then either save or delete.
-
-**What loads**: `auth.js` and the TinyMCE CDN script, plus (in that
-order) `helper.js`, `cmsBlog.js`, `cmsFormUI.js`, all inside `<head>`.
-The `blogID`/`blogType` query-param extraction and the `window load`
-listener live together in a separate inline `<script>` block right
-after `</head>`.
-
-**On `window load`**: `fetchBlogByID(blogID)` (`cmsBlog.js`) loads the
-specific post being edited — calls **Get a single blog by ID**,
-fronted by the `getBlogByID` Lambda (`Lambdas/getBlogByID/`), which
-does a `Query` against the `blogID-index` GSI (converted from a
-`Query` on `blogType` filtered down by `blogID` on 2026-09-04 — see
-`DATA_MODEL.md`), with the Authorization header. `blogType` (also
-pulled from this page's own URL) is no longer sent to this endpoint at
-all — it's still used elsewhere on this page, for `updateBlogPost()`/
-`deleteBlogPost()`, which do need it. If `data.item` is missing, shows
-"Blog not found." in `#errorDiv` and stops; otherwise calls
-`populateBlog(blog)` (internal to `cmsBlog.js`), which rebuilds the
-Published `<select>`'s two `<option>`s with whichever is currently true
-marked `selected`, and fills `title`/`imgName`/`imgCap`/`blogType`
-(disabled)/`time` (disabled) directly, so the form shows exactly the
-post's current saved state before the editor changes anything. The
-body goes into TinyMCE last, via `tinyEditorReady` — see
-`setEdit.html` below for why. Also
-runs `fetchCopyrightYear()` (`helper.js`) and `initTinyEditor('#postBody')`
-(`cmsFormUI.js`) in the same listener.
+**What loads**, in parallel with the Authorization header, each through
+`fetchCardSetList()` (which unwraps a raw array, `{body}` as a string or
+array, or `{Items}`): **Get all live card sets (for the edit picker)** →
+`getCardSets` → `Cards` (`blogStatus-year-index` GSI, `blogStatus =
+"OK"`, projecting only what the list needs), and **Get all staged
+(draft) card sets** → `getStagedCardSets` (the same GSI, `"staged"`).
+`cardSetRows()` merges them into one list, drafts first, then by year
+and name. A set with no `blogCat` but a manufacturer counts as a regular
+set (a record from before that field). When both load, the rail's Card
+Sets count is set; if one fails, the status line says which.
 
 **User interactions**:
-- "Update Post" button → `updateBlogPost(title, imgName, imgCap,
-  published, blogType, time, blogID)` (`cmsBlog.js`) — **no
-  client-side required-field validation at all** (unlike the create
-  form for the same content type) — it proceeds straight to
-  submitting, since the form was pre-populated from an existing valid
-  record rather than started blank. Sets the submit button's "Crossing
-  Fingers..." state, reads the TinyMCE content via
-  `tinymce.get("postBody").getContent()` (a different accessor than
-  `createBlogPost()`'s `tinymce.activeEditor.getContent()` —
-  functionally equivalent here since there's only one editor instance
-  on the page, but a real inconsistency in how the two forms reach it),
-  normalizes `published` to a real boolean and `blogType` to a
-  `Number`, then calls **Update blog post**, fronted by the
-  `updateBlogPost` Lambda (`Lambdas/updateBlogPost/`), which does a
-  plain `UpdateCommand` against the `Blogs` table keyed on `blogType`+
-  `time` (the table's actual partition/sort key pair). On success:
-  `await cmsAlert(data.message)` then redirect to `pickBlog.html`; on
-  error: `await cmsAlert(...)`, stays on the page; on malformed JSON:
-  `await cmsAlert("Unexpected server response.")`.
-- "Delete Post" button → `deleteBlogPost(blogID, blogType, time)`
-  (`cmsBlog.js`) — `await cmsConfirm("Delete this blog post? This
-  cannot be undone.")` first, since this is destructive and
-  irreversible; if cancelled, nothing else happens. If confirmed, calls
-  **Delete blog post**, fronted by the `deleteBlogHandler` Lambda
-  (`Lambdas/deleteBlogHandler/`), which deletes the `Blogs` item keyed
-  on `blogType`+`time`, guarded by a `ConditionExpression` requiring
-  `blogID` to also match — a safety check against deleting the wrong
-  item if the key pair were ever ambiguous. With the Authorization
-  header. On success: `await cmsAlert(result.message)` then redirect to
-  `pickBlog.html`; on error: `await cmsAlert("Error deleting blog.")`.
-
-**Notable**: the Preview button is present in the HTML but commented
-out (`<!-- ... onclick="openPreview()" ... -->`) — unlike
-`setEdit.html`, this page has no working live preview.
+- **Category pills** (All, Classic 80s, Junk Wax, McDonald's, Tim
+  Hortons), keyed by the public `pageName` `getPageNameForYear()`
+  gives. **All** is one flat table, 25 rows at a time with **Load
+  more**; a category shows every match in season `<details>` groups,
+  with **Expand all** / **Collapse all**, and a season opened by hand
+  stays open across re-renders.
+- **Search** (debounced 200ms), **Season** and **Status** filters. Every
+  filter is written to the address with `history.replaceState()`, so
+  Back from an edit page returns to the same view.
+- Each row: set name (a link to `setEdit.html?setID=`), season and
+  category (flat table only), Checklist (Yes / Not yet), a Live or Draft
+  badge, and for a live set **View page**, which `applyReviewLinks()`
+  (`helper.js`) points at its `/reviews/<slug>/` page.
 
 ## `cms/setEdit.html`
 
-The card-set equivalent of `blogEdit.html` — load the set's current
-data, let the editor change it, save/delete — plus a client-side
-Preview feature blog posts don't have (see below).
+Edit an existing review: load the set, change it, preview and save.
+Same layout and scripts as `createCardSet.html`; `wax.js` is **not**
+loaded, which is why the Preview renders its Checklist link inert (see
+below). There is no Delete button: it was removed on 2026-12-14, so the
+**Delete card set** endpoint has no caller (see `API_ENDPOINTS.md`).
 
-**What loads**: `auth.js` and the TinyMCE CDN script in `<head>`; then
-`cmsCardSet.js`, `cmsImageBrowser.js`, `cmsImageProcessor.js`,
-`cmsFormUI.js`, `helper.js` (in that order, all in `<head>`). `wax.js`
-is **not** loaded, which is why the Preview renders its Checklist link
-inert (see below). The `setID` extraction and `window load` listener
-are together in that same `<head>` block, after those script tags
-(unlike `blogEdit.html`'s equivalent block, which sits after
-`</head>`).
-
-**On `window load`**: `fetchCardSetByID(setID)` (`cmsCardSet.js`) loads
+**On `window load`**: `renderCmsShell()`, then `initCardSetForm("edit")`,
+the same setup as the new form without the review skeleton, which then
+calls `fetchCardSetByID(setID)` (`cmsCardSet.js`). It loads
 the specific set being edited — calls **Get a single card set by ID**,
 fronted by the `getCardSetByID` Lambda (`Lambdas/getCardSetByID/`),
 which does a `QueryCommand` against the `Cards` table's `setID-index`
@@ -555,9 +506,11 @@ GSI (converted from a PartiQL `WHERE setID=?` scan on 2026-09-04 — see
 `fetchAllCardSets()` does, and takes `items[0]`. Empty result shows
 "these aren't the Droids you're looking for..." in `#errorDiv`;
 otherwise calls `populateCardSet(...)` (20 positional args, internal to
-`cmsCardSet.js`), which rebuilds the `blogStatus` `<select>`'s options with the correct one
-marked `selected`, and fills every other field directly (`setName` and
-`year` are populated but `disabled`/`readonly` in the HTML, since
+`cmsCardSet.js`), which checks the matching Status radio (anything but
+`"staged"` is Live), fills the Manufacturer menu (a saved maker missing
+from the list is kept as an extra option), sets the star rating, and
+fills every other field directly (`setName` and
+`year` are populated but `readonly` in the HTML, since
 they're the table's actual key and changing them here would mean
 editing the wrong item or orphaning the current one), including the
 optional Print Run, Key Rookies and Retail Pack Price fields (`printRun || ""`,
@@ -576,7 +529,7 @@ load: for each `.card-middle-img` missing either, it loads the picture,
 reads its real size and sets both (a width already present is kept and
 the height made proportional). It runs under the editor's undo manager's
 `ignore()`, so Ctrl+Z can't strip it again, and it changes only the
-open editor: nothing is saved until you click **Update Post**, so a set
+open editor: nothing is saved until you click **Save**, so a set
 needs one open-and-update to be fixed. Images that already have both
 attributes, wrap logos and unreachable URLs are left alone. The fetch and `initTinyEditor()` start together in
 the same `load` listener, and if the fetch finished first, touching the
@@ -584,23 +537,25 @@ editor directly threw before any field was filled ("Houston, we've had
 a problem"). `setContent()` also replaces the whole document: the old
 `selection.setContent()` inserted at the cursor of the fresh editor's
 empty paragraph, which added a `<p>&nbsp;</p>` above and below the body
-on every load and scrolled the page down to the editor. Also runs
-`fetchCopyrightYear()` (`helper.js`) and
-`initTinyEditor('#postBody', { cardImageBlocks: true })`
-(`cmsFormUI.js`) — same wrap/middle-image toolbar buttons as
-`createCardSet.html`, so a reopened review with old hand-typed wrap/
-middle images edits them as plain `<img>` tags (only newly-inserted
-images get the new atomic-block behavior) while new inserts use the
-guided flow.
+on every load and scrolled the page down to the editor. The editor has
+the same wrap/middle-image toolbar buttons as `createCardSet.html`, so
+a reopened review with old hand-typed wrap/middle images edits them as
+plain `<img>` tags (only newly-inserted images get the atomic-block
+behavior) while new inserts use the guided flow.
+
+Then `showCardSetEditHead()` fills the page head: the set name as the
+heading and breadcrumb, a Live or Draft badge, **View live review**
+for a live set (pointed at `/reviews/<slug>/` by `applyReviewLinks()`)
+and "Last saved <date>" from `updatedAt` (or `now`). For a set with a
+checklist, `loadSetChecklistSummary()` fills the Checklist card ("N
+cards · N rookies · N insert cards") from **Get checklist by set name**
+→ `getChecklistBySetName` → `Checklists` (public).
 
 **User interactions**:
-- "Browse" buttons (Header/Footer Image Name) → same
-  `browseCardSetImage()`/`openImageBrowser()`/`fetchImageList()`/
-  `renderImageList()`/`uploadNewImage()` flow, with the same processing
-  and the same `cmsImagePicker`/`cmsImageUploader` Lambdas, as
-  `createCardSet.html` (`cmsImageBrowser.js`), writing the filename into
-  the target field.
-- **Image previews** — same as `createCardSet.html` above; here
+- Header and Footer **Choose or upload** → the same
+  `browseCardSetImage()` picker flow as `createCardSet.html`, writing
+  the file name into the field.
+- **Image slots** — same as `createCardSet.html` above; here
   `populateCardSet()` also calls `showCardSetImagePreview()` for both
   fields once the set loads, so the current images show straight away.
 - **Insert wrap image / Insert middle image / Insert Best of The Set
@@ -614,15 +569,14 @@ guided flow.
 - Wax Pack and Second Wax Pack → the same type-ahead as on
   `createCardSet.html` (see there); clearing a field and saving removes
   the stored link.
-- "Update Post" button → `updateCardSet(blogStatus,
+- **Save** → `saveCardSetForm("edit")` → `updateCardSet(blogStatus,
   seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets,
   stars, formats, year, headerImgName, footerImgName, mfg, printRun,
   keyRookies, retailPrice, waxPack, waxPack2)`
   (`cmsCardSet.js`) — an `async` function whose only client-side check,
   since 2026-10-30, is the SEO Friendly URL (`seoSlugProblem()`: present
   and URL-safe, else `cmsAlert()` and refocus, nothing sent); the rest
-  has no validation, same reasoning as `updateBlogPost()` (pre-populated
-  from a valid record). The `updateCardSet` Lambda repeats the slug check
+  has no validation, since the form was filled from a valid record. The `updateCardSet` Lambda repeats the slug check
   and, for a live set, rejects a slug another live set already uses. A
   successful save also starts a site build through the `Cards` stream
   (see `REVIEW_PAGES.md`), so the set's page and sitemap entry update about
@@ -637,34 +591,28 @@ guided flow.
   string or plain text), so the handler tolerantly unwraps all of them
   into a single `message`, defaulting to `"Update complete."` **only**
   when `response.ok` is actually true (an unrecognized shape on a
-  genuine failure never gets shown as a false success). `await
-  cmsAlert(message)` always runs; the redirect to `pickCardSet.html`
-  only fires when `response.ok`.
-- "Preview" button exists so an editor can see how the review will
-  look on the live site before actually saving it →
-  `openPreview()` (`cmsCardSet.js`) — reads the current (possibly
-  unsaved) form field values plus
+  genuine failure never gets shown as a false success). A successful
+  save clears the rail counts (a status change can move a set between
+  live and draft); `await cmsAlert(message)` always runs, and the
+  redirect to `pickCardSet.html` only fires when `response.ok`.
+- **Preview** shows how the review will look on the live site before
+  saving → `openPreview()` (`cmsCardSet.js`) reads the current
+  (possibly unsaved) form values plus
   `stripEditorOnlyMarkup(tinymce.get("postBody").getContent())` (the
-  strip matters here too, not just on save, since a freshly-inserted
-  wrap/middle image is still marked non-editable at preview time), and
-  calls `renderPreview(...)` (internal to `cmsCardSet.js`), which
-  renders into `#previewContainer` via `buildCardSetMarkup()`
-  (`helper.js`) — the **same** builder the live site's
-  `displayCardSet()` uses (since 2026-09-28; before that the preview
-  kept its own table-based copy of the markup, which had drifted from
-  production — see `FRONTEND.md`'s "Card set markup is shared with the
-  CMS preview") — then shows `#previewModal` and calls
-  `startPreviewEditor()`, which makes the review text editable in place
-  (see the next bullet). **Purely client-side —
-  no API call**, since the whole point is previewing changes that
-  haven't been saved yet. The set-details grid, author line (now
-  including the publish date), body and footer block match the live
-  page exactly, including the Checklist row when the set has one.
-  Remaining, deliberate differences from the real page:
+  strip matters here too, since a freshly-inserted wrap/middle image is
+  still marked non-editable) and renders `cardSetPreviewMarkup()` into
+  `#previewContainer` through `buildCardSetMarkup()` (`helper.js`), the
+  **same** builder the live page uses (see `FRONTEND.md`'s "Card set
+  markup is shared with the CMS preview"). It opens the
+  `<dialog id="previewModal">` with `showModal()` at Desktop width and
+  calls `startPreviewEditor()`, which makes the review text editable in
+  place (see below). **Purely client-side, no API call**, since the
+  point is previewing changes that aren't saved yet. Deliberate
+  differences from the real page:
   - The publish date and `hasChecklist` aren't form fields, so
     `fetchCardSetByID()` stashes the loaded record's `now` and
     `hasChecklist` in module-level variables (`_loadedSetDate`,
-    `_loadedSetHasChecklist`) for `renderPreview()` to read.
+    `_loadedSetHasChecklist`) for `cardSetPreviewMarkup()` to read.
   - The Checklist link renders without its `onclick`
     (`interactive: false`), since `openChecklistModal()` lives in
     `wax.js`, which this page doesn't load.
@@ -684,26 +632,26 @@ guided flow.
   (`ui_container`), because TinyMCE's floating UI would otherwise render
   behind the modal. Only the review text is editable; the rest of the
   preview is built from form fields. No API call.
-- Close preview (`×`, or Escape when no TinyMCE menu or dialog is open)
-  → `closePreview()` (`cmsCardSet.js`) — if the preview editor's content
-  changed, copies it into the main `#postBody` editor as one undo step
+- **Desktop / Phone** → `setPreviewWidth()`. Phone shows the review in a
+  390px `<iframe srcdoc>` built by `phonePreviewDoc()` with the live
+  page's wrappers, stylesheet and `helper.js`, because the site's
+  `max-width: 600px` rules only fire in a narrow window; it shows the
+  phone copies of the images and is read-only (switch to Desktop to
+  edit).
+- **Done**, or Escape when no TinyMCE menu or dialog is open →
+  `closePreview()`, and the dialog's `close` event runs
+  `onPreviewClosed()`: if the preview editor's content changed, it is
+  copied into the main `#postBody` editor as one undo step
   (`undoManager.add()` first snapshots the pre-preview text, because the
-  page loads the review without an undo level), removes the preview
-  editor, hides the modal and clears `#previewContainer`. Update then
-  saves the main editor as usual. `createCardSet()`/`updateCardSet()` read
-  that editor with `tinymce.get("postBody")` rather than
-  `tinymce.activeEditor`, which means "last focused" and could now be the
+  page loads the review without an undo level); then the preview editor
+  is removed and the container and frame cleared. Save then saves the
+  main editor as usual. `createCardSet()`/`updateCardSet()` read that
+  editor with `tinymce.get("postBody")` rather than
+  `tinymce.activeEditor`, which means "last focused" and could be the
   preview's editor.
-- "Delete Set" button → `deleteCardSet(setID, setName, year)`
-  (`cmsCardSet.js`) — `await cmsConfirm("Delete this card set? This
-  cannot be undone.")` first. If confirmed, calls **Delete card set**,
-  fronted by the `deleteCardSetHandler` Lambda
-  (`Lambdas/deleteCardSetHandler/`), which deletes the `Cards` item
-  keyed on `setName`+`year`, guarded by a `ConditionExpression`
-  requiring `setID` to also match, same safety-check pattern as
-  `deleteBlogPost()`. On success: `await cmsAlert(result.message)` then
-  redirect to `pickCardSet.html`; on error: `await
-  cmsAlert("Error deleting card set.")`.
+- **Cancel** → `cmsCancelEdit('/cms/pickCardSet.html')` asks "Any
+  unsaved changes will be lost. Leave this page?" and goes back to the
+  list.
 
 ## `cms/uploadChecklist.html`
 
@@ -712,64 +660,64 @@ This page's whole job is turning a checklist PDF into structured
 editor review/correct every row by hand (since PDF text extraction is
 never perfectly reliable), then save.
 
-**What loads**: `auth.js` and an inline `window load` listener
-(`fetchCopyrightYear()` only) in `<head>`; then `checklistUpload.js`,
-`helper.js` after `</head>`, in that order.
+**What loads**: `auth.js`, `cmsChecklists.js` (for `SAVE_CHECKLIST_URL`
+and `fetchChecklistGroups()`), `checklistUpload.js`, `cmsShell.js`,
+`helper.js`; on `window load`, `fetchCopyrightYear()`, the shell and
+`initChecklistUpload()`.
 
-**On `DOMContentLoaded`** (registered inside `checklistUpload.js`
-itself, separately from the page's own `window load` listener): wires
-up the upload/parse modal's full interaction set — open/close, file
-selection (via input or drag-and-drop), and the Parse button — all
-guarded by `if (!importLink) return;` so this same script can safely
-load on a page without the modal present.
+**On load**, `initChecklistUpload()` wires the drop zone, the kind
+radios, the table and the buttons, then `applyChecklistPrefill()` reads
+`?set=&group=&type=` (from the Checklists list's links) and shows a note
+("Adding cards to …" or "Replacing the … group of …"). With
+`?mode=edit` it runs `initChecklistEdit()` instead (below). Otherwise it
+starts the Set name type-ahead and calls `fetchChecklistGroups()`
+(**Search players by name** in `groups=1` mode → `searchPlayerName` →
+`Checklists` + `Cards`, `cache: "reload"`) so the save summary can say
+how many cards a save would replace.
 
 **User interactions**:
-- "Upload Checklist PDF..." link → opens the modal
-  (`resetModal()` + `overlay.style.display = "flex"`).
-- Selecting/dropping a file → `handleFileSelected()` — rejects anything
-  that isn't a PDF by MIME type or `.pdf` extension (inline modal
-  feedback, not `cmsAlert`), otherwise enables the Parse button.
-- Cancel / clicking the backdrop → closes the modal and resets it.
-- "Parse" button is the call that turns the raw PDF into editable rows
-  → `parseChecklistPdf(file, {...})` — reads the file as base64 via
-  `FileReader` (`readFileAsBase64()`, stripping the
-  `data:...;base64,` prefix), then calls **Parse a checklist PDF**,
-  fronted by the `parseChecklistPdf` Lambda
-  (`Lambdas/parseChecklistPdf/`, the one Lambda in this repo needing a
-  real `pdf-parse` dependency, hence the .zip deploy treatment — see
-  `LAMBDA_FUNCTIONS.md`), with the Authorization header. This Lambda
-  **never writes to DynamoDB itself** — it's purely parse-and-return,
-  which is exactly why the review step below exists: a bad parse can
-  be corrected in the browser before anything is actually saved. On
-  success: fills `#checklistSetName`/`#checklistInsertSetName` (labelled
-  "Insert / Extended Set Name") from the response, clears the
-  `#checklistExtendedSet` checkbox, calls `renderChecklistTable(cards)` — which builds one
-  editable `<tr>` per card via `buildChecklistRow()` (Card #/Player
-  Name/Notes text inputs plus a per-row delete button, each value
-  escaped via this file's own narrower `escapeAttr()`, not the shared
-  `escapeHtml()` in `helper.js` — see `FRONTEND.md`) — shows
-  `#checklistReviewSection`, sets a status message (mentioning the
-  `skippedDuplicates` count when non-zero), and closes the modal. On
-  error: shows the error as inline modal feedback instead of closing
-  it.
-- "+ Add Row" button → `addChecklistRow()` — appends one more blank
-  editable row, for a card the PDF parser missed entirely.
-- Per-row delete (`×`) button → removes that `<tr>` directly from the
-  DOM — no confirmation, no API call, since nothing has been saved yet
-  at this point; deleting a row here is just discarding a mistaken
-  parse result, not destroying real data.
-- "Save to DynamoDB" button is the call that actually commits the
-  reviewed checklist → `saveChecklist()` (`async`) — sequential
-  validations, each `await cmsAlert(...)` + early return: Set Name
-  non-blank, the Extended Set box not ticked without a name,
-  `collectChecklistRows()` yields at least one row, every
-  collected row has both a Card # and a Player Name. Sets the Save
-  button to a "Saving..." state, then calls **Save a reviewed
-  checklist**, fronted by the `saveChecklist` Lambda
+- **Choosing or dropping a PDF** → `handleChecklistFile()` — rejects
+  anything that isn't a PDF by MIME type or `.pdf` extension (a status
+  line under the drop zone, not `cmsAlert`), reads it as base64
+  (`readFileAsBase64()`), then calls **Parse a checklist PDF** →
+  `parseChecklistPdf` (`Lambdas/parseChecklistPdf/`, the one Lambda here
+  with a real `pdf-parse` dependency, hence the .zip deploy — see
+  `LAMBDA_FUNCTIONS.md`) with the Authorization header. This Lambda
+  **never writes to DynamoDB** — it's purely parse-and-return, which is
+  exactly why the check step exists: a bad parse is corrected in the
+  browser before anything is saved. A failure, or a parse with no cards,
+  shows in the same status line. On success `showChecklistCards()` fills
+  the set name, kind and group name (the prefill wins over the parse),
+  builds one editable row per card (`buildChecklistRow()`), moves to step
+  2 and focuses the file name.
+- **Editing a cell, "+" (add a row below), "×" (remove a row), "+ Add a
+  row"** → the row changes in the DOM only, then `flagRowsToCheck()`
+  re-tints the rows that need a look and updates the counts and the
+  save summary. Nothing is sent: these are corrections to a parse.
+- **All / To check** pills → `setChecklistFilter()`, which hides the
+  rows that don't need checking; it re-filters only when a pill is
+  pressed, so a row being fixed doesn't vanish mid-edit.
+- **The kind radios** (Main / Insert / Extended set) →
+  `updateChecklistKind()`: the group name field is disabled for a main
+  set and its label and hint change.
+- **Choose another PDF** → back to step 1.
+- **Set name type-ahead** → on the first keystroke,
+  `loadChecklistSetNameIndex()` merges the `groups=1` set names with
+  **Get all live card sets (for the edit picker)** → `getCardSets` and
+  **Get all staged (draft) card sets** → `getStagedCardSets` (both with
+  the token), once per page load; a load that returns nothing retries on
+  the next keystroke. Suggestions are built with `textContent` (set names
+  contain apostrophes).
+- **Save checklist** is the call that actually commits the checked
+  rows → `saveChecklist()` (`async`) — sequential validations, each
+  `await cmsAlert(...)` + early return: Set name non-blank, an insert or
+  extended set has its name, `collectChecklistRows()` (blank rows are
+  skipped) yields at least one row, every collected row has both a Card #
+  and a Player name. Sets the button to "Saving…" and step 3, then calls
+  **Save a reviewed checklist**, fronted by the `saveChecklist` Lambda
   (`Lambdas/saveChecklist/`), with the Authorization header, body
-  `{setName, insertSetName, extended, cards}` (`extended` is the state of the
-  "Extended Set" checkbox; ticking it without a name is caught client-side
-  with an alert). This Lambda uses full-replace
+  `{setName, insertSetName, extended, cards}` (`extended` is true when
+  the Extended set radio is chosen). This Lambda uses full-replace
   semantics scoped to the exact group being saved (main set, or one
   specific insert set) — it deletes every existing `Checklists` item in
   that group before writing the new set, so re-uploading a corrected
@@ -781,55 +729,198 @@ load on a page without the modal present.
   `Warning:` suffix if the checklist saved but its `Cards`-linking step
   failed — see `LAMBDA_FUNCTIONS.md`'s `saveChecklist` entry, meaning
   the checklist data is safely stored but won't show a link on the
-  live site yet) then a full-reload redirect back to
-  `cms/uploadChecklist.html` itself, ready for the next upload. On
-  error: `await cmsAlert(data.error)`. A `.finally()` resets the Save
-  button's label/color regardless of outcome.
+  live site yet), `clearCmsRailCounts()`, then a redirect to the
+  Checklists list. On error: `await cmsAlert(data.error)`. A `finally`
+  resets the button's label and the step regardless of outcome.
 
-**Deleting a checklist** (the "Delete Checklist..." button beside the
-upload link, which opens the `#checklistDeleteOverlay` modal) exists
-because the full-replace semantics above are
-scoped to one *group* — so saving under a changed `insertSetName`
-writes a new group and strands the old one, with no way to reach it
-from the CMS. Before this section there was no delete path at all: the
-only `DeleteRequest` in the codebase was the one inside
-`saveChecklist`'s own replace step, and that endpoint rejects an empty
-`cards` array, making "replace with nothing" inexpressible.
+**Edit mode** (`?mode=edit&set=&group=&type=`, from a group's **Edit
+cards** on the list) → `initChecklistEdit()`: hides the steps, the drop
+zone and the file bar, locks the set and group names and the radios
+(only Insert ↔ Extended stays changeable), and labels the button "Save
+changes". `loadChecklistGroupForEdit()` calls **Get checklist by set
+name** → `getChecklistBySetName` → `Checklists` (public, `cache:
+"reload"` past its 30-minute cache), keeps that group's rows in
+`sortIndex` order and fills the table. A missing group, or a load
+failure, shows a message with a link back to the list. Saving goes
+through the same `saveChecklist()` full replace.
 
-- "Delete Checklist..." link → opens the modal: resets it (clears the field, status, results and any open suggestion list) and focuses the Set Name input, so the type-ahead is usable straight away. Close, or a click on the dark backdrop, hides and resets it the same way — the same open/close behaviour as the upload modal. Escape inside the field only closes the suggestion dropdown, not the modal. The modal's results list scrolls on its own (`max-height`), so a set with many insert groups never pushes the Close button off the screen.
-- Typing in the Set Name input → `onDeleteSetNameInput()` (`checklistUpload.js`) — a type-ahead, so a long punctuated name like "2006-07 McDonald's Upper Deck Ice Heroes" doesn't have to be typed exactly. On the **first** keystroke past two characters, `loadCardSetNameIndex()` builds the suggestion list by calling **Get all live card sets (for the edit picker)** (`getCardSets`) and **Get all staged (draft) card sets** (`getStagedCardSets`) in parallel, each with the Authorization header, and keeping only sets whose `hasChecklist` flag is set — so every suggestion has something to delete. The index comes from `Cards` rather than `Checklists` deliberately: this section manages the checklists of real card sets, and orphaned checklists are already surfaced by the Checklist Integrity Check on the Dashboard. Staged sets are included so a checklist uploaded while its review is still staged can be reached; that is why `getStagedCardSets` now projects `hasChecklist` (see `LAMBDA_FUNCTIONS.md`). The index is cached in memory for the page load — built at most once, and not at all if the field is never touched, since most visits here are uploads. If one endpoint fails the other's names still populate the list. Picking a suggestion (click, or ArrowDown/Enter) fills the input and runs the load below; suggestions are built with `textContent`, not `innerHTML`, because set names contain apostrophes. The field stays free text, so a set whose flag is stale — a checklist that saved but whose `Cards`-linking step failed — isn't suggested but can still be typed by hand. When a delete removes a set's last group, that set is also spliced out of the cached index (`removeFromSetNameIndex()`), so it stops being suggested.
-- Picking a suggestion, or Enter in the field with no suggestion highlighted → `loadChecklistGroups()`. There is no Load button: picking a set is the action. The first time a set is loaded on this page it GETs
-  **Get a checklist by set name** (`getChecklistBySetName`), the same
-  *public, unauthenticated* read endpoint `waxReviews.html`'s checklist
-  modal uses. Reused deliberately rather than adding a CMS-only list
-  endpoint: enumerating groups is a read of already-public data, so it
-  needs no auth and no new Lambda. Groups the returned rows by
-  `insertSetName || MAIN_SET_LABEL` ("Main set") and renders one row per group with
-  its card count (an Extended Set's row is marked "(extended set)", from its items' `type`) and a Delete button, under a status line reading "Found N Checklists for the <set> set" (N counts every group, the main set included). The groups are kept in memory per set (`checklistGroupsBySet`), so picking the same set again later in the page's life — even after closing and reopening the modal — re-renders from memory with no second request. That one GET passes `cache: "reload"`: the endpoint sends `Cache-Control: max-age=1800` for the public page, and the browser would otherwise answer from a copy up to 30 minutes old. A misspelled or unknown set name
-  reports "no checklist found" rather than rendering an empty list, so
-  a typo can't look like a set with nothing in it.
-- Per-group "Delete" button → `deleteChecklistGroup(button)` — reads
-  `data-set-name`/`data-insert-set-name` off the button via `dataset`
-  rather than an interpolated `onclick`, because real set names contain
-  apostrophes ("2006-07 McDonald's...") which would break the attribute
-  — the same reason `wax.js`'s checklist link and vote buttons do it.
-  Gated on `await cmsConfirm(...)` ("Delete the "<insert>" checklist from the <set> set? This cannot be undone!", or "the main checklist" for the main set); cancelling sends no request at all.
-  On confirm, POSTs to **Save a reviewed checklist** — the same
-  `saveChecklist` endpoint — with body
-  `{setName, insertSetName, cards: [], confirmDelete: true}` and the
-  Authorization header. `confirmDelete === true` is the only way past
-  that non-empty-`cards` guard, which otherwise protects every
-  checklist on the site from a malformed parse arriving empty. The
-  Lambda clears `hasChecklist` on the `Cards` item **only** if the set
-  has no groups left, so deleting one insert set out of several leaves
-  the live "Checklist" link working — see `LAMBDA_FUNCTIONS.md`.
-  Checks `response.ok` before reporting success (unlike
-  `deleteCardSet()`/`deleteBlogPost()`, which show "deleted." even on a
-  404/500), then removes that group from the in-memory list and
-  re-renders — it does not re-query. An immediate re-read proved
-  unreliable: the read is eventually consistent, so it could still
-  return the rows just deleted. Because the list is only edited after
-  `response.ok`, a failed delete leaves the group in place.
+Deleting a checklist group is no longer on this page: it moved to the
+Checklists list, below.
+
+## `cms/checklists.html` — the Checklists list
+
+The rail's **Checklists** entry. One row per set that has a checklist,
+with its groups, card count and actions; adding, replacing, editing and
+deleting all start here.
+
+**What loads**: `initChecklistList()` (`cmsChecklists.js`) →
+`fetchChecklistGroups()` → **Search players by name** in its `?groups=1`
+mode → `searchPlayerName` → `Checklists` (public, no token). It returns
+`{sets: [{setName, setID|null, groups: [{insertSetName, type, count}]}]}`:
+every set's groups and card counts in one response, so the page never
+reads a whole checklist just to list it. `cache: "reload"` skips the
+endpoint's 30-minute browser cache, so a checklist saved a moment ago
+shows. The promise is kept for the page load (one request), and reset
+on failure so a retry can run. The season dropdown is filled from the
+set names' leading `YYYY-YY`.
+
+**User interactions**:
+- Search box and season dropdown → `renderChecklistList()`, a
+  client-side filter over the loaded list. The status line reads
+  "Showing N of M sets".
+- Each row's set name carries **Review linked** (to `setEdit.html`) when
+  a review holds the set's `setID`, or "Player Search only, no review
+  yet" otherwise. That second case is by design, not a defect: a
+  checklist can feed Player Search before its review exists.
+- **Add Cards** → `uploadChecklist.html?set=<name>`, the upload page
+  with the set name filled in, for a new group.
+- **Edit** → `toggleChecklistDetail()` opens one detail row under the
+  set (one at a time, `aria-expanded` on the button), listing each group
+  with its type and count and three actions:
+  - **Edit cards** → `uploadChecklist.html?…&mode=edit` (edit mode,
+    above);
+  - **Replace from PDF** → the upload page with the set, group and type
+    filled in, to upload a new PDF over that group;
+  - **Delete** → `deleteChecklistGroup()`, below.
+- **Delete** → `deleteChecklistGroup(button, setName, insertSetName)`.
+  Gated on `cmsConfirm()` ("Delete the "<group>" checklist from the
+  <set> set? This cannot be undone!"); cancelling sends nothing. On
+  confirm it POSTs **Save a reviewed checklist** → `saveChecklist` →
+  `Checklists` (+ `Cards`) with the Authorization header and body
+  `{setName, insertSetName, cards: [], confirmDelete: true}`. That flag
+  is the only way past the Lambda's non-empty-`cards` guard, which
+  otherwise protects every checklist from a parse that arrives empty.
+  The Lambda clears the set's `hasChecklist` only when no group is left,
+  so deleting one insert set keeps the live Checklist link working. It
+  is the same request the Dashboard's orphan list sends
+  (`adminTools.js`). Delete exists because a save replaces one *group*:
+  saving under a changed group name writes a new group and strands the
+  old one.
+  - It checks `response.ok` before reporting success, then
+    `removeChecklistGroup()` edits the in-memory list (a set with no
+    groups left drops out) rather than re-reading, because an immediate
+    re-read is eventually consistent and could still return the deleted
+    rows. Then `clearCmsRailCounts()` and a success alert, and focus
+    returns to the set's Edit button.
+
+## `cms/images.html` — the Images page
+
+The rail's **Images** entry (Media group): every image in the
+`mellowjohnny.cc.files` bucket's `img/` folders, to browse, upload,
+check and delete.
+
+**What loads**: `initImagesPage()` (`cmsImageBrowser.js`) →
+`loadCmsImageFiles()` → **List images** → `cmsImagePicker` → S3 (no
+token; the one remaining auth gap). The Lambda pages through
+`ListObjectsV2`, so the list has no 1,000-key cap. The list is fetched
+once per page load and shared with the picker dialog (the same array),
+so an upload or delete on either shows in both. The rail's Images count
+is set from its length. The page opens on the Card sets folder pill.
+
+**User interactions**:
+- **Folder pills** (Card sets, Wax packs, Figures, Money Wax, Core
+  Content, Other, All) and, when a folder has a choice to make, a second row
+  of **subfolder pills** (`renderImagesSubfolders()`). A folder whose
+  files all sit in one subfolder (Card sets: `v2/`) opens straight on it
+  with no second row.
+- **Search** filters by file name. `renderImagesGrid()` shows 60 tiles
+  at a time in S3's alphabetical order; **Load more** adds 60.
+- **Clicking a tile** → `selectImage()` shows the selection bar with the
+  path and the Copy link, Where it's used and Delete buttons (Delete
+  only for a file inside a known folder). A click outside the grid, or
+  Escape, unselects; open dialogs and alerts don't count as outside.
+- **Copy link** → `copyImageLink()` writes the full image URL to the
+  clipboard, or shows it if the clipboard is refused.
+- **Upload image** → `uploadFromImagesPage()` opens the shared picker
+  dialog in upload-only mode for the chosen folder (under All or Other
+  it asks for a folder first). The picker's processor runs first (card
+  set images resized to WebP with a phone copy, packs and figures
+  cropped), then `putCmsImageFile()` → **Get a presigned upload URL** →
+  `cmsImageUploader` → a browser PUT to S3. The new file is selected
+  when the upload finishes.
+- **Where it's used** → `showImageUsage()` → `findImageUses()`. The
+  first use builds an index of every record that can hold an image,
+  once per visit (`loadImageUsageIndex()`), from seven lists in
+  parallel: live sets (`getPublicCardSets`), draft sets
+  (`getStagedCardSets`, token), wax packs (`getWaxPacks`), figures
+  (`getSportspicks`), Money Wax (`getMoneyWax`) and live and draft blog
+  posts (`getBlogsForUpdate`, `getStagedBlogsForUpdate`, token). Each
+  card set's full record is then read through `getCardSetByID`, three
+  at a time, because the `Cards` table has a throughput cap and images
+  also sit in a review's body. A record matches when its JSON contains
+  the file name as a whole name. The result lists each use with a link
+  to its edit page.
+- **Delete** → `deleteSelectedImage()` runs the same usage check first
+  and refuses while the image is used anywhere, listing where. A phone
+  copy (`-sm.webp`) is checked through its full-size image. With no
+  uses, `cmsConfirm()` names the file (and its phone copy, if there is
+  one); then `sendImageDelete()` DELETEs **Delete an image** →
+  `deleteCmsImage` → S3, with the Authorization header and body
+  `{key}`. The Lambda deletes the pair and answers with the keys it
+  removed; `removeDeletedImages()` drops them from the shared list,
+  clears the selection, updates the rail count and redraws.
+
+## Money Wax pages — `cms/pickMoneyWax.html`, `cms/newMoneyWax.html`, `cms/moneyWaxEdit.html`
+
+The content behind What's It Worth? (`cms/whatsItWorth.html`, still
+dark-deployed): price ranges for cards from reviewed sets, grouped by
+set, plus an optional intro per set. Every save and delete starts a
+site build through the `MoneyWax` table's stream, so the generated
+season pages pick it up; nothing here writes HTML.
+
+**`pickMoneyWax.html`** → `initMoneyWaxList()` (`cmsMoneyWax.js`)
+- **What loads**, in parallel: `loadMoneyWax(true)` → **Get Money Wax**
+  with `?intros=1` → `getMoneyWax` → `MoneyWax` (public, `cache:
+  "no-store"` so a save shows at once), and `loadMoneyWaxSets()` →
+  **Get public card sets** → `getPublicCardSets` → `Cards`, kept to
+  sets with a review page (`seoURLSlug`), oldest season first. The
+  records split into entries and set intros (`worthIsSetIntro()`); the
+  rail count is set from the entries.
+- One `<details>` group per set, oldest season first, as the public
+  page orders them; a set that isn't live is listed last as "Set <id>
+  (not live)". A live set's group has **+ Add to this set**
+  (`newMoneyWax.html?setID=`) and **+ Add set intro** / **Edit set
+  intro**. Each entry row links to `moneyWaxEdit.html?setID=&itemKey=`.
+- Search (card number, title or set name), season dropdown and the
+  **No image** toggle filter client-side; **Expand all** / **Collapse
+  all** set every group, and a group folded by hand stays folded across
+  re-renders.
+- **Set intro dialog** → `openMoneyWaxIntro()` opens a modal `<dialog>`
+  with the intro text and a live preview drawn by the public page's own
+  `worthSetHtml()`. Save → `sendMoneyWaxIntro("POST")` → **Save Money
+  Wax** → `saveMoneyWax` → `MoneyWax` with `{setID, itemKey: "_set",
+  intro}`; **Delete intro** asks in an inline confirm row, then
+  **Delete Money Wax** → `deleteMoneyWax` with `{setID, itemKey}`.
+  Errors show in the dialog's own status line, because the CMS alert
+  can't show above a modal dialog. Closing with unsaved text asks
+  "Discard your changes?" (through `requestClose()` and the `cancel`
+  event, so Escape asks too).
+
+**`newMoneyWax.html`** → `initNewMoneyWaxPage()`, and
+**`moneyWaxEdit.html`** → `initEditMoneyWaxPage()`
+- Both wire the same form (`initMoneyWaxForm()`): dirty tracking with a
+  leave-page prompt, and an "On the page" preview redrawn on every
+  input by the public page's own `worthItemHtml()`, so the preview is
+  the real markup.
+- New: the set dropdown is filled from `loadMoneyWaxSets()`, and a
+  `?setID=` from the list preselects it. Edit: loads the whole Money
+  Wax list and the sets, finds the entry by `setID` + `itemKey`, and
+  fills the form; the set is shown read-only, since it is the table's
+  partition key. A missing entry shows "Not found" and hides the form.
+- **Image** → `browseMoneyWaxImage()` opens the shared picker on
+  `img/money-wax/`, cropping uploads like wax packs.
+- **Save** → `submitMoneyWax()`. `moneyWaxRangeProblem()` checks the
+  Lambda's range rules first (prices are numbers, each range has both
+  ends or neither, low not above high, at least one range) and focuses
+  the field at fault. Then **Save Money Wax** → `saveMoneyWax` →
+  `MoneyWax` with the form values (prices with `$` and commas
+  stripped), plus `itemKey` on the edit page. A new entry clears the
+  rail counts. **Save and add another** (new page) clears every field
+  but the set and stays; every other save shows a success alert and
+  returns to the list.
+- **Delete** (edit page) → `deleteMoneyWax()`, gated on `cmsConfirm()`,
+  then **Delete Money Wax** → `deleteMoneyWax` → `MoneyWax` with
+  `{setID, itemKey}`, `clearCmsRailCounts()` and back to the list.
 
 ## Site health checks (on the Dashboard)
 
@@ -948,8 +1039,8 @@ check's own status line and results area inside Details, as before.
   (the red "cannot be undone" modal, naming every checklist and the
   total card count), then calls **Save checklist** with `confirmDelete`
   once per ticked checklist, sequentially, each with the Cognito token
-  from `getAuthToken()` — the same request `uploadChecklist.html`'s
-  Delete modal makes. A checklist that deletes disappears from the list;
+  from `getAuthToken()` — the same request the Checklists list's
+  Delete makes. A checklist that deletes disappears from the list;
   one that fails stays listed, the rest still run, and a final
   `cmsAlert()` reports the counts and the failures (retrying is safe).
   Only the ticked checklists are touched: a delete matches that group's
@@ -1118,26 +1209,45 @@ pickers, and `cmsFormUI.js` for the notes counters (`initCharCount()`,
 refreshed by `refreshCharCounts()` when the edit page fills the form). Field rules and the image processing are in `CMS_GUIDE.md`'s
 "Wax packs".
 
-- **`pickWaxPack.html`** — `initPickWaxPackPage()` calls **Get wax packs
+- **`pickWaxPack.html`** — `initWaxPackList()` calls **Get wax packs
   (public)** (`getWaxPacks` Lambda, a `Scan` of `WaxPacks`, fetched with
-  `cache: "no-store"` so a fresh save shows) and lists every pack as a
-  link to `waxPackEdit.html?year=&packKey=`.
-- **`newWaxPack.html`** — `initNewWaxPackPage()` builds the empty form
-  and fills its review dropdown from **Get all live sets (public)**
-  (`getPublicCardSets`). **Save** (`submitWaxPack()`) calls **Save a wax
-  pack** (`saveWaxPack` Lambda, a conditional `PutCommand` that refuses
-  to overwrite an existing key) with the Cognito token, then returns to
-  the pick list.
+  `cache: "no-store"` so a fresh save shows) and sets the rail's Wax
+  Packs count. Packs are grouped into season `<details>` (closed unless
+  opened by hand, all open while a filter narrows the list), each with
+  **+ Add a <season> pack** (`newWaxPack.html?year=`). Rows show the
+  front and back thumbnails, name and maker (a link to
+  `waxPackEdit.html?year=&packKey=`), packaging, card count, price and
+  the linked review. Filters: search by name, manufacturer, pack type
+  pills, and three gap pills with counts (No back image, No linked
+  review, No notes) for finding packs that need work.
+- **`newWaxPack.html`** — `initNewWaxPackPage()` fills the season menu
+  (1970-71 to now, a `?year=` preselects it) and the shared form
+  (`initWaxPackForm()`): the Manufacturer and Packaging menus, the
+  Related review menu from **Get all live sets (public)**
+  (`getPublicCardSets`, sets with a review page), the notes counters,
+  dirty tracking and a leave-page prompt.
 - **`waxPackEdit.html`** — `initEditWaxPackPage()` loads the packs and
   the review list in parallel, finds the one matching the URL's `year`
-  and `packKey` (or shows an error), and fills the form. **Save** sends
-  the same request with its `packKey`, which the Lambda turns into a
-  conditional update that 404s if the item is gone; **Delete**
-  (`deleteWaxPack()`, after `cmsConfirm()`) calls **Delete a wax pack**
-  (`deleteWaxPack` Lambda).
-- **Browse** (either image) opens the shared image browser on S3
-  `img/wax-packs/`; a new upload is cropped, whitened and converted to
-  WebP in the browser before the presigned upload.
+  and `packKey` (or shows "Not found" and hides the form), and fills the
+  form; a saved value no longer in a menu is kept as an extra option so
+  saving doesn't drop it.
+- **In The Wax Museum** preview → `updateWaxPackPreview()` redraws the
+  museum's own card (`buildWaxPackCard()`, `waxMuseum.js`) on every
+  input, and `updateWaxPackPriceWarning()` flags a front note that
+  names a different price from the Price field (a nudge, never a
+  block).
+- **Front / Back image** → `browseWaxPackImage(side)` opens the image
+  picker on `img/wax-packs/`; a new upload is cropped, whitened and
+  converted to WebP in the browser before the presigned upload.
+  **Remove** clears that side.
+- **Save** → `submitWaxPack()` calls **Save a wax pack** (`saveWaxPack`
+  Lambda) with the Cognito token. Without a `packKey` it is a
+  conditional `PutCommand` that refuses to overwrite an existing key;
+  with one (the edit page) a conditional update that 404s if the item
+  is gone. A new pack clears the rail counts; both return to the list.
+- **Delete** (edit page) → `deleteWaxPack()`, after `cmsConfirm()`,
+  calls **Delete a wax pack** (`deleteWaxPack` Lambda) with `{year,
+  packKey}`, clears the rail counts and returns to the list.
 
 ## Sportspicks pages — `cms/newSportspick.html`, `cms/pickSportspick.html`, `cms/sportspickEdit.html`
 
@@ -1151,21 +1261,34 @@ form pages add `cmsImageBrowser.js`, `cmsImageProcessor.js` and
 Field rules and the image processing are in `CMS_GUIDE.md`'s
 "Sportspicks figures".
 
-- **`pickSportspick.html`** — `initPickSportspickPage()` calls **Get
-  sportspicks (public)** (`getSportspicks` Lambda, a `Scan` of
-  `Sportspicks`, with `cache: "no-store"`) and lists every figure under a
-  heading per release year, each a link to
-  `sportspickEdit.html?releaseYear=&figureKey=`.
-- **`newSportspick.html`** — `initNewSportspickPage()` builds the empty
-  form, then loads every figure only to fill the Series suggestions.
-  **Save** (`submitSportspick()`) calls **Save a sportspick**
-  (`saveSportspick` Lambda, a conditional `PutCommand` that refuses to
-  overwrite an existing key) with the Cognito token, then returns to the
-  CMS home.
+- **`pickSportspick.html`** (the rail's **Figures**) —
+  `initSportspickList()` calls **Get sportspicks (public)**
+  (`getSportspicks` Lambda, a `Scan` of `Sportspicks`, with `cache:
+  "no-store"`) and sets the rail's Figures count. Figures are grouped
+  into release-year `<details>`, each with **+ Add a <year> figure**
+  (`newSportspick.html?year=`); rows show the photo, player (a link to
+  `sportspickEdit.html?releaseYear=&figureKey=`) with Chase and Possible
+  duplicate tags, series and the notes length against its soft limit.
+  Filters: search (player or series), series menu, and four pills with
+  counts: Chase variants, No notes, Notes over the limit, and Possible
+  duplicates (`sportspickDupeKey()`: same year, player, series and
+  variant, which the Garage can't tell apart).
+- **`newSportspick.html`** — `initNewSportspickPage()` limits the year
+  (up to next year, since figures are announced ahead; a `?year=`
+  prefills it) and runs the shared form setup
+  (`initSportspickForm()`): Series suggestions from every saved figure,
+  the notes counter, a live preview, dirty tracking and a leave-page
+  prompt.
 - **`sportspickEdit.html`** — `initEditSportspickPage()` loads every
   figure, finds the one matching the URL's `releaseYear` and `figureKey`
-  (or shows an error), and fills the form with the year locked. **Save**
-  sends its `figureKey`, which makes the Lambda's write a conditional
-  update that 404s if the figure is gone; **Delete**
-  (`deleteSportspick()`, after `cmsConfirm()`) calls **Delete a
-  sportspick** (`deleteSportspick` Lambda). Both return to the pick list.
+  (or shows "Not found" and hides the form), and fills the form with the
+  year locked, since it is the partition key.
+- **Image** → `browseSportspickImage()` opens the image picker on
+  `img/sportspicks/`; **Remove** clears it.
+- **Save** → `submitSportspick()` calls **Save a sportspick**
+  (`saveSportspick` Lambda) with the Cognito token: a conditional
+  `PutCommand` for a new figure, or, with its `figureKey`, a conditional
+  update that 404s if the figure is gone. **Delete** (edit page) →
+  `deleteSportspick()`, after `cmsConfirm()`, calls **Delete a
+  sportspick** (`deleteSportspick` Lambda). Both return to the list and
+  clear the rail counts (Save only for a new figure).

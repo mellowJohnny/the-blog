@@ -208,8 +208,8 @@ gtag('js', new Date());
 
 ## The CMS
 
-**Scope:** the 16 CardStack CMS pages that use the shell (the Dashboard and
-every list, edit and create page; see `CMS_GUIDE.md`, "The cardStack
+**Scope:** the 19 CardStack CMS pages that use the shell (the Dashboard,
+every list, edit and create page, and Images; see `CMS_GUIDE.md`, "The cardStack
 shell"). Not covered: `smsAdmin.html` (the Autobus tool, with its own
 brand), `rinkRunner.html` (the game) and `whatsItWorth.html` (a public page
 in its dark deploy, so it follows the public rules above).

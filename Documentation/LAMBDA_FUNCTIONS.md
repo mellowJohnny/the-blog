@@ -2,15 +2,16 @@
 
 **Every live Lambda function has its source checked into this repo**,
 under `Lambdas/`, one directory per function, named exactly after its
-AWS Lambda function name. As of 2026-11-10 `Lambdas/` holds 39
-directories: 37 sit behind API Gateway, and two don't —
+AWS Lambda function name. As of 2026-12-17 `Lambdas/` holds 45
+directories: 43 sit behind API Gateway, and two don't —
 `amplifyBuildNotifier` (added 2026-09-29) runs off EventBridge, and
-`cardsRebuildTrigger` (added 2026-10-30) off a DynamoDB Stream; they are
+`cardsRebuildTrigger` (added 2026-10-30) off DynamoDB Streams; they are
 the only functions here no frontend code ever calls. The newest are
-`getWaxPacks`, `saveWaxPack` and `deleteWaxPack` (2026-11-01, The Wax
-Museum) and `getSportspicks`, `saveSportspick` and `deleteSportspick`
-(2026-11-09, McFarlane's Garage), covered in "Wax Museum Lambdas" and
-"Sportspicks Lambdas" below. (The history: on
+`getMoneyWax`, `saveMoneyWax` and `deleteMoneyWax` (2026-12-13, What's
+It Worth?), `getCmsTodos` and `saveCmsTodos` (2026-12-14, the Dashboard's
+To Do list) and `deleteCmsImage` (2026-12-16, the CMS Images page),
+covered in their own sections below, after the Wax Museum and
+Sportspicks trios (2026-11-01 and 11-09). (The history: on
 2026-08-15, 30 of the then-34 API Gateway functions were in the repo
 and the other 4 were found dead and removed.)
 Most were pulled directly
@@ -35,7 +36,7 @@ list — `Lambdas/listSubscribers/`. The remaining 4 of the 34
 removed again the same day — see "Orphaned/dead Lambdas" below.
 
 Deployment is still entirely manual for every one of them, but the
-mechanics differ by function: the 36 with no real dependencies
+mechanics differ by function: the 42 with no real dependencies
 (`dependencies: {}` in `package.json`) just need the updated
 `index.mjs` pasted into the Lambda Console's inline code editor and
 Deploy clicked — no zip needed. Three need a full `npm install` + zip
@@ -242,8 +243,9 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
 - **Dependencies** (`package.json`): none listed — only uses
   `@aws-sdk/client-dynamodb`, which ships with the Lambda Node.js
   runtime, so there's nothing to `npm install` or bundle.
-- **What it does**: backs the "Delete Post" button on
-  `cms/blogEdit.html`. Takes `{ blogID, blogType, time }` and does a
+- **What it does**: backs the "Delete entry" button on
+  `cms/blogEdit.html` (called "Delete Post" until the 2026-12-14 CMS
+  redesign). Takes `{ blogID, blogType, time }` and does a
   DynamoDB `DeleteItem` on the `Blogs` table, keyed on `blogType`
   (partition key, Number) + `time` (sort key, String) — this is the
   first place that key schema was confirmed directly against the
@@ -253,7 +255,7 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   check against a stale or mismatched `blogType`+`time` pair silently
   deleting the wrong post. CORS is hardcoded to allow only
   `https://www.junkwaxhockey.com`, same as the other two.
-- **Frontend**: `deleteBlogPost()` in `scripts/cmsBlog.js` shows a
+- **Frontend**: `deleteBlog()` in `scripts/cmsBlog.js` shows a
   `cmsConfirm()` dialog first (this is a destructive, irreversible
   action — no soft-delete/undo), then calls the Lambda and redirects
   to `cms/pickBlog.html` on success.
@@ -277,10 +279,11 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   check against a stale or mismatched `setName`+`year` pair silently
   deleting the wrong set. CORS is hardcoded to allow only
   `https://www.junkwaxhockey.com`, same as the others.
-- **Frontend**: `deleteCardSet()` in `scripts/cmsCardSet.js` shows a
-  `cmsConfirm()` dialog first (destructive, irreversible — no
-  soft-delete/undo), then calls the Lambda and redirects to
-  `cms/pickCardSet.html` on success.
+- **Frontend**: none. **Retired 2026-12-14**: the Delete Set button on
+  `cms/setEdit.html` (and its `deleteCardSet()`) was removed, because
+  sets are never deleted. The function and its API Gateway endpoint
+  (`8q5ly5ixej`) are still deployed; its header comment marks both safe
+  to delete in AWS, then this directory.
 
 ## `Lambdas/parseChecklistPdf/` — hand-built in this repo
 
@@ -575,9 +578,11 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   `FRONTEND.md`). `Access-Control-Allow-Origin: "*"` and
   `Cache-Control: public, max-age=1800`, matching
   `getCardSetsByYear`'s exact conventions (see the caching note in
-  `API_ENDPOINTS.md`). Also used by the CMS: `loadChecklistGroups()` in
-  `checklistUpload.js` calls it to list a set's stored groups before one
-  is deleted — a read, so no auth needed and no new endpoint.
+  `API_ENDPOINTS.md`). Also used by the CMS: `loadChecklistGroupForEdit()` in
+  `checklistUpload.js` reads one group's rows for the upload page's
+  edit mode, and `loadSetChecklistSummary()` in `cmsCardSet.js` counts
+  a set's cards for `setEdit.html` — reads, so no auth needed and no
+  new endpoint.
 - **Why a new Lambda rather than reusing `saveChecklist`**: the site
   owner initially proposed reusing `saveChecklist` to also look up a
   matching checklist, to avoid standing up a new Lambda just for a read.
@@ -693,6 +698,13 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   `FRONTEND.md`'s "Player search" section for the frontend half of this
   (the caching, and the relevance ranking applied to the filtered
   results).
+- **`?groups=1` mode**: the CMS Checklists list (`cms/checklists.html`,
+  `scripts/cmsChecklists.js`). The same `scanAllChecklistGroups()` scan
+  as `?audit=1`, but for every set, not just the unlinked ones:
+  `{ sets: [{ setName, setID, groups: [{ insertSetName, type, count }] }] }`,
+  sorted by set name, with the review's `setID` from the same per-set
+  `Cards` Query (`null` when there's no review). It added no new endpoint
+  or table read pattern, so the list page needed no backend of its own.
 
 ## `Lambdas/getPublicCardSets/` — hand-built in this repo
 
@@ -1254,6 +1266,14 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   2026-12-09 `keyRookies, waxPack, waxPack2` (the wax pack links had
   relied on the `updatedAt` a CMS save also moves), and since 2026-12-11
   `retailPrice`.
+- **The `MoneyWax` stream** (since 2026-12-13) points at the same
+  function, because What's It Worth? is pre-rendered from that table.
+  A record from it is recognised by its `eventSourceARN`
+  (`:table/MoneyWax/stream/`); any insert or remove counts, and a modify
+  counts when anything but `updatedAt` changed. The job reason then
+  includes "Money Wax list change". Its trigger uses the same settings
+  as the `Cards` one below, and the role needs read access to that
+  stream too.
   Staged-only changes and vote counts (`upvotes`/`downvotes`) start
   nothing. Every `updateCardSet`
   save moves `updatedAt`, so every CMS save of a live set does start a
@@ -1345,6 +1365,92 @@ without one, verified 2026-11-10). Their roles need
 `PutItem`/`DeleteItem` on `Sportspicks`; `getSportspicks` needs `Scan`
 and `Query`.
 
+## Money Wax Lambdas — hand-built in this repo
+
+Three functions behind What's It Worth? (dark-deployed at
+`cms/whatsItWorth.html`) and the CMS Money Wax pages, added 2026-12-13,
+on the `MoneyWax` table (`DATA_MODEL.md`). Same pattern as the two trios
+above: `prod` stages, no dependencies (paste-deploy). Full contracts are
+in `API_ENDPOINTS.md`.
+
+- **`getMoneyWax`** — public read: a full `Scan`, following
+  `LastEvaluatedKey`, sorted by `setID` then `itemKey`. Set intros
+  (`itemKey: "_set"`) are left out unless the request has `?intros=1`
+  (the build and the CMS list ask), so any other reader gets just the
+  entries. CORS `*`, cached 30 minutes.
+- **`saveMoneyWax`** — create or edit, one `PutCommand`.
+  `parseMoneyWax()` (exported, so the rules can be run locally) checks
+  `setID` (lowercase letters and digits, up to 30), a required title up
+  to 100, optional card number (20), notes (200) and image name (200),
+  and the two price ranges: each is both ends or neither, low first, 0
+  to 1,000,000, and at least one range is required. Prices are rounded to
+  the cent. A create slugifies card number and title into `itemKey`,
+  conditioned on `attribute_not_exists` (409); an edit keeps its key,
+  conditioned on `attribute_exists` (404). A body with `itemKey: "_set"`
+  is a set intro instead (`intro` up to 2,000 characters), written with
+  no condition.
+- **`deleteMoneyWax`** — `DeleteCommand` by `setID` + `itemKey`,
+  conditioned on `attribute_exists` so a stale key is a 404. The same
+  call deletes a set intro.
+
+Save and delete send the Cognito token, allow only the site's origin,
+and are behind a Cognito authorizer (401 without a token, verified
+2026-12-17). Their roles need `PutItem`/`DeleteItem` on `MoneyWax`;
+`getMoneyWax` needs `Scan`. Every change starts a site build through
+the table's stream (see `cardsRebuildTrigger` above).
+
+## To Do Lambdas — hand-built in this repo
+
+Two functions behind the Dashboard's To Do list (`cms/wlcms.html`,
+`scripts/cmsTodo.js`), added 2026-12-14, on the one-item `CmsTodos`
+table (`DATA_MODEL.md`). `prod` stages, no dependencies (paste-deploy),
+both behind a Cognito authorizer (401 without a token, verified
+2026-12-17), CORS limited to the site's origin, `Cache-Control:
+no-store`.
+
+- **`getCmsTodos`** — `GetCommand` for `listId: "dashboard"`; returns
+  `{ todos, updatedAt }`, an empty list and `null` before the first save.
+- **`saveCmsTodos`** — replaces the whole list with one `PutCommand`.
+  `cleanTodos()` checks it (at most 200 items, unique `id`s matching
+  `[a-z0-9-]{1,40}`, trimmed text 1 to 300 characters, a boolean `done`,
+  an ISO `doneAt` on a done item) and keeps only those fields. The write
+  is **optimistic locking**: it's conditioned on `updatedAt` still being
+  the `expectedUpdatedAt` the page sent (or on no item existing, for a
+  first save), so a save from a stale window is a 409 rather than a
+  silent overwrite of another window's changes. Returns the new
+  `updatedAt`, which the page sends with its next save.
+
+Their roles need `GetItem` and `PutItem` on `CmsTodos`.
+
+## `Lambdas/deleteCmsImage/` — hand-built in this repo
+
+- **File**: `Lambdas/deleteCmsImage/index.mjs` (added 2026-12-16), no
+  dependencies (paste-deploy), `prod` stage, Cognito authorizer (401
+  without a token, verified 2026-12-17), CORS limited to the site's
+  origin.
+- **What it does**: deletes one image from `mellowjohnny.cc.files` for
+  the CMS Images page (`cms/images.html`). The page only offers Delete
+  once its "Where it's used" check finds no content using the image; this
+  Lambda doesn't repeat that check (it can't see the content), so its own
+  guards are about *where*, not *whether*:
+  - the key must start with one of the five CMS upload folders
+    (`img/cards/`, `img/wax-packs/`, `img/sportspicks/`,
+    `img/money-wax/`, `img/blog/`), must not contain `..` and must not
+    be a folder: anything else is a 400, so `img/`, `img/cms/` and the
+    rest of the bucket stay view-only;
+  - `img/blog/waxPacks_Home.webp` is refused with a 403
+    (`PROTECTED_KEYS`): site pages hard-code it, which the usage check
+    can't see;
+  - a missing image is a 404 (a `HeadObject` first).
+- **Pairs**: a `-sm.webp` key is mapped to its full-size `.webp`, and a
+  `.webp` is deleted together with its `-sm.webp` phone copy in one
+  `DeleteObjectsCommand` (a missing phone copy is harmless), so a main
+  image and its phone copy never split. Any per-key error is a 500 and is
+  logged. Returns `{ message, deleted }`, which the page uses to drop the
+  keys from its list.
+- **IAM**: `s3:GetObject` (for the `HeadObject`) and `s3:DeleteObject`
+  on the bucket.
+
 ## Orphaned/dead Lambdas — removed from this repo
 
 Four functions turned out to be unreachable from any live frontend
@@ -1410,4 +1516,4 @@ section title:
 | `Lambdas/getCardSetByID/` | Get a single card set by ID | Converted from PartiQL (`SELECT * FROM Cards WHERE setID=?`, which forced a full-table Scan since `setID` isn't the table's key) to a `QueryCommand` against the `setID-index` GSI on 2026-09-04 — a genuine performance win, not just a style change; see `DATA_MODEL.md`'s `Cards` GSI table. |
 | `Lambdas/getCardSetsByYear/` | Get card sets by year | Queries the `blogCat-year-index` GSI. Returns `Cache-Control: public, max-age=1800`; its own comment says "CloudFront cache" but no CloudFront actually sits in front of it (see `API_ENDPOINTS.md`'s caching note) — today this header is browser-only. |
 | `Lambdas/cmsImageUploader/` | Get S3 upload URL (presigned PUT) | `getSignedUrl()` for a `PutObjectCommand`, 300s expiry, sets `CacheControl: public, max-age=31536000, immutable` on the eventual S3 object. |
-| `Lambdas/cmsImagePicker/` | List images in the bucket | `ListObjectsV2Command` on the whole bucket, no prefix filter server-side (filtering happens client-side in `cmsImageBrowser.js`). |
+| `Lambdas/cmsImagePicker/` | List images in the bucket | `ListObjectsV2Command` on the whole bucket, following `NextContinuationToken` so it isn't capped at 1,000 keys; no prefix filter server-side (filtering happens client-side in `cmsImageBrowser.js`). |

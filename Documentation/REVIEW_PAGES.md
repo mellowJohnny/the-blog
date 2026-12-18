@@ -43,10 +43,11 @@ records how it got here.
 ## The pipeline
 
 ```
-CMS save (createCardPost / updateCardSet / delete; saveChecklist stamps the set too)
+CMS save (createCardPost / updateCardSet / delete; saveChecklist stamps the set too;
+          saveMoneyWax / deleteMoneyWax)
         |
         v
-DynamoDB Cards table --- stream (new + old images)
+DynamoDB Cards and MoneyWax tables --- streams (new + old images)
         |  batch window 60 s
         v
 Lambda cardsRebuildTrigger --- amplify:StartJob (RELEASE, branch main)
@@ -58,15 +59,19 @@ Amplify build (amplify.yml)
         reads getPublicCardSets (live sets, stars, SEO fields)
               getCardSetsByYear (each year's full records: review text, details)
               getChecklistBySetName (each set's checklist)
-        templates: waxReviews.html, tools/generateReviewPages/checklistTemplate.html
+              getMoneyWax?intros=1 (every What's It Worth? entry and set intro)
+        templates: waxReviews.html, tools/generateReviewPages/checklistTemplate.html,
+                   cms/whatsItWorth.html
         writes: reviews/<slug>/index.html           (one per set, review pre-rendered)
                 reviews/<slug>/checklist/index.html (one per set with a checklist)
                 reviews/index.json                  (link manifest)
                 sitemap.xml
-        fills in place: the nav and footer of 10 static pages,
+                cms/whats-it-worth/<season>/index.html (one per season with entries)
+        fills in place: the nav and footer of 11 static pages,
                         browseBySet.html's and checklists.html's two columns,
                         lockout.html's year picker,
-                        waxMuseum.html's first-pack image preload
+                        waxMuseum.html's first-pack image preload,
+                        cms/whatsItWorth.html's season picker and list
    node tools/minifyAssets/minify.mjs        (public JS + styles.css, in place)
    rm -rf node_modules                       (keep it out of the artifact)
    rm -rf "Old HTML Pages"                   (archived pages aren't published)
@@ -95,7 +100,9 @@ content changes share one path.
    `updatedAt`, so every CMS save does start one; that is deliberate, it
    keeps the sitemap's `<lastmod>` honest. A checklist save or delete
    (`saveChecklist`) writes `checklistUpdatedAt` on the set's `Cards`
-   item, so it starts one too, which rebuilds that checklist page. A
+   item, so it starts one too, which rebuilds that checklist page. The
+   `MoneyWax` table's stream feeds the same Lambda: any Money Wax change
+   but a bare `updatedAt` starts a build. A
    burst of saves inside the 60 second batch window becomes one build.
 3. **Build.** `amplify.yml` runs `npm ci`, then the generator, then the
    asset minifier (see "The rest of the build: minified assets"), then
@@ -112,8 +119,9 @@ content changes share one path.
    then writes the page, and writes the set's checklist page from
    `checklistTemplate.html`. It also writes the manifest and the sitemap,
    and fills the nav and footer markers of the static pages, the Browse
-   By Set and Checklists hub columns and The Wax Museum's image preload
-   (see below) in the build's copy.
+   By Set and Checklists hub columns, The Wax Museum's image preload
+   and the What's It Worth? hub (see below) in the build's copy, and
+   writes one What's It Worth? page per season.
 5. **Deploy and notify.** Amplify deploys the artifact. The existing
    `amplifyBuildNotifier` emails the result, including the failing
    step's log link if the build failed.
@@ -132,9 +140,10 @@ Nothing is written unless every live set passes:
   must also name a known `NAV_MAP` key in `data-nav-page`; `year-picker`
   in `lockout.html`;
   `browse-major` and `browse-fastfood` in `browseBySet.html` and
-  `checklists.html`;
+  `checklists.html`; `worth-head`, `worth-heading`, `worth-picker` and
+  `worth-list` in `cms/whatsItWorth.html`;
 - the browser functions it runs (below) found and loadable: the
-  `nav-block` and `footer-block` slices of `helper.js` and the
+  `nav-block`, `footer-block` and `worth-block` slices of `helper.js` and the
   `checklist-block` slice of `wax.js`, `yearPickerHtml`, `setPickerHtml`,
   `setShelfHtml`, `yearShelfHtml`,
   `buildCardSetMarkup`, `cardSetJsonLd`, `cardIntroHtml` and friends, and
@@ -143,6 +152,8 @@ Nothing is written unless every live set passes:
   review pages and Browse By Set link to every checklist page, so a
   checklist that still fails after three tries fails the build rather
   than ship a link to a missing page;
+- the Money Wax list loaded (`MONEY_WAX_URL`): What's It Worth? is
+  nothing but that list, so a failure after three tries fails the build;
 - `stars` present in the API response (otherwise `getPublicCardSets` has
   not been redeployed with it);
 - `categoryRanges` readable from `scripts/helper.js`, and a range that
@@ -154,7 +165,9 @@ generic one); a year whose full records still fail to load (its pages
 are written without the pre-rendered review, as before 2026-11-19, and
 the browser draws it); and a set flagged `hasChecklist` whose checklist
 comes back empty (its checklist page shows the "No checklist data" text,
-is `noindex` and stays out of the sitemap). The one year-and-category
+is `noindex` and stays out of the sitemap); and a Money Wax entry whose
+set has no live review page (it's left off What's It Worth?, since every
+set heading links to its review). The one year-and-category
 combination with no review
 (2004-05 McDonald's, the lockout season) is skipped.
 
@@ -409,6 +422,47 @@ By Set links straight to the checklist pages. Every checklist URL is in
 the sitemap; its `<lastmod>` is the later of the set's date and its last
 checklist save (`checklistUpdatedAt`).
 
+## What's It Worth? pages
+
+**What (2026-12-13).** What's It Worth? lists the junk-wax cards and
+sets that still sell for real money, with an ungraded and a PSA 9+ price
+range, from the `MoneyWax` table (`DATA_MODEL.md`). It's **dark-deployed**:
+the hub is `cms/whatsItWorth.html`, behind the CMS login, linked only
+from the CMS rail (Previews), and kept out of the public nav, the footer
+and the sitemap until the owner launches it.
+
+**How.** Like the reviews, it's fully pre-rendered; the page has no
+script of its own to draw the list. The generator fetches
+`getMoneyWax?intros=1` and runs the `// worth-block` slice of
+`helper.js` (`worthPageHtml()`, `worthPickerHtml()`, `worthSeasons()`,
+`worthListedSets()` and friends; keep it DOM-free), the same code the
+CMS previews use:
+
+- `buildWorthPage()` fills the hub's `worth-picker` and `worth-list`
+  markers with the **oldest** season (its pill current).
+- `buildWorthSeasonPages()` writes one page per season with entries, at
+  `cms/whats-it-worth/<season>/` (for example `1990-91`), from the hub's
+  own file: it replaces `worth-head` (title "What Are 1990-91 Hockey
+  Cards Worth?", a description naming up to three sets, canonical, social
+  tags and a `WebPage` JSON-LD), `worth-heading` (the h1), the picker
+  (that season current) and the list. The canonical and `og:url` already
+  name the launch address, `/whats-it-worth/<season>/`. There is no price
+  structured data on purpose: schema.org `offers` means "for sale now at
+  this price".
+- Each season lists its sets oldest first, then A to Z, each as an h2
+  linking to its review, the set's intro (if it has one), then its
+  entries sorted by card number. An entry needs a set with a live review
+  page; a set intro alone doesn't list a set.
+- The nav and footer are filled as on the other static pages
+  (`data-nav-page="whatsItWorth"`).
+
+**Launching** (when the owner says so; the generator's comments list the
+same steps): move the hub to the repo root as `whatsItWorth.html`, drop
+`auth.js` and the robots tag, change `WORTH_PAGE_FILE` (generator) and
+`WORTH_SEASON_BASE` (`helper.js`, to `/whats-it-worth/`), update the
+`.gitignore` entry, add the nav and footer links, and add the hub and
+each season page to the sitemap.
+
 ## Titles
 
 **Why (2026-11-19).** The title is what a searcher sees and clicks in
@@ -468,7 +522,7 @@ Only inside the Amplify build artifact and the deployed site; not in git.
 Amplify clones the repo onto a temporary build machine, the generator
 writes `reviews/` and `sitemap.xml` into that checkout, Amplify zips
 the whole directory and deploys it, and the machine is discarded.
-`.gitignore` lists `/reviews/` and `/sitemap.xml`. To see them, fetch the
+`.gitignore` lists `/reviews/`, `/sitemap.xml` and `/cms/whats-it-worth/`. To see them, fetch the
 live URLs (for example `/reviews/index.json`); to get a local copy run
 `node tools/generateReviewPages/generate.mjs`, which writes the same files
 into the working folder (ignored by git) and also modifies the tracked
@@ -664,6 +718,11 @@ and the minifier at 0.1 s), so the build minutes don't change.
 
 ## Change log
 
+- **2026-12-13** — What's It Worth? (dark-deployed): the hub
+  `cms/whatsItWorth.html` and one page per season, pre-rendered from the
+  `MoneyWax` table through the `worth-block` slice of `helper.js`; the
+  `MoneyWax` stream joined `Cards` in starting builds. See "What's It
+  Worth? pages".
 - **2026-11-19** — Full content in the HTML.
   - The review, category intro, breadcrumbs and both JSON-LD blocks are
     pre-rendered into each review page (see "The review, pre-rendered");
