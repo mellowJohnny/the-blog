@@ -1911,18 +1911,18 @@ body:has(.cms-shell) {
   gap: 18px;
 }
 
-.cms-pills,
-.cms-list-fields {
+/* One joined box of toggle segments. Each button draws its own border (neighbours overlap by 1px),
+   so the row can be any width and still wrap. */
+.cms-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
 }
 
 .cms-pills button {
   min-height: 40px;
   padding: 0 16px;
-  border: 1px solid var(--btn-secondary-border);
-  border-radius: 20px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 0;
   background-color: var(--color-white);
   color: var(--color-text-dark);
   font-family: 'Nunito', 'Nunito Fallback', sans-serif;
@@ -1931,17 +1931,55 @@ body:has(.cms-shell) {
   cursor: pointer;
 }
 
+.cms-pills button + button {
+  margin-inline-start: -1px;
+}
+
+.cms-pills button:first-child {
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+
+.cms-pills button:last-child {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
+
 .cms-pills button:hover {
   background-color: var(--btn-secondary-hover);
 }
 
 .cms-pills button[aria-pressed="true"] {
-  border-color: var(--color-text-dark);
-  background-color: var(--color-text-dark);
-  color: var(--color-white);
+  position: relative;
+  z-index: 1;
+  background-color: var(--color-nav-shelf);
+}
+
+/* aria-pressed already says it's on, so the tick is hidden from screen readers (first line: fallback) */
+.cms-pills button[aria-pressed="true"]::before {
+  content: "✓";
+  content: "✓" / "";
+  margin-inline-end: 6px;
+}
+
+.cms-pills button:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--color-text-dark);
+  outline-offset: -4px;
+}
+
+/* forced-colors drops the fill, so the pressed segment keeps an outline */
+@media (forced-colors: active) {
+  .cms-pills button[aria-pressed="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -4px;
+  }
 }
 
 .cms-list-fields {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -3351,39 +3389,6 @@ body:has(.cms-shell) {
 
 .cms-preview-actions .input-button {
   margin: 0;
-}
-
-.cms-preview-width {
-  display: flex;
-  border: 1px solid var(--color-input-border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.cms-preview-width button {
-  min-height: 36px;
-  padding: 0 14px;
-  border: none;
-  background-color: var(--color-white);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text-dark);
-  cursor: pointer;
-}
-
-.cms-preview-width button + button {
-  border-left: 1px solid var(--color-input-border);
-}
-
-.cms-preview-width button[aria-pressed="true"] {
-  background-color: var(--color-button);
-  color: var(--color-white);
-}
-
-.cms-preview-width button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -5px;
 }
 
 .cms-preview-bar {
