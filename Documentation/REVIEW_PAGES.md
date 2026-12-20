@@ -45,10 +45,10 @@ records how it got here.
 
 ```
 CMS save (createCardPost / updateCardSet / delete; saveChecklist stamps the set too;
-          saveMoneyWax / deleteMoneyWax)
+          saveMoneyWax / deleteMoneyWax; saveWaxPack / deleteWaxPack)
         |
         v
-DynamoDB Cards and MoneyWax tables --- streams (new + old images)
+DynamoDB Cards, MoneyWax and WaxPacks tables --- streams (new + old images)
         |  batch window 60 s
         v
 Lambda cardsRebuildTrigger --- amplify:StartJob (RELEASE, branch main)
@@ -62,6 +62,7 @@ Amplify build (amplify.yml)
               getChecklistBySetName (each set's checklist)
               searchPlayerName?groups=1 (every checklist, reviewed or not)
               getMoneyWax?intros=1 (every What's It Worth? entry and set intro)
+              getWaxPacks (every wax pack; optional)
         templates: waxReviews.html, tools/generateReviewPages/checklistTemplate.html,
                    cms/whatsItWorth.html
         writes: reviews/<slug>/index.html           (one per set, review pre-rendered)
@@ -70,6 +71,7 @@ Amplify build (amplify.yml)
                 reviews/index.json                  (link manifest)
                 reviews/player-names.json, reviews/player-cards.json
                                                     (Player Search's data)
+                reviews/wax-packs.json              (The Wax Museum's pack list)
                 sitemap.xml
                 cms/whats-it-worth/<season>/index.html (one per season with entries)
         fills in place: the nav and footer of 11 static pages,
@@ -107,8 +109,8 @@ content changes share one path.
    keeps the sitemap's `<lastmod>` honest. A checklist save or delete
    (`saveChecklist`) writes `checklistUpdatedAt` on the set's `Cards`
    item, so it starts one too, which rebuilds that checklist page. The
-   `MoneyWax` table's stream feeds the same Lambda: any Money Wax change
-   but a bare `updatedAt` starts a build. A
+   `MoneyWax` and `WaxPacks` tables' streams feed the same Lambda: any
+   change there but a bare `updatedAt` starts a build. A
    burst of saves inside the 60 second batch window becomes one build.
 3. **Build.** `amplify.yml` runs `npm ci`, then the generator, then the
    asset minifier (see "The rest of the build: minified assets"), then
@@ -272,10 +274,12 @@ which the page only knows after fetching and sorting the pack list. The
 generator fetches that list, sorts it with `sortWaxPacks()` run from
 `waxMuseum.js` in the sandbox, and writes an image preload for the first
 pack between `wax-lcp` markers in the build's copy of `waxMuseum.html`
-(`waxLcpPreload()`). It never fails the build: if the list can't be
-fetched it only logs a warning and leaves the marker empty. It also
-warns if the page's own fetch preload no longer matches
-`WAX_PACK_GET_URL` in `waxMuseum.js`.
+(`waxLcpPreload()`). The list comes from `loadWaxMuseum()`, which also
+writes it out as `reviews/wax-packs.json` (see "Data files instead of
+Lambda calls"). It never fails the build: if the list can't be fetched
+it only logs a warning, writes no file and leaves the marker empty. It
+also warns if the page's own fetch preload no longer matches
+`WAX_PACKS_DATA_URL` in `waxMuseum.js`.
 
 ## Links: pre-rendered by the build, upgraded in the browser
 
@@ -502,10 +506,19 @@ checkout, or a checklist uploaded moments before its build finishes).
   set with no review shows in Player Search only from the next build
   (any card set save or push), an accepted trade-off. Checklists of
   reviewed sets already start a build.
+- **Wax packs.** The Wax Museum fetched every pack from `getWaxPacks`
+  (1.85 s on a cold start), and a review's Wax Pack pop-up called it once
+  per year on every click. The build now writes the list as
+  `reviews/wax-packs.json`, exactly as `getWaxPacks` returns it (80 packs,
+  33 KB, about 8 KB compressed), and both read it through
+  `fetchWaxPacks()` in `waxMuseum.js`: one request per page load, the API
+  only when the file is missing. `waxMuseum.html` preloads the file. Wax
+  pack edits didn't start a build until the `WaxPacks` stream joined
+  `cardsRebuildTrigger` in the same change, so the file stays current.
 
-The Lambdas are unchanged: the CMS still uses `getChecklistBySetName`
-and `searchPlayerName`'s `?groups=1` and `?audit=1` modes, and they
-remain each page's fallback.
+The Lambdas are unchanged: the CMS still uses `getChecklistBySetName`,
+`searchPlayerName`'s `?groups=1` and `?audit=1` modes and `getWaxPacks`,
+and they remain each page's fallback.
 
 ## What's It Worth? pages
 
@@ -805,6 +818,10 @@ and the minifier at 0.1 s), so the build minutes don't change.
 
 ## Change log
 
+- **2026-12-19** — The `WaxPacks` stream joined `cardsRebuildTrigger`, and
+  the build writes `reviews/wax-packs.json`, which The Wax Museum and the
+  Wax Pack pop-up read instead of `getWaxPacks`. See "Data files instead
+  of Lambda calls".
 - **2026-12-19** — Back/Next links and vote buttons pre-rendered into each
   review (`reviewTailHtml()`, `paginationHtml()`), so nothing visible
   waits on `getCardSetsByYear`. See "The review, pre-rendered".

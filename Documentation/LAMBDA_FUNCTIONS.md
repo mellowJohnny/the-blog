@@ -1274,6 +1274,18 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   includes "Money Wax list change". Its trigger uses the same settings
   as the `Cards` one below, and the role needs read access to that
   stream too.
+- **The `WaxPacks` stream** (since 2026-12-19) points here too, because
+  the build writes `reviews/wax-packs.json` (The Wax Museum and the
+  review's Wax Pack pop-up read it) from that table. It follows Money
+  Wax's rule; both are listed in `WHOLE_TABLES`, each with its job reason
+  ("Wax pack change"), and a mixed batch names every source. `saveWaxPack`
+  always writes a new `updatedAt`, so re-saving an unchanged pack starts
+  nothing. Same trigger settings; `AWSLambdaDynamoDBExecutionRole` covers
+  the stream. Verified 2026-12-19: a pack edit at 20:53:31 started build
+  #3819 at 20:54:24. An edit made at 20:49:43, while push build #3818 was
+  running, started no build of its own (#3818 read the list after it, so
+  nothing was lost); whether `StartJob` is refused during a running build
+  is unconfirmed, and CloudWatch for that minute would say.
   Staged-only changes and vote counts (`upvotes`/`downvotes`) start
   nothing. Every `updateCardSet`
   save moves `updatedAt`, so every CMS save of a live set does start a
@@ -1315,7 +1327,9 @@ stages, all with no dependencies (paste-deploy). Full contracts are in
 - **`getWaxPacks`** — public read: every pack (`Scan`) or one season
   (`Query` on `year`), following `LastEvaluatedKey` so the list is never
   cut at 1 MB, sorted by year then `packKey`. CORS `*`, cached 30
-  minutes.
+  minutes. Since 2026-12-19 the public pages read the build's copy,
+  `reviews/wax-packs.json`, and call this only when that file is
+  missing; the CMS still reads it live, and every build reads it once.
 - **`saveWaxPack`** — create or edit, one `PutCommand`. It validates
   every field (required name, manufacturer, packaging, `type` of `main`
   or `fast food`, `numCards` 1 to 200, length caps, slug patterns) and

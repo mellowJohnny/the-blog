@@ -591,10 +591,12 @@ everything else the visitor can see or navigate to on this page.
   `/waxMuseum.html` for crawlers and new tabs; a click runs
   `openWaxPackModal(this)` (`wax.js`) instead, which reads the
   `"<year>-<packKey>"` keys off `data-wax-pack`/`data-wax-pack2`, opens
-  `#waxPackModal` with the spinner and calls **Get wax packs** once per
-  distinct year (`?year=`), fronted by the `getWaxPacks` Lambda
-  (`Lambdas/getWaxPacks/`), a `Query` on the `WaxPacks` table's `year`
-  partition key. It picks each pack out by `packKey` and draws it with
+  `#waxPackModal` with the spinner and gets every pack through
+  `fetchWaxPacks()` (`waxMuseum.js`), once per page load: the build's
+  `reviews/wax-packs.json`, or, if that file is missing, **Get wax
+  packs**, fronted by the `getWaxPacks` Lambda (`Lambdas/getWaxPacks/`),
+  a `Scan` of the `WaxPacks` table. It picks each pack out by year and
+  `packKey` and draws it with
   The Wax Museum's own `buildWaxPackCard()` (`waxMuseum.js`), so it
   flips the same way; two packs get arrows, dots and a swipe between
   them. ×, Escape or a click outside closes it. See `FRONTEND.md`, "Wax
@@ -926,10 +928,12 @@ while the packs load.
   and footer are pre-rendered by the build, so the last two find them in
   place). The Wax Museum is left out of its own Galleries dropdown.
 - `applyRandomMastheadStyling()` (`helper.js`) — the masthead colours.
-- `initWaxMuseum()` (`waxMuseum.js`) — the content. It calls **Get wax
-  packs (public)** once, fronted by the `getWaxPacks` Lambda
-  (`Lambdas/getWaxPacks/`), which scans the `WaxPacks` table (cached 30
-  minutes). `sortWaxPacks()` then orders them: year, set (A to Z, with
+- `initWaxMuseum()` (`waxMuseum.js`) — the content. It gets every pack
+  once through `fetchWaxPacks()`: the build's `reviews/wax-packs.json`
+  (preloaded by the head, rebuilt whenever a wax pack is saved), or, if
+  that file is missing, **Get wax packs (public)**, fronted by the
+  `getWaxPacks` Lambda (`Lambdas/getWaxPacks/`), which scans the
+  `WaxPacks` table (cached 30 minutes). `sortWaxPacks()` then orders them: year, set (A to Z, with
   the season, "Series N" and "Low"/"High"/"Jumbo" stripped from the name), series
   number, Low before High, name. `renderWaxMuseum()` draws the first six
   cards (`buildWaxPackCard()`: pack image, set name, details, a "Flip"

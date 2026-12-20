@@ -47,7 +47,9 @@ CMS save --> DynamoDB Cards --stream--> Lambda cardsRebuildTrigger
 ```
 
 The `MoneyWax` table's stream feeds the same Lambda (since 2026-12-13),
-so a Money Wax save rebuilds the What's It Worth? pages the same way.
+so a Money Wax save rebuilds the What's It Worth? pages the same way,
+and so does the `WaxPacks` table's (since 2026-12-19), so a wax pack save
+rebuilds `reviews/wax-packs.json`, which The Wax Museum reads.
 
 ## Hosting & deployment
 

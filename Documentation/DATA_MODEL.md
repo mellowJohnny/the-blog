@@ -226,7 +226,11 @@ list, set `status` to `unsubscribed` instead of deleting the item.
 ## `WaxPacks` table
 
 Backs The Wax Museum (`waxMuseum.html`), added 2026-11-01 to 11-03; one
-item per wax pack, written from the CMS wax pack pages.
+item per wax pack, written from the CMS wax pack pages. Its DynamoDB
+Stream (new and old images, since 2026-12-19) feeds `cardsRebuildTrigger`,
+so any change but a bare `updatedAt` starts a site build, which writes
+the list to `reviews/wax-packs.json` for the public pages (see
+`LAMBDA_FUNCTIONS.md`).
 
 **Keys** (as the Lambdas use them, not checked in the console):
 partition key `year` (Number, the season's first year), sort key
