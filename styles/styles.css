@@ -4808,7 +4808,8 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   height: auto;
   display: block;
   margin: 8px auto 0 auto; /* top margin + horizontal centering */
-  border: 1px solid;
+  box-sizing: border-box; /* width:100% includes the border, so it never pokes past its cell */
+  border: 2px solid;
   border-color: var(--color-image-border);
   border-radius: 8px;
   box-shadow: 5px 10px 18px #888888;
@@ -4894,7 +4895,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   display: inline-block;
   vertical-align: top;
   margin: 0;
-  border: 1px solid;
+  border: 2px solid;
   border-color: var(--color-image-border);
   border-radius: 8px;
   box-shadow: 5px 10px 18px #888888;
@@ -6931,8 +6932,8 @@ body:has(.site-footer) {
     margin: 10px 0 0 0;
     width: 100%;
     max-width: 360px;
-    box-sizing: border-box; /* base rule's border:1px was adding 2px on
-      top of width:100%, same overflow class of bug as the td padding */
+    box-sizing: border-box; /* the base rule's border would otherwise add to
+      width:100%, same overflow class of bug as the td padding */
   }
 
   /* Used inline within some stored review bodies (postBody content) */
