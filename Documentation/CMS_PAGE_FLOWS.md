@@ -283,7 +283,9 @@ pages run on `cmsBlog.js`.
   Home Page entry (the Home page is static), "Archived" for the old
   types, "Hidden" for anything staged.
 - Search filters titles and opens every group while it narrows;
-  **Expand all** / **Collapse all** set every group.
+  **Expand all** / **Collapse all** set every group, and show as pressed
+  (✓ and fill) when every group is open or every group is closed
+  (`initCmsFold()`, as on every grouped CMS list).
 
 **`createBlogPost.html`** → `initNewBlogPage()`, and
 **`blogEdit.html`** → `initEditBlogPage()`
@@ -479,7 +481,8 @@ Sets count is set; if one fails, the status line says which.
   more**; a category shows every match in season `<details>` groups,
   with **Expand all** / **Collapse all**, and a season opened by hand
   stays open across re-renders.
-- **Search** (debounced 200ms), **Season** and **Status** filters. Every
+- **Search** (debounced 200ms; the Season and Status filters were
+  removed 2026-12-19, and an old `?season=`/`?status=` is ignored). Every
   filter is written to the address with `history.replaceState()`, so
   Back from an edit page returns to the same view.
 - Each row: set name (a link to `setEdit.html?setID=`), season and
@@ -761,11 +764,10 @@ every set's groups and card counts in one response, so the page never
 reads a whole checklist just to list it. `cache: "reload"` skips the
 endpoint's 30-minute browser cache, so a checklist saved a moment ago
 shows. The promise is kept for the page load (one request), and reset
-on failure so a retry can run. The season dropdown is filled from the
-set names' leading `YYYY-YY`.
+on failure so a retry can run.
 
 **User interactions**:
-- Search box and season dropdown → `renderChecklistList()`, a
+- Search box → `renderChecklistList()`, a
   client-side filter over the loaded list. The status line reads
   "Showing N of M sets".
 - Each row's set name carries **Review linked** (to `setEdit.html`) when
@@ -881,7 +883,7 @@ season pages pick it up; nothing here writes HTML.
   (not live)". A live set's group has **+ Add to this set**
   (`newMoneyWax.html?setID=`) and **+ Add set intro** / **Edit set
   intro**. Each entry row links to `moneyWaxEdit.html?setID=&itemKey=`.
-- Search (card number, title or set name), season dropdown and the
+- Search (card number, title or set name) and the
   **No image** toggle filter client-side; **Expand all** / **Collapse
   all** set every group, and a group folded by hand stays folded across
   re-renders.
@@ -1217,7 +1219,7 @@ refreshed by `refreshCharCounts()` when the edit page fills the form). Field rul
   **+ Add a <season> pack** (`newWaxPack.html?year=`). Rows show the
   front and back thumbnails, name and maker (a link to
   `waxPackEdit.html?year=&packKey=`), packaging, card count, price and
-  the linked review. Filters: search by name, manufacturer, pack type
+  the linked review. Filters: search by name, pack type
   pills, and three gap pills with counts (No back image, No linked
   review, No notes) for finding packs that need work.
 - **`newWaxPack.html`** — `initNewWaxPackPage()` fills the season menu
@@ -1269,7 +1271,7 @@ Field rules and the image processing are in `CMS_GUIDE.md`'s
   (`newSportspick.html?year=`); rows show the photo, player (a link to
   `sportspickEdit.html?releaseYear=&figureKey=`) with Chase and Possible
   duplicate tags, series and the notes length against its soft limit.
-  Filters: search (player or series), series menu, and four pills with
+  Filters: search (player or series) and four pills with
   counts: Chase variants, No notes, Notes over the limit, and Possible
   duplicates (`sportspickDupeKey()`: same year, player, series and
   variant, which the Garage can't tell apart).

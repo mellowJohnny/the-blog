@@ -118,7 +118,8 @@ markup), the `browse-*` markers in `browseBySet.html` and
 `checklists.html` (the Checklists hub) and the
 `wax-lcp` marker in `waxMuseum.html` (optional, a warning if it fails), by
 running the browser's own `navHtml()`/`footerHtml()`/`yearPickerHtml()`/
-`yearShelfHtml()`/`setShelfHtml()`/`browseColumnHtml()`/`checklistColumnHtml()` in a
+`yearShelfHtml()`/`setShelfHtml()`/`browseColumnHtml()`/`checklistColumnHtml()`/
+`browseItemListJsonLd()` (the `browse-jsonld` head marker) in a
 sandbox, so keep the `// nav-block`/`// footer-block` sentinels in
 `helper.js` and those functions DOM-free; a local run also rewrites those
 tracked static pages, so discard that). Since 2026-11-19 it also
@@ -131,6 +132,12 @@ record from `getCardSetsByYear`, and writes
 `tools/generateReviewPages/checklistTemplate.html`, running the
 `// checklist-block` slice of `wax.js`: keep all of those, and what
 they call, DOM-free. A checklist that fails to load fails the build.
+Since 2026-12-19 it also writes each checklist's cards as
+`reviews/<slug>/checklist/cards.json` (read by the checklist page and the
+review's pop-up) and Player Search's `reviews/player-names.json` and
+`reviews/player-cards.json` (every checklist, reviewed or not, so a new
+unreviewed checklist shows there after the next build); each page falls
+back to its Lambda when its file is missing.
 It also writes `reviews/index.json` (what the nav, year picker and Player Search
 read to link to `/reviews/<slug>/` pages) and `sitemap.xml` (one URL per
 set and per checklist page, plus the static pages, each with a `<lastmod>`). `/reviews/` and

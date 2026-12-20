@@ -59,16 +59,21 @@ Amplify build (amplify.yml)
         reads getPublicCardSets (live sets, stars, SEO fields)
               getCardSetsByYear (each year's full records: review text, details)
               getChecklistBySetName (each set's checklist)
+              searchPlayerName?groups=1 (every checklist, reviewed or not)
               getMoneyWax?intros=1 (every What's It Worth? entry and set intro)
         templates: waxReviews.html, tools/generateReviewPages/checklistTemplate.html,
                    cms/whatsItWorth.html
         writes: reviews/<slug>/index.html           (one per set, review pre-rendered)
                 reviews/<slug>/checklist/index.html (one per set with a checklist)
+                reviews/<slug>/checklist/cards.json (that checklist's cards)
                 reviews/index.json                  (link manifest)
+                reviews/player-names.json, reviews/player-cards.json
+                                                    (Player Search's data)
                 sitemap.xml
                 cms/whats-it-worth/<season>/index.html (one per season with entries)
         fills in place: the nav and footer of 11 static pages,
-                        browseBySet.html's and checklists.html's two columns,
+                        browseBySet.html's and checklists.html's two columns
+                          and ItemList JSON-LD,
                         lockout.html's year picker,
                         waxMuseum.html's first-pack image preload,
                         cms/whatsItWorth.html's season picker and list
@@ -139,7 +144,7 @@ Nothing is written unless every live set passes:
   `checklistTemplate.html`; `nav` and `footer` in each static page, which
   must also name a known `NAV_MAP` key in `data-nav-page`; `year-picker`
   in `lockout.html`;
-  `browse-major` and `browse-fastfood` in `browseBySet.html` and
+  `browse-jsonld`, `browse-major` and `browse-fastfood` in `browseBySet.html` and
   `checklists.html`; `worth-head`, `worth-heading`, `worth-picker` and
   `worth-list` in `cms/whatsItWorth.html`;
 - the browser functions it runs (below) found and loadable: the
@@ -147,11 +152,15 @@ Nothing is written unless every live set passes:
   `checklist-block` slice of `wax.js`, `yearPickerHtml`, `setPickerHtml`,
   `setShelfHtml`, `yearShelfHtml`,
   `buildCardSetMarkup`, `cardSetJsonLd`, `cardIntroHtml` and friends, and
-  `browseColumnHtml` and `checklistColumnHtml` in `browseBySet.js`;
+  `browseColumnHtml`, `checklistColumnHtml`, `browseItemListJsonLd`,
+  `browseReviewUrl` and `browseChecklistUrl` in `browseBySet.js`;
 - every checklist loaded (`CHECKLIST_API_URL`, read from `wax.js`): the
   review pages and Browse By Set link to every checklist page, so a
   checklist that still fails after three tries fails the build rather
   than ship a link to a missing page;
+- every checklist for Player Search loaded: the `searchPlayerName?groups=1`
+  list of all checklists and each one not already loaded above, so
+  Player Search's files are never written with sets missing;
 - the Money Wax list loaded (`MONEY_WAX_URL`): What's It Worth? is
   nothing but that list, so a failure after three tries fails the build;
 - `stars` present in the API response (otherwise `getPublicCardSets` has
@@ -414,6 +423,9 @@ row, and the panel has no shadow, so it reads as part of the page rather
 than a pop-up waiting to be closed (both 2026-12-07). The filters
 and Download PDF start disabled; `initChecklistPage()` (`wax.js`) loads
 the cards they work from, redraws the identical list and turns them on.
+Since 2026-12-19 it loads them from `cards.json` beside the page (see
+"Data files instead of Lambda calls"), so they turn on about a quarter of
+a second after load instead of waiting a second or more on the Lambda.
 Printing a checklist page prints only the list, as the modal does.
 
 **Links.** On a review page the Checklist link's `href` is the checklist
@@ -421,6 +433,65 @@ page, so crawlers follow it, but a click still opens the modal. Browse
 By Set links straight to the checklist pages. Every checklist URL is in
 the sitemap; its `<lastmod>` is the later of the set's date and its last
 checklist save (`checklistUpdatedAt`).
+
+## Data files instead of Lambda calls
+
+Added 2026-12-19. Several public pages waited on a Lambda for data the
+build already had. The build now writes that data as static JSON, which
+Amplify serves compressed from CloudFront, and each page reads the file,
+falling back to the Lambda only when the file is missing (a local
+checkout, or a checklist uploaded moments before its build finishes).
+
+- **Checklist cards.** For each checklist page the generator also writes
+  `reviews/<slug>/checklist/cards.json`: exactly the array
+  `getChecklistBySetName` returns, the same one it rendered the page
+  from. The page's head preloads it (`as="fetch"`, `crossorigin`,
+  `fetchpriority="low"`, since the list is already drawn), and its H1
+  names it in `data-cards` (the template's `__CARDS_URL__` token).
+  `fetchChecklistItems(setName, cardsUrl)` in `wax.js` reads it, and on
+  a missing file or a non-array falls back to the Lambda. The review
+  page's pop-up uses the same function: `checklistCardsUrl(link)` turns
+  a Checklist link ending in `/checklist/` into its `cards.json`, so an
+  old query-string review (whose link is `#`) still calls the Lambda.
+  `fetchChecklistItems` sits outside the `// checklist-block` slice,
+  which stays DOM-free and fetch-free.
+- **All Sets and Checklists.** Both were pre-rendered and then fetched
+  `getPublicCardSets` and redrew the same columns. The build now also
+  writes their `ItemList` JSON-LD between `browse-jsonld` markers in the
+  head, from `browseItemListJsonLd(sets, urlFor)`, the pure half of
+  `setBrowseItemListJsonLd()`, with the same `jsonld-itemlist` id.
+  `initBrowseBySet()` returns without fetching when the columns are
+  already there; a card set save or a checklist upload starts a build,
+  so the built copy is current.
+- **Player Search.** The type-ahead index and every search used to scan
+  the whole `Checklists` table (a search took about 4.5 seconds). The
+  build now fetches the list of every checklist from
+  `searchPlayerName?groups=1` (one scan per build, including sets with
+  no review yet), loads the ones `fetchChecklists()` didn't already
+  have (two at a time, with retries; a failure fails the build) and
+  `buildPlayerSearchData()` writes two files:
+  - `reviews/player-names.json`, `{ playerNames, playerCounts }`, the
+    exact shape of `?namesOnly=1`, with the same combo-card credit rule
+    (ported from the Lambda);
+  - `reviews/player-cards.json`, `{ sets, cards }`: `sets` is
+    `{ setName, year, blogCat, setID }` per set (the last three only for
+    a set with a live review, else null), and each card is a compact
+    array, `[setIndex, cardNumberDisplay, playerName, notes, type,
+    insertSetName, sortIndex]`, in the Lambda's sort order. About
+    1.2 MB raw, 149 KB compressed.
+
+  `playerSearch.js` searches that file in the browser
+  (`searchPlayerCards()`), building the same response shape the Lambda
+  returns, so the renderer didn't change; a search takes milliseconds.
+  The one difference: the Lambda also linked draft sets, whose pages
+  aren't live, and the file doesn't. **Freshness**: a checklist for a
+  set with no review shows in Player Search only from the next build
+  (any card set save or push), an accepted trade-off. Checklists of
+  reviewed sets already start a build.
+
+The Lambdas are unchanged: the CMS still uses `getChecklistBySetName`
+and `searchPlayerName`'s `?groups=1` and `?audit=1` modes, and they
+remain each page's fallback.
 
 ## What's It Worth? pages
 
@@ -672,8 +743,9 @@ The step this section once listed as "not planned", running
 - **Stale static page** (a set changed but the build has not finished, or
   failed): the raw HTML (social previews, crawlers that don't run
   JavaScript) shows the old version. The page's JavaScript redraws the
-  review and corrects the tags for browsers and Google. A checklist page
-  has no such redraw of its text until its data loads.
+  review and corrects the tags for browsers and Google. A checklist page,
+  All Sets, Checklists and Player Search read only the build's data, so
+  they stay at the last build until the next one finishes.
 - **Trigger not firing:** check `/aws/lambda/cardsRebuildTrigger` in
   CloudWatch, and `aws amplify list-jobs --app-id d20qsyoicusf3p
   --branch-name main --region us-east-2` for a recent job.
@@ -718,6 +790,11 @@ and the minifier at 0.1 s), so the build minutes don't change.
 
 ## Change log
 
+- **2026-12-19** — Data files instead of Lambda calls: checklist
+  `cards.json` (checklist pages and the review pop-up), the All Sets and
+  Checklists `ItemList` JSON-LD pre-rendered so those pages no longer
+  fetch, and Player Search's `player-names.json` and `player-cards.json`.
+  See "Data files instead of Lambda calls".
 - **2026-12-13** — What's It Worth? (dark-deployed): the hub
   `cms/whatsItWorth.html` and one page per season, pre-rendered from the
   `MoneyWax` table through the `worth-block` slice of `helper.js`; the

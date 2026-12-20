@@ -598,7 +598,8 @@ keys both choose. Three functions in `scripts/cmsCardSet.js` drive it:
 
 `pickBlog.html` shows live and staged entries on two tabs, grouped by
 type. `pickCardSet.html` shows both in one list, drafts first, with a
-Live or Draft badge and a Status filter, by category pill and season
+Live or Draft badge, by category pill and search (the Season and Status
+filters were removed 2026-12-19)
 (`CARD_SET_CATEGORIES` in `scripts/cmsCardSet.js`). `cardSetRow()` also falls back to
 `blogCat = "reg"` when a staged card set has a `mfg` value but no
 `blogCat` — a defensive guard against records ever created directly in
@@ -994,7 +995,7 @@ per set with a stored checklist, from `searchPlayerName?groups=1` (see
 shows. Each row has the set name with "Review linked" (to its edit page)
 or "Player Search only, no review yet", its groups as chips (main,
 insert, extended), its card total, **Edit** and **Add Cards**. A search
-box and a Season filter narrow the list. **Edit** opens a row under the
+box narrows the list. **Edit** opens a row under the
 set listing each group with its kind and card count and three actions:
 
 - **Edit cards** → the upload page with `?mode=edit` (below);
@@ -1225,7 +1226,7 @@ table (`DATA_MODEL.md`):
 - **Pick Wax Pack** (`pickWaxPack.html`, the rail's Wax Packs) groups
   the packs by season, each with **+ Add a <season> pack**, and shows
   each pack's thumbnails, maker, packaging, cards, price and review
-  link. Search, a manufacturer menu, type pills and three gap filters
+  link. Search, type pills and three gap filters
   with counts (No back image, No linked review, No notes) find the
   packs that need work. The list is fetched without the browser cache,
   so a fresh save shows at once.
@@ -1270,7 +1271,7 @@ public cache, so a save can take that long to show there.
   page only the release year is locked, because it is the table's
   partition key.
 - **Pick Figure** (`pickSportspick.html`) groups the figures by release
-  year, each with **+ Add a <year> figure**. Search, a series menu and
+  year, each with **+ Add a <year> figure**. Search and
   four pills with counts (Chase variants, No notes, Notes over the
   limit, Possible duplicates) narrow it; a possible duplicate is a
   figure with the same year, player, series and variant as another,
@@ -1314,7 +1315,7 @@ updates a few minutes later; the CMS says so in its success message.
   them; a set that isn't live is listed last). Each row shows a
   thumbnail, the entry (linked to its edit page), the Ungraded and PSA 9+
   ranges and the date. Search (players, cards and sets: a set-name match
-  keeps all its entries), a Season filter and a **Missing an image**
+  keeps all its entries) and a **Missing an image**
   filter narrow it; **Expand all** / **Collapse all** fold every group,
   and a group folded by hand stays folded across redraws (a search or
   filter always opens the groups it shows). Each live set has **+ Add

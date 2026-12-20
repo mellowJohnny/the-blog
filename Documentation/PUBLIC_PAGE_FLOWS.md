@@ -517,7 +517,11 @@ everything else the visitor can see or navigate to on this page.
   and returns false — `openChecklistModal(this)` (`wax.js`) reads `setName`
   off `data-set-name`, shows `#checklistModalOverlay` with the site's
   loading spinner inline in its body, resets both filter checkboxes,
-  then calls **Get checklist by set name**,
+  then loads the cards through `fetchChecklistItems()`: from the set's
+  `cards.json`, written by the build beside its checklist page
+  (`checklistCardsUrl()` derives it from the link's `href`), or, when
+  that file is missing or the link isn't a checklist page (an old
+  query-string review), from **Get checklist by set name**,
   fronted by the `getChecklistBySetName` Lambda
   (`Lambdas/getChecklistBySetName/`), which does a `Query` (not a full
   `Scan`) against the `Checklists` table's partition key for an exact
@@ -636,8 +640,11 @@ and two inline handlers.
 
 - **On `DOMContentLoaded`** → `initChecklistPage()` (`wax.js`). The
   filters and Download PDF work from the card data in memory, which the
-  HTML doesn't carry, so they start disabled. This fetches the same
-  **Get checklist by set name** the modal uses, stores the cards in
+  HTML doesn't carry, so they start disabled. This loads the page's own
+  `cards.json` (named in the H1's `data-cards`, and already preloaded
+  by the head at low priority) through the same `fetchChecklistItems()`
+  the modal uses, falling back to **Get checklist by set name** if the
+  file is missing; it stores the cards in
   `currentChecklistItems`, calls `applyChecklistFilters()` (which
   redraws the identical list and sets the title, "<set> Checklist"), and
   enables the controls. If the fetch fails, the static list stays and
@@ -670,6 +677,9 @@ flow).
   mechanism as every other page. `"playerSearch"`'s own `NAV_MAP` entry
   deliberately does **not** include `"search"` itself (no self-link,
   since you're already there).
+- `loadPlayerNameIndex()` and `loadPlayerCards()` start fetching the
+  type-ahead index and the card file (see below), each once per page
+  load.
 - The page's title, description and share tags are static in the HTML
   (this page used to call `setPageMeta()` for them), reusing this page's
   title/description and the shared hero image, so a shared link gets a
@@ -691,8 +701,10 @@ flow).
   suggests matching player names — without hitting the expensive `q`
   mode `Scan` per keystroke. `loadPlayerNameIndex()` fetches the full
   distinct-player-name list, with each name's card count, exactly once
-  per browser (`namesOnly=1` mode, see below), caching it in
-  `localStorage` (`playerNameIndexCache2`, 30min TTL) so even a fresh
+  per browser, from the build's `reviews/player-names.json` (falling
+  back to the Lambda's `namesOnly=1` mode, see below, if the file is
+  missing), caching it in
+  `localStorage` (`playerNameIndexCache3`, 30min TTL) so even a fresh
   page load in a later visit skips the network call entirely; within a
   page load, an in-memory promise cache means the fetch (kicked off on
   `window load`, not lazily on first keystroke, so it's usually already
@@ -714,19 +726,25 @@ flow).
   the search, which waits for the Search button or Enter.
 - Submitting the form (`onsubmit`, `event.preventDefault()`) →
   `runPlayerSearch(document.getElementById('playerSearchInput').value)`
-  (`playerSearch.js`) is still the only way an actual search (`q` mode)
-  runs — type-ahead only ever suggests names, it never itself calls `q`
-  mode. That endpoint's own full `Scan` per request (see below) is
-  exactly why type-ahead was built to filter a once-fetched name list
-  client-side instead of live-querying `q` mode on every keystroke.
+  (`playerSearch.js`) is still the only way an actual search runs —
+  type-ahead only ever suggests names. The Lambda's full `Scan` per
+  request (see below) is why type-ahead was built to filter a
+  once-fetched name list client-side instead of searching on every
+  keystroke.
 - `runPlayerSearch(query)` — rejects anything under 2 characters with
   an inline message, no API call in that case (another guard against
   triggering an expensive scan for a query too short to be meaningful).
   Otherwise it updates the URL via `history.replaceState` (so the
   search becomes shareable/bookmarkable without a full page reload),
   clears the old results and shows the site's loading spinner
-  (`showSpinner()`, `helper.js`; the search takes about 4 seconds), then calls **Search players by
-  name** (`q` mode), fronted by the `searchPlayerName` Lambda
+  (`showSpinner()`, `helper.js`). It then waits for
+  `loadPlayerCards()`, the build's `reviews/player-cards.json` (every
+  card of every checklist, fetched once per page load at low priority
+  from the load handler), and searches it in the browser with
+  `searchPlayerCards()`, which builds the same response shape the
+  Lambda returns, in milliseconds. Only if that file is missing (a
+  local checkout) does it call **Search players by
+  name** (`q` mode, about 4 seconds), fronted by the `searchPlayerName` Lambda
   (`Lambdas/searchPlayerName/`) — this is the one endpoint on the
   entire site that does a full paginated `Scan` of the `Checklists`
   table (there's no index on `playerName` to `Query` against instead),
@@ -819,7 +837,10 @@ starts the scores ticker by itself.
 - `fetchNav("browseBySet")`, `fetchFooterLinks()` and
   `fetchCopyrightYear()` (`helper.js`) build the nav (every link but
   its own), the footer and the copyright, like the other pages.
-- `initBrowseBySet()` (`browseBySet.js`) is the real content. It calls
+- `initBrowseBySet()` (`browseBySet.js`). On a built page the columns
+  and JSON-LD are already in the HTML (see "Already in the HTML" below),
+  so it returns at once with no request. Only on an unbuilt page (a
+  local checkout) does it call
   **Get all live sets (public)** once, fronted by the `getPublicCardSets`
   Lambda (`Lambdas/getPublicCardSets/`), which queries the `Cards`
   table's `blogStatus-year-index` GSI for `blogStatus = "OK"` and
@@ -854,11 +875,12 @@ the columns.
 columns (and the nav and footer) into the deployed page with
 `browseColumnHtml()`, the same function `initBrowseBySet()` uses, so the
 raw HTML links to every `/reviews/<slug>/` page; this page is the main
-place a crawler finds them. `initBrowseBySet()` still fetches and
-redraws the same markup, which also keeps the Checklist links and the
-JSON-LD current between builds. That refresh is silent: the loading
-spinner shows only when the columns start empty (a local checkout that
-hasn't been through a build).
+place a crawler finds them. Since 2026-12-19 it also writes the
+`ItemList` JSON-LD into the head (`browse-jsonld` markers,
+`browseItemListJsonLd()`), and `initBrowseBySet()` no longer fetches or
+redraws a built page: a card set save and a checklist upload both start
+a build, so the built copy is current. The loading spinner shows only
+on an unbuilt page, while it fetches.
 
 ## Checklists hub - `checklists.html`
 
@@ -872,15 +894,17 @@ reached from the nav and footer as "Checklists".
 
 **On `window load`**: `fetchNav("checklists")`, `fetchFooterLinks()`,
 `fetchCopyrightYear()` and `applyRandomMastheadStyling()` as elsewhere,
-and `initBrowseBySet("checklists")`. That makes the same single call to
+and `initBrowseBySet("checklists")`. On a built page that's all; on an
+unbuilt one it makes the same single call to
 **Get all live sets (public)** (`getPublicCardSets`) and keeps only the
 sets with `hasChecklist` and a slug. It builds the two columns with
 `checklistColumnHtml()` and writes an `ItemList` JSON-LD block of the
 checklist URLs. With no such sets it says "No checklists are up yet".
 
 **Already in the HTML**: the build pre-renders both columns with
-`checklistColumnHtml()`, so the raw HTML links to every checklist page;
-the browser's refresh is silent, as on Browse By Set.
+`checklistColumnHtml()`, so the raw HTML links to every checklist page,
+and the `ItemList` JSON-LD of the checklist URLs; as on Browse By Set,
+the browser fetches nothing.
 
 ## The Wax Museum - `waxMuseum.html`
 

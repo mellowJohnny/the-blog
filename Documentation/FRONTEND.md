@@ -19,7 +19,7 @@ inline in the `<head>`.
 | `index.html` | Homepage — the shared Bebas Neue masthead, always in Montreal colours with the "Rippin' Packs Since '81" tagline in its corner (see "Home page masthead and the About banner" below), over static intro and post cards written straight into the HTML (see "Home page content" below). **No scores ticker, by design.** No weather widget (its only page, `tech.html`, is archived). Its canonical, Open Graph and Twitter tags are static in the `<head>` — see "SEO and social tags". | — | `helper.js` |
 | `waxReviews.html` | Card set review stream — the main hockey card content. Since 2026-10-30 it is two things: the **template** the generator copies into one page per set (`/reviews/<slug>/`, with that set's head tags and `year`/`pageName`/`blogCat`/`setID` fixed in the HTML), and the page that still serves the **old query-string URLs**, which rewrite their own address to the slug page once the set loads. See "Linking to one specific set" below and `REVIEW_PAGES.md`. The title, description, canonical, Open Graph/Twitter tags, JSON-LD and breadcrumb are written by JavaScript for every set (a generated page already has the first four in its HTML) — see "SEO and social tags". | `year`, `pageName`, `blogCat`, `sortOrder`, `setID` (all fixed in a generated page) | `wax.js`, `ticker.js`, `helper.js` |
 | `reviews/<slug>/index.html` | **Generated, not in git** (gitignored): one page per live set, written by every Amplify build from `waxReviews.html`, with the review itself pre-rendered, plus `reviews/index.json` (the link manifest). See "Sitemap" below and `REVIEW_PAGES.md`. | — | same as `waxReviews.html` |
-| `reviews/<slug>/checklist/index.html` | **Generated, not in git**: one checklist page per set with a checklist, from `tools/generateReviewPages/checklistTemplate.html`, with the full list in the HTML and the modal's Print, Download PDF and filters. See "Checklist display" below and `REVIEW_PAGES.md`. | — | `wax.js`, `helper.js` |
+| `reviews/<slug>/checklist/index.html` | **Generated, not in git**: one checklist page per set with a checklist, from `tools/generateReviewPages/checklistTemplate.html`, with the full list in the HTML and the modal's Print, Download PDF and filters, and its cards beside it as `cards.json` (2026-12-19), which the filters and PDF work from. See "Checklist display" below and `REVIEW_PAGES.md`. | — | `wax.js`, `helper.js` |
 | `playerSearch.html` | Player search — find every set a player appears in, across all uploaded checklists, with links to each set's review. See "Player search" below. | — | `playerSearch.js`, `ticker.js`, `helper.js` |
 | `lockout.html` | Static essay about the 2004-05 NHL lockout. Special-cased redirect target — see below. Its title, description, H1 and social tags are static in the HTML (nothing sets them from JavaScript any more); the breadcrumb is filled by `renderBreadcrumbs()`. Its `year`/`pageName`/`blogCat` globals are fixed (`"2004"`, `"mcd"`, `"mcd"`), not read from the URL, since the nav, footer and sitemap link to the bare `/lockout.html` (2026-11-06); the old per-year hero-image preload went with them (there is no 2004 hero). It loads no set, so it has no loading spinner. | — | `wax.js`, `ticker.js`, `helper.js` |
 | `theJunkWaxYears.html` | Static essay on hockey's "Junk Wax" era (the late-80s/early-90s overproduction boom this site's card reviews mostly cover). Linked from `waxReviews.html`'s junkWax intro copy (`renderCardIntro()`, `wax.js`). Since 2026-11-05 it has no set-o-matic year picker (an essay isn't one of the review pages), and its "Junk Wax Curious?" heading sits inside the essay's `.intro` block, the way the Home page places its heading, so the two line up. Was briefly moved into `Old HTML Pages/` by mistake and missed the site-wide HTML/CSS-conformity and SEO passes as a result — since restored and brought in line with the other pages (masthead/fonts/script-loading now match `lockout.html`'s pattern; a `<meta description="...">` typo, which meant this page never actually had a working meta description, and a broken `class="flex-container, intro"` — a stray comma silently prevented that layout class from ever applying — were also fixed). | — | `ticker.js`, `helper.js` |
@@ -141,13 +141,13 @@ are open, which load the source map and show the real file and line.
 | `wax.js` | Card set intro copy (`renderCardIntro()`, which draws the pure `cardIntroHtml(pageName)` only when the intro isn't already pre-rendered), `fetchCardSetsByYear()`/pagination/rendering for card set reviews (the fetch goes through `fetchJsonWithRetry()` and `waxReviews.html` starts it on `DOMContentLoaded` — see "SEO and social tags"; on a generated page, whose review is pre-rendered, it shows no spinner and a failed or empty reply leaves the pre-rendered review in place), `fetchPageTitle()` (sets each shown set's title, description, social tags, JSON-LD and breadcrumb; the Product/Review object comes from the pure `cardSetJsonLd()`, which the build generator also runs), `initChecklistPage()` (a checklist page's data load, which turns on its filters and Download PDF — see "Checklist display"), `reviewPath(item)` and `buildReviewCanonicalUrl(item)` (a set's `/reviews/<slug>/` address and the canonical built from it; the query form only for a set with no slug), `syncSetIdInUrl()` (replaces the address bar with the shown set's slug page — for every set, so an old query-string URL, and each set reached by pagination, ends up on its own clean address), the sort of a year's sets by `compareSetsForDefault()` from `helper.js`, the thumbs up/down vote widget (`castVote()` — see "Voting feature" below), and the checklist modal (`openChecklistModal()`/`closeChecklistModal()`/`renderChecklistGroups()`, plus PDF export via `exportChecklistPdf()`/`buildChecklistPdfDocument()` — see "Checklist display" below; the rendering functions and `checklistFilterAvailability()` sit between `// checklist-block:start`/`:end` comments, which the build generator runs to pre-render the checklist pages, so keep that slice DOM-free; its HTML-escaping now uses the shared `escapeHtml()` in `helper.js`, moved there 2026-08-24 when `playerSearch.js` needed it too). Pagination controls (`renderPaginationControls()`) only render when there's more than one set for a given year/category — most years have exactly one, only 1989-90 onward have multiple; they render inside `displayCardSet()`'s own template, directly above the vote widget, not as a separate element elsewhere on the page. The previous and next entries are real `<a href>` links to the neighbouring set's page (`reviewHref(item)`: the `/reviews/<slug>/` path, or the query form for a set with no slug), not click handlers (`nextPage()`/`prevPage()` were removed), so crawlers follow them and Back works; at either end the missing direction is a disabled `<span>`. The prev/next set name in that label always drops its leading release year (`stripYearFromSetName()` — e.g. "1991-92 Pinnacle" → "Pinnacle"), since the year picker above already shows the year and the shorter label fits a phone. It used to show the full name on desktop and the short one on phones, via a `.pagination-setname-full`/`.pagination-setname-short` pair of spans that a mobile breakpoint swapped between; that pair and its CSS were removed so one rendering path serves every width. The name goes through `escapeHtml()` before it is inserted. The NHL scores ticker and its game modal used to live here and moved to `ticker.js` — see below. Also the year picker's set shelf (`setShelfHtml()`, pure and run by the build too, plus `initSetShelfEarly()`/`initSetShelf()`/`positionSetShelf()` — see "The set shelf" below) and the Wax Pack modal (`openWaxPackModal()`, `renderWaxPackCarousel()`, `showWaxPack()` — see "Wax Pack modal" below). |
 | `ticker.js` | The NHL/PWHL scores ticker under the masthead (`initNhlTicker()` and its helpers — see "NHL scores ticker" below) and the game modal opened from it (`openNhlGameModal()` and its render helpers — see "NHL game modal" below). Moved verbatim out of `wax.js` so pages that have nothing else to do with card sets (Player Search, the essays) can show the ticker. Starts itself on `DOMContentLoaded`. |
 | `timeline.js` | `timeline.html` only: fetches `/timeline/timeline.md`, parses it (`parseTimelineMarkdown()`) and builds the flip cards (`renderTimeline()`, `buildTimelineCard()`). Entry point is `initTimeline()`. See "Junk Wax timeline" below. |
-| `browseBySet.js` | `browseBySet.html` and `checklists.html` (`initBrowseBySet("checklists")` picks the hub's column builder, link and empty message from `BROWSE_MODES`; see "Checklists hub"): fetches the live set list once from `getPublicCardSets` (`BROWSE_SETS_URL`), splits it into the two columns, groups by season and builds the Review/Checklist links (`initBrowseBySet()`; `browseReviewUrl()` builds a set's review URL for both the links and the `ItemList` JSON-LD from `setBrowseItemListJsonLd()`: its `/reviews/<slug>/` page when the set has a slug, else the old query-string form). Checklist links go to the set's checklist page, `/reviews/<slug>/checklist/` (since 2026-11-19; they used to open the modal). The column markup comes from `browseColumnHtml(sets)`, a pure function the build generator also runs (in a Node sandbox) to pre-render the columns into the page, so the two can't drift. See "Browse By Set" below. |
+| `browseBySet.js` | `browseBySet.html` and `checklists.html` (`initBrowseBySet("checklists")` picks the hub's column builder, link and empty message from `BROWSE_MODES`; see "Checklists hub"): on a built page (columns already in the HTML) it does nothing more (2026-12-19); otherwise it fetches the live set list once from `getPublicCardSets` (`BROWSE_SETS_URL`), splits it into the two columns, groups by season and builds the Review/Checklist links (`initBrowseBySet()`; `browseReviewUrl()` builds a set's review URL for both the links and the `ItemList` JSON-LD from `setBrowseItemListJsonLd()`, a DOM wrapper around the pure `browseItemListJsonLd(sets, urlFor)` the build also runs: its `/reviews/<slug>/` page when the set has a slug, else the old query-string form). Checklist links go to the set's checklist page, `/reviews/<slug>/checklist/` (since 2026-11-19; they used to open the modal). The column markup comes from `browseColumnHtml(sets)`, a pure function the build generator also runs (in a Node sandbox) to pre-render the columns into the page, so the two can't drift. See "Browse By Set" below. |
 | `waxMuseum.js` | `waxMuseum.html`, plus `waxReviews.html`, which loads it only for `buildWaxPackCard()` and `WAX_PACK_GET_URL` (the Wax Pack modal; only `waxMuseum.html` calls `initWaxMuseum()`). On the museum it fetches every pack once from `getWaxPacks`, sorts them (`sortWaxPacks()`: oldest year first, then one set at a time A to Z, then series order, then "Low" before "High" packs, then name) and renders the flip cards in batches of six as the visitor scrolls (`renderWaxMuseum()`, `buildWaxPackCard()`). Entry point is `initWaxMuseum()`. See "The Wax Museum" below. |
 | `mcfarlanesGarage.js` | `mcfarlanesGarage.html` only: fetches every figure once from `getSportspicks`, sorts them (`sortFigures()`: oldest year first, then series, then A to Z by last name) and renders the cards in batches of six as the visitor scrolls (`buildFigureCard()`), plus the full-size photo pop-up (`openFigureModal()`). Entry point is `initMcfarlanesGarage()`. See "McFarlane's Garage" below. |
 | `cmsWaxPack.js` | The three CMS wax pack pages (`newWaxPack.html`, `pickWaxPack.html`, `waxPackEdit.html`): the shared form, its fixed manufacturer/packaging/type dropdowns, the front/back image pickers (S3 `img/wax-packs/`), the review-link dropdown (from `getPublicCardSets`), and the save and delete calls, which send the Cognito token. See `CMS_GUIDE.md`. |
 | `helper.js` | Cross-page utilities: a generic `escapeHtml()` (moved here from `wax.js` 2026-08-24, shared with `playerSearch.js`), `stripHtmlTags()` (extracted from `estimateReadingTime()`'s own tag-stripping regex so the SEO helpers below can build plain-text descriptions/structured-data fields from the same raw HTML `postBody` without duplicating it), `truncateAtWord(text, max)` (cuts plain text at a word boundary and adds "..." only when it cut — shared by `wax.js`'s description fallback and the CMS SEO generators), `renderBreadcrumbs(pageName, label, url)` with `SITE_ORIGIN` (the visible breadcrumb nav plus its `BreadcrumbList` JSON-LD, built by the DOM-free `breadcrumbTrail()`, `breadcrumbHtml()` and `breadcrumbJsonLd()` that the build generator also runs), `estimateReadingTime()`, date formatting (`fixDate()`, `getMonthName()`), the generic sort comparator `getSortOrder(property, order)` (used for both blogs, by `time`, and card sets, by `stars` — consolidated from two identical functions on 2026-08-12), the dynamic top nav (`NAV_ITEMS`/`NAV_GROUPS`/`NAV_SELF`/`NAV_MAP`, the pure `navHtml()` and the thin `fetchNav()`; see "Navigation system"), `resolveBlogCat()` (the category for an old review URL that has `pageName` but no `blogCat`), the review-link upgrade (`loadReviewLinks()` fetches `/reviews/index.json`, the manifest each build writes, as soon as `helper.js` runs on any non-CMS page; `applyReviewLinks()` swaps the `href` of every link carrying `data-review-cat`/`data-review-year` or `data-review-setid` to its `/reviews/<slug>/` page, called after the nav, footer, breadcrumb, year picker and Player Search results render; `reviewLinkAttrs()` adds those attributes for a `NAV_ITEMS` entry with a `review` year; `compareSetsForDefault()` is the one rule for which set a bare-year link opens — highest `stars`, ties by `setName` — shared with `wax.js`'s sort; see "Linking to one specific set"), the "set-o-matic" year-picker builder (the pure `setPickerHtml()` plus the thin `renderSetPicker()` — renders as plain flex-wrap `<div>`s, not a table; see "Mobile / responsive design" below) and its `categoryRanges` data (hoisted to module scope 2026-08-24 so `getPageNameForYear(blogCat, year)` — used by `playerSearch.js` to build review links — can share it rather than duplicating the ranges a third time; since 2026-10-30 `tools/generateReviewPages/generate.mjs` also reads this literal straight out of the file, so keep it a plain object literal ending in `};` at the start of a line), the SEO/social meta pair `setPageMeta({title, description, image, url, type})` (creates or updates `<title>`, the meta description, `link[rel=canonical]`, and the Open Graph/Twitter Card tags in one call — now used only by `waxReviews.html`, whose values depend on data (it also served the archived `tech.html`); the static pages carry those tags in their HTML instead, see "SEO and social tags") and `setJsonLd(id, data)` (creates or replaces a `<script type="application/ld+json">` block by id, so a page can update its own structured data as new content loads without accumulating duplicate blocks — see `PUBLIC_PAGE_FLOWS.md` for how `waxReviews.html`/`lockout.html` and the blog pages each use both), `cmsAlert(message)` and `cmsConfirm(message)` (styled, Promise-based replacements for the native `alert()`/`confirm()`, used throughout the CMS — `cmsConfirm()` resolves a boolean and uses a red header instead of `cmsAlert()`'s blue, to flag the more serious/destructive action; see `CMS_GUIDE.md`'s "CMS alert / confirm modals" section; kept here rather than a dedicated file, per the site owner's preference for growing `helper.js` over adding a new `<script>` tag per feature), `withWrapSizes(html)` (writes `--wrap-w`/`--wrap-h` custom properties into the inline style of every `.img-wrap-sm`/`.img-wrap-md` image in a `postBody`, read from that style's own size, not the `width`/`height` attributes — see "Mobile / responsive design" below and `CMS_GUIDE.md`'s "Wrapped/middle images in review body content"; run by `buildCardSetMarkup()`, so the sizes are in the markup and a pre-rendered review is right from the first paint; it replaced the DOM-based `applyImgWrapSmSizing()` on 2026-11-19), the phone-copy helpers for CMS-processed card images (`phoneImageUrl(url)` gives an `img/cards/v2/` image's `-sm.webp` phone copy; `withPhoneSource()` wraps an `<img>` in a `<picture>` that serves it at 600px and below; `usePhoneFallback()`/`attachPhoneFallbacks()` drop back to the full image when a phone copy is missing — see "Card set markup is shared with the CMS preview" and `CMS_GUIDE.md`), `buildCardSetMarkup()` (the single source of truth for a card set review's HTML, shared by the live site's `displayCardSet()` and the CMS Preview dialog's `cardSetPreviewMarkup()` — added 2026-09-28 to end the drift between two hand-maintained copies; see "Card set markup is shared with the CMS preview" below), the one loading spinner every public page uses (`showSpinner(container)` — see "Loading spinner" below), hamburger menu toggle, cookie helper, the copyright-year footer line (`fetchCopyrightYear()`) and the public-page footer's link columns (`FOOTER_SECTIONS`, the pure `footerHtml()` and the thin `fetchFooterLinks()` — see "Site footer" below). The nav block and the footer block are each wrapped in `// nav-block:start`/`:end` and `// footer-block:start`/`:end` comments: the build generator runs exactly those slices (plus a few single functions it lifts by name) to pre-render the same markup, so keep the comments and keep those functions free of DOM access. The same goes for the `// worth-block:start`/`:end` slice: What's It Worth?'s markup (`worthPageHtml()`, `worthItemHtml()`, `worthPickerHtml()` and friends; see "What's It Worth?" below), which the build pre-renders and the CMS Money Wax previews reuse. |
-| `playerSearch.js` | `playerSearch.html` support code: submits a player-name search to `searchPlayerName`, renders results grouped by set (linked via `getPageNameForYear()` in `helper.js` where a matching `Cards` item exists, plain text otherwise; each link carries `data-review-setid` and `applyReviewLinks()` upgrades it to the set's `/reviews/<slug>/` page); also the type-ahead dropdown (`initPlayerSearchTypeahead()`/`loadPlayerNameIndex()`/`rankPlayerNameMatch()`) that suggests player names client-side from a once-fetched, cached name index, ranked by match quality and then by each player's card count. See "Player search" below. |
-| `cmsShell.js` | The cardStack CMS's left rail: the `CMS_RAIL` list (sections, their list pages and the page ids each owns) and `renderCmsShell(pageId)`, called from the load handler of every shell page to fill `#cmsRail`, mark the current section, make each headed section collapsible (remembered in localStorage, `cmsRailCollapsed`) and paint the rail counts (`cmsRailCounts`, kept an hour). It also wires the form-field "i" toggletips (`initCmsHints()`, loading the `interestfor` polyfill only where the browser lacks it). CMS-only, not minified. See `CMS_GUIDE.md`'s "The cardStack shell". |
+| `playerSearch.js` | `playerSearch.html` support code: searches the build's `reviews/player-cards.json` in the browser (`loadPlayerCards()`, `searchPlayerCards()`; since 2026-12-19), falling back to `searchPlayerName` when the file is missing, renders results grouped by set (linked via `getPageNameForYear()` in `helper.js` where a matching `Cards` item exists, plain text otherwise; each link carries `data-review-setid` and `applyReviewLinks()` upgrades it to the set's `/reviews/<slug>/` page); also the type-ahead dropdown (`initPlayerSearchTypeahead()`/`loadPlayerNameIndex()`/`rankPlayerNameMatch()`) that suggests player names client-side from a once-fetched, cached name index, ranked by match quality and then by each player's card count. See "Player search" below. |
+| `cmsShell.js` | The cardStack CMS's left rail: the `CMS_RAIL` list (sections, their list pages and the page ids each owns) and `renderCmsShell(pageId)`, called from the load handler of every shell page to fill `#cmsRail`, mark the current section, make each headed section collapsible (remembered in localStorage, `cmsRailCollapsed`) and paint the rail counts (`cmsRailCounts`, kept an hour). It also wires the form-field "i" toggletips (`initCmsHints()`, loading the `interestfor` polyfill only where the browser lacks it), and `initCmsFold(groupsId, expandId, collapseId)`, which gives a grouped list's Expand all / Collapse all pills the other pill groups' pressed cue (`aria-pressed`: ✓ and fill) when every group is open or every group is closed, kept in step by a MutationObserver on the groups' `open` attribute, since a re-render can replace them without firing `toggle`. CMS-only, not minified. See `CMS_GUIDE.md`'s "The cardStack shell". |
 | `cmsDashboard.js` | `cms/wlcms.html` (the Dashboard; its To Do list is `cmsTodo.js`): today's date, the Recently edited list (`loadRecentlyEdited()`, the 5 newest by `updatedAt` from four public GETs) and the Site health rows: `runDashboardCheck()`, `runAllHealthChecks()` (the `adminTools.js` checks one after another) and `reportCheckResult()`, which shows each check's result and remembers it in localStorage (`cmsHealthChecks`) for 7 days. See `CMS_GUIDE.md`'s "The Dashboard". |
 | `adminTools.js` | The Dashboard's Site health panel (`cms/wlcms.html`; formerly `cms/admin.html`): a growing set of self-service site-health checks (broken images, review-image alt text and size, review pages deployed, orphaned checklists), each its own function calling the site's existing read APIs directly; the orphaned-checklist check can also delete the ticked checklists through `saveChecklist`. Its `fetchAllCardSets()` (every live set, via `getCardSetsByYear`, shared by the two image checks) happens to share a name with a different function in `cmsCardSet.js` (the CMS pick list); the two files are never loaded on the same page, so they don't clash, but rename one before ever loading both. See `CMS_GUIDE.md`'s "Site health checks" section. |
 | `auth.js` | Cognito OAuth2 code exchange + token refresh, gates every `/cms` page. See `AUTH.md`. |
@@ -157,7 +157,7 @@ are open, which load the source map and show the real file and line.
 | `cmsFormUI.js` | Generic CMS form UI: `initTinyEditor` (TinyMCE init), `initPreviewEditor` (the inline editor behind the `setEdit.html` preview modal) plus the submit-button state helpers (`cmsButtonSubmit`, `cmsCreateButtonReset`, `changeMeBack`, `cmsUpdateButtonReset`, `changeMeBackUpdate`). Split out of the former `cms.js` — see `cmsBlog.js` row above. `fetchCopyrightYear()`, also formerly in `cms.js`, was dropped entirely during the split rather than migrated to any of these 4 files — it was a byte-identical duplicate of the copy already in `helper.js`, and every page that used the `cms.js` copy already loaded (or gained) `helper.js`. `initTinyEditor(selector, { cardImageBlocks })` gained an options param 2026-09-22 — true only on `createCardSet.html`/`setEdit.html`, it swaps TinyMCE's native image button/plugin for two custom ones (`registerCardImageBlockButtons()`) that insert the site's wrap/middle review images as atomic, non-editable blocks; `stripEditorOnlyMarkup()` removes that editor-only markup before any save. The wrap dialog inserts a fixed 150×150 inline size and offers a **Logo Type** dropdown (All-Star Logo → `img-wrap-sm`, Corporate Logo → `img-wrap-md`, the default) — it briefly auto-computed dimensions from the picked file's `naturalWidth`/`naturalHeight` instead, but that was dropped once wrap images settled on a standard size. See `CMS_GUIDE.md`'s "Wrapped/middle images in review body content". Also hosts the card-set SEO helpers: the **Generate** button functions for the keywords and URL slug (`generateSeoKeywords()`, `generateSeoSlug()`, built from the form's own values — see `CMS_GUIDE.md`) and the description (`generateSeoDescription()`, written by Claude — see `SEO_DESCRIPTION_GENERATOR.md`); there is no SEO title field, since the build sets the title, `seoSlugProblem(slug)` (the required-and-URL-safe check `createCardSet()` and `updateCardSet()` run before saving; the Lambdas repeat it), the length counters and textarea auto-sizing (`updateSeoCharCounts()`, `autosizeTextarea()`), and the middle-image helpers (`imageNaturalSize()`, `fillMiddleImageSizes()`, `middleImageAltDefault()`). Also defines `tinyEditorReady`, a promise resolved with the editor once `tinymce.init()` finishes: `populateCardSet()`/`populateBlogForm()` set the body through it, since the edit pages' record fetch can finish before the editor exists. |
 | `adminSMS.js` | Autobus SMS admin page logic: character/segment counter, GSM-7 vs Unicode encoding detection, broadcast send, bulk subscriber import, add-subscriber modal. See `CMS_GUIDE.md`. |
 | `checklistUpload.js` | `cms/uploadChecklist.html`: the three steps (pick a PDF, check the parsed rows, save), the check table with its "To check" flags (`flagRowsToCheck()`), the save summary ("Replaces the 264 cards in …"), `saveChecklist()`, the `?mode=edit` path that loads a stored group's rows for correcting (`initChecklistEdit()`), the `?set=&group=&type=` prefill the Checklists list links with, and the Set Name type-ahead. The type-ahead is deliberately its own copy of `playerSearch.js`'s pattern rather than a shared helper, so the live public Player Search page stays untouched — a known duplication, not an oversight. It differs in two ways: its index is in-memory only (the checklist groups plus two Cognito-authorized card set lists, not a public one worth persisting to `localStorage`), and it renders suggestions with `textContent` since set names contain apostrophes. See `CMS_GUIDE.md`'s "Checklists". |
-| `cmsChecklists.js` | `cms/checklists.html`, the CMS Checklists list: every set with a checklist (from `searchPlayerName?groups=1`, `fetchChecklistGroups()`), its groups as chips and its card total, a search and season filter, and per set an Edit row listing each group with Edit cards, Replace from PDF and Delete (`deleteChecklistGroup()`, a `saveChecklist` `confirmDelete` request). Also supplies `SAVE_CHECKLIST_URL` and `fetchChecklistGroups()` to `checklistUpload.js`, so it loads on the upload page too. See `CMS_GUIDE.md`'s "Checklists". |
+| `cmsChecklists.js` | `cms/checklists.html`, the CMS Checklists list: every set with a checklist (from `searchPlayerName?groups=1`, `fetchChecklistGroups()`), its groups as chips and its card total, a search, and per set an Edit row listing each group with Edit cards, Replace from PDF and Delete (`deleteChecklistGroup()`, a `saveChecklist` `confirmDelete` request). Also supplies `SAVE_CHECKLIST_URL` and `fetchChecklistGroups()` to `checklistUpload.js`, so it loads on the upload page too. See `CMS_GUIDE.md`'s "Checklists". |
 | `cmsMoneyWax.js` | The Money Wax pages (`pickMoneyWax.html`, `newMoneyWax.html`, `moneyWaxEdit.html`): the list grouped by set with search, season and "No image" filters, each set's intro dialog, the shared entry form with its "On the page" preview (drawn by the public page's own `worthItemHtml()`/`worthSetHtml()` from `helper.js`), "Save and add another", the image picker on `img/money-wax/`, and the save and delete calls, which send the Cognito token. See `CMS_GUIDE.md`'s "Money Wax (What's It Worth?)". |
 | `cmsTodo.js` | The Dashboard's To Do list: add, tick (a struck-through moment before it moves to Done), edit in place, delete with Undo, reorder by dragging the handle or Alt+Up/Down, clear done. The whole list is saved (debounced) through `saveCmsTodos`, and a stale save's 409 is shown with a Reload button. See `CMS_GUIDE.md`'s "The Dashboard". |
 | `cardSlotCalc.js` | `computeGridSpace()` — the Card-O-Matic slot/page calculator, used only by `cardChecker.html`. **No longer live** — `cardChecker.html` moved to `Old HTML Pages/` on 2026-08-15 (see "Public pages" above); this row previously said "Still live," which went stale when that move happened and wasn't updated here. |
@@ -255,7 +255,7 @@ changes content replaces its block rather than stacking copies):
 | `Product` with a `Review` and rating | each review on `waxReviews.html` | `cardSetJsonLd()`, written into each generated page by the build and again by `fetchPageTitle()` per set. The Product has a `brand` (the manufacturer) and, when the set has `keyRookies`, an `additionalProperty` `PropertyValue` named "Key Rookies"; the Review has `datePublished` (`now`), `dateModified` (`updatedAt`, else `now`), a `publisher` (Junk Wax Hockey) and an author with a `url`, the About page. |
 | `AboutPage` with a `Person` | `about.html` | Static. The reviews' author, so each Review's author `url` points at a page that describes the same person; matches the byline shown on the page. |
 | `BreadcrumbList` | `waxReviews.html`, `lockout.html`, checklist pages | `breadcrumbJsonLd()` (`helper.js`), from `renderBreadcrumbs()` in the browser and from the build in generated pages. |
-| `ItemList` | `browseBySet.html`, `checklists.html` | `setBrowseItemListJsonLd()`: one entry per set that has a review link (on the hub, a checklist page), in the order the page lists them. |
+| `ItemList` | `browseBySet.html`, `checklists.html` | Pre-rendered by the build (`browse-jsonld` markers, `browseItemListJsonLd()`); `setBrowseItemListJsonLd()` writes it only on an unbuilt page: one entry per set that has a review link (on the hub, a checklist page), in the order the page lists them. |
 | `Article` | `theJunkWaxYears.html`, `timeline.html` | Built from the page's own text. |
 
 **Breadcrumbs.** `waxReviews.html` and `lockout.html` have a
@@ -1090,7 +1090,11 @@ from `getChecklistBySetName` — see `LAMBDA_FUNCTIONS.md` and
   plain `data-set-name`. The filters and Download PDF start disabled;
   `initChecklistPage()` (`wax.js`) loads the cards they work from,
   redraws the identical list and enables them, and if that fetch fails
-  the static list stays. `checklistFilterAvailability()` decides which
+  the static list stays. The cards come from `cards.json` beside the
+  page (preloaded in its head, named in the H1's `data-cards`) through
+  `fetchChecklistItems()`, which falls back to `getChecklistBySetName`
+  if the file is missing (2026-12-19; see `REVIEW_PAGES.md`, "Data files
+  instead of Lambda calls"). `checklistFilterAvailability()` decides which
   filters show, both in the build and in `applyChecklistFilters()`.
   Printing prints only the panel (`body.checklist-page` print rules,
   mirroring the modal's). Browse By Set links here instead of opening
@@ -1098,7 +1102,10 @@ from `getChecklistBySetName` — see `LAMBDA_FUNCTIONS.md` and
 - **The modal**: one shared `#checklistModalOverlay` in `waxReviews.html`
   (not rebuilt per set) — `openChecklistModal()` sets its title, adds
   `body.checklist-modal-open`, shows the overlay, then fetches and
-  fills it in. `closeChecklistModal()` reverses all of that; the
+  fills it in. The fetch is `fetchChecklistItems()`: the set's
+  `cards.json` when the link points at its checklist page
+  (`checklistCardsUrl()`), else, or if that file is missing,
+  `getChecklistBySetName`. `closeChecklistModal()` reverses all of that; the
   backdrop-click-to-close handler routes through this same function
   rather than toggling the overlay directly, so the body class is
   always correctly removed. 75% width (max 1400px) on desktop, 92% on
@@ -1828,7 +1835,8 @@ keep the bare year URL. The sitemap lists exactly these canonical URLs
 
 **Who supplies the IDs.** The two places that build links to reviews
 both get `setID` from their backends: `browseBySet.js` from
-`getPublicCardSets` and `playerSearch.js` from `searchPlayerName`. Each
+`getPublicCardSets` and `playerSearch.js` from the build's
+`player-cards.json` (or `searchPlayerName` as its fallback). Each
 treats the ID as optional, so a page deploy and a Lambda deploy can
 happen in either order.
 
@@ -1905,8 +1913,9 @@ Lambda that returns only a few small fields: `setID`, `setName`,
 Review links (to the set's `/reviews/<slug>/` page), plus `stars`, `now`,
 `updatedAt` and the SEO and header-image fields for the review-page
 generator that every build runs (this page ignores those), cached for 30
-minutes. `initBrowseBySet()` fetches it
-once from `BROWSE_SETS_URL` and fails soft with a short message (no
+minutes. The build fetches it to pre-render the page; in the browser
+`initBrowseBySet()` fetches it only on an unbuilt page (see
+"Pre-rendered columns" below), once from `BROWSE_SETS_URL`, and fails soft with a short message (no
 sets live, endpoint down, or no URL configured) instead of an empty
 page.
 
@@ -1933,8 +1942,11 @@ through `escapeHtml()`. A set whose stored year disagrees with its name will sho
 under the wrong season heading now that the title no longer repeats the
 year, so keep them consistent in the CMS.
 
-**Structured data.** After rendering, `setBrowseItemListJsonLd()` writes
-an `ItemList` JSON-LD block: one entry per set that has a review link
+**Structured data.** An `ItemList` JSON-LD block, pre-rendered by the
+build between the head's `browse-jsonld` markers from the pure
+`browseItemListJsonLd(sets, urlFor)` (on an unbuilt page,
+`setBrowseItemListJsonLd()` writes it after rendering, with the same
+`jsonld-itemlist` id): one entry per set that has a review link
 (name and absolute URL), in the order the page shows them, so a crawler
 gets the same list in machine-readable form. It uses the same
 `browseReviewUrl()` as the visible Review links, so the two can't
@@ -1946,11 +1958,13 @@ disagree.
 `escapeHtml`, `getPageNameForYear` and `stripYearFromSetName` lifted from
 `helper.js`/`wax.js`) and writes the columns between the markers in the
 deployed copy, so the page's raw HTML links to every `/reviews/<slug>/`
-page, the main way a crawler finds them. In the browser,
-`initBrowseBySet()` still fetches and re-renders the same markup,
-silently: it shows the loading spinner only when the columns start
-empty (see "Loading spinner"). Its old "Loading the sets..." line sat
-above a list that was already complete.
+page, the main way a crawler finds them. Since 2026-12-19
+`initBrowseBySet()` sees the pre-rendered columns
+(`#browseColumns .browse-set-name`) and returns without fetching; until
+then it fetched `getPublicCardSets` and redrew the same markup. Card set
+saves and checklist uploads both start a build, so the built copy is
+current. Only an unbuilt page (a local checkout) fetches and draws, with
+the loading spinner (see "Loading spinner").
 
 ## Checklists hub (`checklists.html`)
 
@@ -1962,7 +1976,7 @@ that page's data, grouping, styling and build step.
 - **Layout:** the same two columns (Major Releases; McDs and Timmies) and season headings as All Sets. Each set is one link, its name without the year (`stripYearFromSetName()`), to its checklist page (`buildChecklistHubEntry()`, reusing `.browse-set` / `.browse-set-name`). No new CSS.
 - **Which sets:** those with `hasChecklist` and a slug (`browseChecklistUrl()`), the same rule as All Sets' Checklist link. A checklist with no cards still gets a link; its page exists but is `noindex`.
 - **Code:** `browseBySet.js`. `checklistColumnHtml(sets)` filters to those sets and calls `browseColumnHtml(sets, buildChecklistHubEntry)`; the per-set builder is a parameter. `initBrowseBySet("checklists")` takes the hub's column builder, link function and empty message from `BROWSE_MODES`, and the `ItemList` JSON-LD lists the checklist URLs.
-- **Build:** `checklists.html` uses the same `browse-major` / `browse-fastfood` markers, filled by `checklistColumnHtml()`, plus `nav` / `footer` markers (`data-nav-page="checklists"`). It is in the sitemap's static pages. See `REVIEW_PAGES.md`.
+- **Build:** `checklists.html` uses the same `browse-jsonld` / `browse-major` / `browse-fastfood` markers, filled by `checklistColumnHtml()`, plus `nav` / `footer` markers (`data-nav-page="checklists"`). It is in the sitemap's static pages. See `REVIEW_PAGES.md`.
 
 ## The Wax Museum (`waxMuseum.html`)
 
@@ -2182,25 +2196,41 @@ uploaded checklists, with a link to each set's review. Added
 2026-08-24, backed by `Lambdas/searchPlayerName/` (see
 `LAMBDA_FUNCTIONS.md`) and `scripts/playerSearch.js`.
 
+- **Data from the build** (2026-12-19): the page reads two files the
+  build writes, `reviews/player-names.json` (the type-ahead index) and
+  `reviews/player-cards.json` (every card of every checklist, reviewed
+  or not), instead of scanning the `Checklists` table through
+  `searchPlayerName`. A search now takes milliseconds instead of about
+  4.5 seconds. Each falls back to the Lambda when its file is missing
+  (a local checkout). A checklist for a set with no review appears only
+  after the next build. Format and build step: `REVIEW_PAGES.md`, "Data
+  files instead of Lambda calls".
 - **The form**: a single text input (`#playerSearchInput`, min 2
-  characters) submitted to `searchPlayerName?q=...`. An actual search
-  only ever runs on submit (Search click, or Enter with no suggestion
-  highlighted) - the Lambda's `Scan`-per-request design (see
-  `LAMBDA_FUNCTIONS.md`) makes firing it on every keystroke needlessly
-  expensive. See "Type-ahead" below for what *does* happen live, as you
-  type.
+  characters). A search only ever runs on submit (Search click, or
+  Enter with no suggestion highlighted). `loadPlayerCards()` fetches
+  `player-cards.json` once per page load (a shared promise, prefetched
+  at `priority: "low"` from the page's load handler), and
+  `searchPlayerCards()` matches the query case-insensitively against
+  each card's player name, grouped by set in the file's order (the
+  Lambda's). Without the file, the search goes to `searchPlayerName?q=`,
+  whose `Scan` per request (see `LAMBDA_FUNCTIONS.md`) is why it was
+  never fired per keystroke. See "Type-ahead" below for what *does*
+  happen live, as you type.
 - **Type-ahead** (added 2026-09-14): a dropdown
   (`#playerSearchSuggestions`) suggests matching player names as you
   type 2+ characters, without ever calling the expensive `q` mode per
   keystroke. `loadPlayerNameIndex()` fetches the full distinct-player-
   name list and each name's card count exactly once
-  (`searchPlayerName?namesOnly=1`, see `LAMBDA_FUNCTIONS.md`) - kicked
+  (`reviews/player-names.json`, the same shape as
+  `searchPlayerName?namesOnly=1`, which is its fallback; see
+  `LAMBDA_FUNCTIONS.md`) - kicked
   off on `window load` (not lazily on first keystroke, so it's usually
   already resolved by the time a visitor finishes typing) and cached
   both in-memory (a shared promise, so a prefetch and a keystroke racing
   each other never double-fetch) and in `localStorage`
-  (`playerNameIndexCache2`, 30min TTL, matching the endpoint's own
-  `Cache-Control`, so even a later page load skips the network call).
+  (`playerNameIndexCache3`, 30min TTL, so even a later page load skips
+  the network call; the key went from 2 to 3 when the source became the
+  build's file).
   `playerNameIndexFrom()` turns the response into the names plus a
   name-to-count map, counting every name as 0 if the response has no
   counts. Every keystroke after that filters the cached list
@@ -2220,9 +2250,9 @@ uploaded checklists, with a link to each set's review. Added
 - **In-progress feedback**: `runPlayerSearch()` clears the old results
   and shows the shared loading spinner (see "Loading spinner") for the
   duration of the fetch, hidden again in a `finally` so it clears on
-  success, an empty result, or an error alike. The `Scan`-per-request
-  Lambda above takes about 4 seconds, and the old static "Searching..."
-  text alone made it hard to tell whether anything was happening.
+  success, an empty result, or an error alike. With the build's file the
+  spinner barely shows; it matters for the Lambda fallback, which takes
+  about 4 seconds.
 - **Summary line**: "Found 41 *Gretzky* cards:" above the results, counting
   cards across every set (not sets), with "card" for one. The search term
   is in an `<em>` (escaped), per the style guide's `<em>`-not-`<i>` rule. The
@@ -2238,8 +2268,10 @@ uploaded checklists, with a link to each set's review. Added
   (i.e. a matching `Cards` item exists); otherwise it's plain text - see
   `DATA_MODEL.md`'s "setName ↔ Cards.setName 1:1 assumption" note for
   when/why that can happen.
-- **Building the link**: `searchPlayerName` returns `{ setName, year,
-  blogCat }`, not a ready-made URL - `pageName` (the third param
+- **Building the link**: each result is `{ setName, year, blogCat,
+  setID }` (from the file's `sets` list, or the Lambda), not a
+  ready-made URL; the file fills the last three only for a set with a
+  live review, so a draft set shows as unlinked - `pageName` (the third param
   `waxReviews.html` needs) is derived client-side via
   `getPageNameForYear(blogCat, year)` in `scripts/helper.js`, reusing
   the same `categoryRanges` data `renderSetPicker()` uses for the
@@ -2263,9 +2295,8 @@ uploaded checklists, with a link to each set's review. Added
 - **Links open the exact set**: each result's link appends `&setID=`
   when the search response carries one, so a hit on, say, 1991-92 Pro
   Set Platinum opens that set rather than the year's top-rated one.
-  `searchPlayerName` returns the `setID` from the same `Cards` query it
-  already makes for `year`/`blogCat`; a response without it (an older
-  deploy) still links to the year page. See "Linking to one specific
+  The build's file and the `searchPlayerName` fallback both carry the
+  `setID`; a result without it still links to the year page. See "Linking to one specific
   set".
 - **Masthead**: uses the same `waxReviews.html`/`lockout.html` masthead
   treatment (Bebas Neue) rather than About's image banner - see
