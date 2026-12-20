@@ -265,9 +265,12 @@ Since 2026-11-19 so are the category intro (`renderCardIntro()` then
 skips it too), the breadcrumbs, the review itself and both JSON-LD
 blocks: the build runs the same functions with each set's full record
 (`REVIEW_PAGES.md`, "The review, pre-rendered"), so a crawler that
-doesn't run JavaScript reads the whole review. `fetchCardSetsByYear()`
-still runs and redraws the identical review, adding the pagination and
-vote buttons; it shows no spinner there, and a failed or empty reply
+doesn't run JavaScript reads the whole review, and (since 2026-12-19)
+the Back/Next links and vote buttons, with counts as of the build.
+`fetchCardSetsByYear()` first marks this browser's own vote on those
+buttons (`applyVotedState()`, from `localStorage`), then still runs and
+redraws the identical review with the live vote counts; it shows no
+spinner there, and a failed or empty reply
 leaves the pre-rendered review in place. On an old query-string URL all
 of those blocks are empty in the HTML and the calls build them as
 described below.
@@ -410,7 +413,8 @@ everything else the visitor can see or navigate to on this page.
   copyright year is set independent of whether the card-set fetch
   ultimately succeeds or fails.
   `renderCardSetPage()` finishes with `renderPaginationControls()`,
-  which only renders anything when there's more than one set for that
+  which fills `#paginationControls` with `paginationHtml()` (the same
+  pure function the build pre-renders it with) and only renders anything when there's more than one set for that
   year (most years have exactly one; only 1989-90 onward have
   multiple, once card companies started releasing several sets per
   season). The previous and next links are real `<a href>` links to the

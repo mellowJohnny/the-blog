@@ -22,9 +22,10 @@ records how it got here.
   few global variables and, since 2026-11-19, the review itself filled in
   for one set: the set details, the review text, the images, the category
   intro, the breadcrumbs and both JSON-LD blocks are in the HTML (see
-  "The review, pre-rendered"). `wax.js` still fetches the set and redraws
-  the same markup, adding pagination and votes; the checklist modal and
-  the ticker stay browser-only.
+  "The review, pre-rendered"), and since 2026-12-19 so are the Back/Next
+  links and the vote buttons. `wax.js` still fetches the set and redraws
+  the same markup with the live vote counts; the checklist modal and the
+  ticker stay browser-only.
 - Each set with a checklist also gets its own page,
   `/reviews/<slug>/checklist/`, with the full list in the HTML (see
   "Checklist pages").
@@ -151,7 +152,8 @@ Nothing is written unless every live set passes:
   `nav-block`, `footer-block` and `worth-block` slices of `helper.js` and the
   `checklist-block` slice of `wax.js`, `yearPickerHtml`, `setPickerHtml`,
   `setShelfHtml`, `yearShelfHtml`,
-  `buildCardSetMarkup`, `cardSetJsonLd`, `cardIntroHtml` and friends, and
+  `buildCardSetMarkup`, `cardSetJsonLd`, `cardIntroHtml` and friends,
+  `reviewTailHtml` and `paginationHtml` in `wax.js`, and
   `browseColumnHtml`, `checklistColumnHtml`, `browseItemListJsonLd`,
   `browseReviewUrl` and `browseChecklistUrl` in `browseBySet.js`;
 - every checklist loaded (`CHECKLIST_API_URL`, read from `wax.js`): the
@@ -218,8 +220,9 @@ URLs.
 What a generated page does when opened: the head, globals, intro, year
 picker, breadcrumbs and review are already in the HTML; the same scripts
 run; `fetchCardSetsByYear` loads the year (no spinner, since the review
-is already showing) and redraws the set whose `setID` matches, with the
-pagination and vote buttons; `fetchPageTitle` writes the breadcrumbs and
+is already showing) and redraws the set whose `setID` matches, the
+pagination and vote buttons included (already in the HTML, now with live
+counts); `fetchPageTitle` writes the breadcrumbs and
 structured data again but leaves the build's title and tags alone (see
 "Titles"); on `window.load` the nav, footer
 and masthead render and the links are upgraded (below).
@@ -386,13 +389,24 @@ in the markup itself (`withWrapSizes()`, run by `buildCardSetMarkup()`),
 where it used to be set by script after the review rendered, so they are
 the right size from the first paint.
 
+**Back/Next and votes (2026-12-19).** The row under the review is in the
+HTML too: `reviewTailHtml()` and `paginationHtml()` from `wax.js` (pure,
+lifted into the sandbox like the rest) draw the Back/Next links among the
+year's live sets, in `compareSetsForDefault()` order (the browser's), and
+the vote buttons with each set's counts from its full record. Until then
+they appeared only after the API replied, about 0.2 s warm and 1.7 s
+cold, and the page grew when they did. The build can't know whether this
+browser has voted, so `applyVotedState()` disables and marks the buttons
+from `localStorage` on load.
+
 **In the browser.** `wax.js` still fetches the year and redraws the set:
-the redraw is identical (checked on all three test pages), happens in
-the same frame, and adds the pagination and vote buttons below, so
-votes and fresh content keep working. A pre-rendered page shows no
-loading spinner, and a failed or empty reply leaves the pre-rendered
-review in place instead of the error text. Layout shift measured 0 to
-0.001 on desktop.
+the redraw is identical apart from live vote counts (the review checked
+on all three test pages, the Back/Next and vote row byte for byte),
+happens in the same frame, and keeps fresh content and voting working.
+A pre-rendered page shows no loading spinner, and a failed or empty
+reply leaves the pre-rendered review in place instead of the error
+text. Layout shift measured 0 to 0.001 on desktop; with the row now
+built in, a slow or failed API changes nothing.
 
 Dates: `fixDate()` formats the byline in the build's time zone (UTC), so
 a review published late in the evening (Eastern) shows the next day in
@@ -674,11 +688,12 @@ Until 2026-11-19 the generated HTML held the metadata but not the
 review. Now the review, its details, images, breadcrumbs and structured
 data, and every checklist, are in the HTML, so crawlers that don't run
 JavaScript see the full text and a visitor sees the review without
-waiting for the API. What stays browser-only: the vote buttons and
-pagination, the checklist modal on a review page, the checklist page's
-filters and PDF export, and the ticker. The browser also redraws each
-review from the API after load, so an edit shows up there before the
-build that bakes it in has finished.
+waiting for the API, and so are the Back/Next links and vote buttons
+(with counts as of the build). What stays browser-only: casting a vote,
+this browser's own vote, the checklist modal on a review page, the
+checklist page's filters and PDF export, and the ticker. The browser also
+redraws each review from the API after load, so an edit and the live vote
+counts show up there before the build that bakes them in has finished.
 
 ### Compared with an enterprise headless-CMS static setup
 
@@ -790,6 +805,9 @@ and the minifier at 0.1 s), so the build minutes don't change.
 
 ## Change log
 
+- **2026-12-19** — Back/Next links and vote buttons pre-rendered into each
+  review (`reviewTailHtml()`, `paginationHtml()`), so nothing visible
+  waits on `getCardSetsByYear`. See "The review, pre-rendered".
 - **2026-12-19** — Data files instead of Lambda calls: checklist
   `cards.json` (checklist pages and the review pop-up), the All Sets and
   Checklists `ItemList` JSON-LD pre-rendered so those pages no longer
