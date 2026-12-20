@@ -7959,23 +7959,27 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
     opacity: 1;
   }
 
+  /* The photo facing away is hidden by an opacity step at 0.3s, when both are edge-on (ease-in-out is
+     symmetric): backface-visibility doesn't hide a photo here, so the back one showed mirrored. */
   .wax-pack-modal .wax-museum-flip {
     rotate: y 0deg;
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    transition: rotate 0.6s ease-in-out;
+    opacity: 1;
+    transition: rotate 0.6s ease-in-out, opacity 0s linear 0.3s;
   }
 
   .wax-pack-modal .wax-museum-back .wax-museum-flip {
     rotate: y -180deg;
+    opacity: 0;
   }
 
   .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-front .wax-museum-flip {
     rotate: y 180deg;
+    opacity: 0;
   }
 
   .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-back .wax-museum-flip {
     rotate: y 0deg;
+    opacity: 1;
   }
 }
 
