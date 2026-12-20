@@ -4822,7 +4822,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   margin-right: auto;
   border: 2px solid;
   border-color: var(--color-image-border);
-  border-radius: 2px;
+  border-radius: 8px;
   box-shadow: 5px 10px 18px #888888;
 }
 
