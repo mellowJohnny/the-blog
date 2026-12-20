@@ -63,6 +63,7 @@ function cardIntroHtml(pageName) {
 
     const urlToFetch = `https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev?year=${year}&blogCat=${blogCat}`;
     initSetShelfEarly();
+    if (REVIEW_PRERENDERED) applyVotedState();
 
     // On a generated page (REVIEW_PRERENDERED): no spinner over the review, and a failed or empty
     // reply leaves it showing. The redraw below is identical.
@@ -522,59 +523,69 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg, keyRookies
    function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,keyRookies,retailPrice,checklistHref,waxPack,waxPack2)
    {
 
-    // Voting - keyed by setName+year (Cards table's key). voteKey
-    // sanitizes that into a DOM/localStorage-safe id, since setName can
-    // contain spaces/apostrophes. Vote counts are undefined until cast.
-    const upCount = upvotes || 0;
-    const downCount = downvotes || 0;
-    const voteKey = `${setName}-${year}`.replace(/[^a-zA-Z0-9]+/g, "-");
+    // This browser's vote on the set ("up", "down" or undefined), from localStorage.
     const votedSets = JSON.parse(localStorage.getItem("votedSets") || "{}");
-    const existingVote = votedSets[voteKey]; // "up", "down", or undefined
+    const existingVote = votedSets[voteKeyFor(setName, year)];
 
-    // Reference to the div where everything goes
-    let cardBody = document.getElementById("cardSetDiv");
-
-    // Shared with the CMS preview modal - see buildCardSetMarkup()
-    // in helper.js. Everything below it here is live-site-only.
-    cardBody.innerHTML += buildCardSetMarkup({
+    // Shared with the CMS preview modal - see buildCardSetMarkup() in helper.js. The tail (pagination row,
+    // filled in by renderPaginationControls() right after, and votes) is live-site-only.
+    document.getElementById("cardSetDiv").innerHTML += buildCardSetMarkup({
         setName, year, mfg, size, subsets, stars, formats,
         headerImgUrl: `${headerImg}${headerImgName}`,
         footerImgUrl: `${footerImg}${footerImgName}`,
         author, date, postBody, hasChecklist, printRun, keyRookies, retailPrice, checklistHref, waxPack, waxPack2
-    }) + `
+    }) + reviewTailHtml(setName, year, upvotes, downvotes, existingVote, "");
+}
+
+// Votes are keyed by setName+year (the Cards table's key), made safe for DOM ids and localStorage keys.
+function voteKeyFor(setName, year) {
+  return `${setName}-${year}`.replace(/[^a-zA-Z0-9]+/g, "-");
+}
+
+// The thumbs up/down buttons. DOM-free: tools/generateReviewPages pre-renders them (existingVote undefined;
+// applyVotedState() marks this browser's vote). Counts are 0 until the set's first vote.
+function voteWidgetHtml(setName, year, upvotes, downvotes, existingVote) {
+  const voteKey = voteKeyFor(setName, year);
+  const button = (type, thumb, label, count) => `
+            <button
+              class="vote-btn vote-${type} ${existingVote === type ? "voted" : ""}"
+              data-set-name="${escapeHtml(setName)}"
+              data-year="${year}"
+              data-vote-type="${type}"
+              onclick="castVote(this)"
+              ${existingVote ? "disabled" : ""}>
+                <span class="vote-thumb" aria-hidden="true">${thumb}</span>
+                <span class="vote-label">${label}</span>
+                <span class="vote-count" id="${type}votes-${voteKey}">${count || 0}</span>
+            </button>`;
+  return `
+        <div class="vote-widget" id="vote-widget-${voteKey}">${button("up", "&#128077;", "Love this set!", upvotes)}${button("down", "&#128078;", "Not a fan...", downvotes)}
+        </div>`;
+}
+
+// Everything under a review: the pagination row (its Back/Next links, paginationHtml()) and the votes.
+// DOM-free: displayCardSet() and tools/generateReviewPages both write it, so the two can't drift.
+function reviewTailHtml(setName, year, upvotes, downvotes, existingVote, pagination) {
+  return `
         <br>
         <hr/>
-
-        <!-- Filled in by renderPaginationControls() (below), called right
-             after this whole set's HTML is inserted - see renderCardSetPage() -->
-        <div id="paginationControls" class="pagination-controls"></div>
-
-        <div class="vote-widget" id="vote-widget-${voteKey}">
-            <button
-              class="vote-btn vote-up ${existingVote === 'up' ? 'voted' : ''}"
-              data-set-name="${setName}"
-              data-year="${year}"
-              data-vote-type="up"
-              onclick="castVote(this)"
-              ${existingVote ? 'disabled' : ''}>
-                <span class="vote-thumb" aria-hidden="true">&#128077;</span>
-                <span class="vote-label">Love this set!</span>
-                <span class="vote-count" id="upvotes-${voteKey}">${upCount}</span>
-            </button>
-            <button
-              class="vote-btn vote-down ${existingVote === 'down' ? 'voted' : ''}"
-              data-set-name="${setName}"
-              data-year="${year}"
-              data-vote-type="down"
-              onclick="castVote(this)"
-              ${existingVote ? 'disabled' : ''}>
-                <span class="vote-thumb" aria-hidden="true">&#128078;</span>
-                <span class="vote-label">Not a fan...</span>
-                <span class="vote-count" id="downvotes-${voteKey}">${downCount}</span>
-            </button>
-        </div>
+        <div id="paginationControls" class="pagination-controls">${pagination}</div>
+        ${voteWidgetHtml(setName, year, upvotes, downvotes, existingVote)}
         <br><br>
     `;
+}
+
+// A pre-rendered review's vote buttons can't know this browser's vote: mark it from localStorage, as
+// displayCardSet() does when it draws them.
+function applyVotedState() {
+  const votedSets = JSON.parse(localStorage.getItem("votedSets") || "{}");
+  document.querySelectorAll("#cardSetDiv .vote-widget").forEach((widget) => {
+    const first = widget.querySelector(".vote-btn");
+    const vote = first && votedSets[voteKeyFor(first.dataset.setName, first.dataset.year)];
+    if (!vote) return;
+    widget.querySelectorAll(".vote-btn").forEach((btn) => { btn.disabled = true; });
+    widget.querySelector(`.vote-${vote}`)?.classList.add("voted");
+  });
 }
 
 /**
@@ -586,7 +597,7 @@ function castVote(btn) {
   const setName = btn.dataset.setName;
   const year = btn.dataset.year;
   const voteType = btn.dataset.voteType;
-  const voteKey = `${setName}-${year}`.replace(/[^a-zA-Z0-9]+/g, "-");
+  const voteKey = voteKeyFor(setName, year);
 
   const votedSets = JSON.parse(localStorage.getItem("votedSets") || "{}");
   if (votedSets[voteKey]) return; // already voted - buttons should already be disabled
@@ -1357,22 +1368,17 @@ function stripYearFromSetName(setName) {
 }
 
 function renderPaginationControls() {
-  const totalPages = Math.ceil(allCardSets.length / pageSize);
-  const controls = document.getElementById("paginationControls");
+  document.getElementById("paginationControls").innerHTML = paginationHtml(allCardSets, currentPage - 1, reviewHref);
+}
 
-  // Only years from 1989-90 onward have more than one set reviewed -
-  // don't show pagination at all when there's nothing to page through
-  if (totalPages <= 1) {
-    controls.innerHTML = "";
-    return;
-  }
+// The Back/Next row for the set at index in sets (one set per page), "" for a one-set year.
+// DOM-free: tools/generateReviewPages pre-renders it into each review with the same sets and order.
+function paginationHtml(sets, index, hrefFor) {
+  const totalPages = sets.length;
+  if (totalPages <= 1) return "";
 
-  const start = (currentPage - 1) * pageSize;
-  const end = start + pageSize - 1;
-
-  // Determine previous and next set names
-  const prevSet = allCardSets[start - 1];
-  const nextSet = allCardSets[end + 1];
+  const prevSet = sets[index - 1];
+  const nextSet = sets[index + 1];
 
   const prevLabel = prevSet
     ? `← Back To: ${escapeHtml(stripYearFromSetName(prevSet.setName))}`
@@ -1385,19 +1391,19 @@ function renderPaginationControls() {
   // Back works; they open at the year picker (#year-picker), not the page top. The end of
   // the list is plain text, not a link.
   const prevLink = prevSet ? `
-    <a href="${reviewHref(prevSet)}#year-picker" class="pagination-link">
+    <a href="${hrefFor(prevSet)}#year-picker" class="pagination-link">
       ${prevLabel}
     </a>
   ` : "";
 
   const nextLink = nextSet
-    ? `<a href="${reviewHref(nextSet)}#year-picker" class="pagination-link">${nextLabel}</a>`
+    ? `<a href="${hrefFor(nextSet)}#year-picker" class="pagination-link">${nextLabel}</a>`
     : `<span class="pagination-link disabled">${nextLabel}</span>`;
 
-  controls.innerHTML = `
+  return `
     ${prevLink}
 
-    <span class="pagination-page">Page ${currentPage} of ${totalPages}</span>
+    <span class="pagination-page">Page ${index + 1} of ${totalPages}</span>
 
     ${nextLink}
   `;

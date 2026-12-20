@@ -375,13 +375,17 @@ function loadBrowserFunctions(categoryRanges) {
     liftFunction(waxSource, "setShelfHtml", "scripts/wax.js"),
     liftFunction(waxSource, "cardSetJsonLd", "scripts/wax.js"),
     liftFunction(waxSource, "cardIntroHtml", "scripts/wax.js"),
+    liftFunction(waxSource, "voteKeyFor", "scripts/wax.js"),
+    liftFunction(waxSource, "voteWidgetHtml", "scripts/wax.js"),
+    liftFunction(waxSource, "reviewTailHtml", "scripts/wax.js"),
+    liftFunction(waxSource, "paginationHtml", "scripts/wax.js"),
     liftBlock(waxSource, "checklist-block", "scripts/wax.js"),
     fs.readFileSync(BROWSE_SCRIPT_PATH, "utf8")
   ].join("\n"), context);
   for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "yearPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
     "renderChecklistGroups", "checklistFilterAvailability", "worthPageHtml", "worthPickerHtml", "worthSeasons", "worthListedSets",
     "worthSeasonPath", "worthIsSetIntro", "browseSeasonLabel", "stripYearFromSetName",
-    "browseItemListJsonLd", "browseReviewUrl", "browseChecklistUrl"]) {
+    "browseItemListJsonLd", "browseReviewUrl", "browseChecklistUrl", "reviewTailHtml", "paginationHtml"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
   return context;
@@ -564,9 +568,10 @@ const checklistCardsPath = (set) => `${checklistPath(set)}cards.json`;
 
 // What wax.js draws: the category intro (renderCardIntro()), the review (displayCardSet()'s buildCardSetMarkup()
 // call), the breadcrumbs (renderBreadcrumbs()) and both JSON-LD blocks (fetchPageTitle()), from the same
-// functions and fields. Without the set's full record (fetchFullSets()), no review or Product JSON-LD. The title:
-// the CMS SEO Title when filled, else reviewPageTitle() (helper.js) from the set's checklist (fetchChecklists()).
-function prerenderReview(browser, set, record, pageName, linkFor, checklistItems = []) {
+// functions and fields, plus reviewTailHtml() (Back/Next among yearSets, in page order, and the votes). Without the
+// set's full record (fetchFullSets()), no review or Product JSON-LD. The title: the CMS SEO Title when filled, else
+// reviewPageTitle() (helper.js) from the set's checklist (fetchChecklists()).
+function prerenderReview(browser, set, record, pageName, linkFor, yearSets, checklistItems = []) {
   const title = (set.seoPageTitle || "").trim() || browser.reviewPageTitle(set.setName, {
     hasChecklist: checklistItems.length > 0,
     hasRookies: browser.checklistFilterAvailability(checklistItems).rookies
@@ -591,7 +596,8 @@ function prerenderReview(browser, set, record, pageName, linkFor, checklistItems
       checklistHref: checklistPath(set),
       waxPack: record.waxPack,
       waxPack2: record.waxPack2
-    });
+    }) + browser.reviewTailHtml(record.setName, record.year, record.upvotes, record.downvotes, undefined,
+      browser.paginationHtml(yearSets, yearSets.indexOf(set), (s) => `/reviews/${s.seoURLSlug}/`));
   }
   return { title, body, crumbs: browser.breadcrumbHtml(trail), jsonLd, intro: browser.cardIntroHtml(pageName) };
 }
@@ -781,7 +787,7 @@ try {
     const record = records.get(set.setID);
     if (record) prerendered++;
     else if (!warnings.some((w) => w.startsWith(`${set.year} ${set.blogCat}:`))) warnings.push(`"${set.setName}": review text not pre-rendered (not in its year's reply)`);
-    const review = prerenderReview(browser, set, record, pageName, navLinkFor, checklists.get(set.setID));
+    const review = prerenderReview(browser, set, record, pageName, navLinkFor, yearSets, checklists.get(set.setID));
     return { set, html: buildPage(template, set, categoryRanges, warnings, pickerBlock, navHtml(pageName, undefined, navLinkFor), footerMarkup, review) };
   });
   // lockout.html stands in for the one redirected season, so its picker is that season's, with final links.
