@@ -7921,14 +7921,22 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   min-height: 0;
 }
 
-/* In the pop-up only the pack turns over: the card stays put and the faces swap at 0.3s, when both photos
-   are edge-on (ease-in-out is symmetric). Opacity, not visibility, so the new side's button takes focus. */
+/* In the pop-up only the pack turns over: the card (its white box moves from the faces to the card) stays put,
+   both faces show through each other, each photo hides its own back, and the text cross-fades. */
 @media (prefers-reduced-motion: no-preference) {
+  .wax-pack-modal .wax-museum-card {
+    border-radius: 8px;
+    background: var(--color-white);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
   .wax-pack-modal .wax-museum-card .wax-museum-face,
   .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-face {
     transform: none;
     perspective: 1400px;
-    transition: opacity 0s linear 0.3s;
+    background: none;
+    box-shadow: none;
+    transition: none;
   }
 
   /* Mid-turn the pack's near edge grows with the perspective; the band stays over it. */
@@ -7937,12 +7945,17 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
     z-index: 1;
   }
 
-  .wax-pack-modal .wax-museum-card .wax-museum-back,
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-front {
+  .wax-pack-modal .wax-museum-face > .wax-museum-caption {
+    opacity: 1;
+    transition: opacity 0.6s ease-in-out;
+  }
+
+  .wax-pack-modal .wax-museum-card .wax-museum-back > .wax-museum-caption,
+  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-front > .wax-museum-caption {
     opacity: 0;
   }
 
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-back {
+  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-back > .wax-museum-caption {
     opacity: 1;
   }
 
