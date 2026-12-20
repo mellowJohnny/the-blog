@@ -15,7 +15,7 @@ const CMS_IMAGE_FOLDERS = [
     note: "Cropped to the pack and saved as a 900 x 1200 WebP on white." },
   { key: "figures", label: "Figures", dir: "img/sportspicks/", process: (file) => processSportspickImage(file),
     note: "Cropped to the figure and saved as a 900 x 1200 WebP, background kept transparent." },
-  { key: "moneyWax", label: "Money Wax", dir: "img/money-wax/", process: (file) => processWaxPackImage(file),
+  { key: "moneyWax", label: "Money Wax", dir: "img/money-wax/", process: (file) => processMoneyWaxImage(file),
     note: "Cropped and saved as a 900 x 1200 WebP on white." },
   { key: "blog", label: "Core Content", dir: "img/blog/", process: null, note: "Uploaded exactly as chosen." }
 ];

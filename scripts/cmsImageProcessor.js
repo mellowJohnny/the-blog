@@ -8,6 +8,7 @@ const CMS_IMG_ANALYSIS_SIDE = 1200;
 const CMS_IMG_MAX_BYTES = 250 * 1024;
 const WAX_PACK_IMG_DIFF = 45;
 const WAX_PACK_IMG_MIN_BACKDROP = 150; // an underexposed white backdrop reads about 175-215, so 200 left it grey
+const MONEY_WAX_IMG_ITEM_STRENGTH = 0.35; // share of the backdrop's brightening a Money Wax item gets
 const SPORTSPICK_IMG_MIN_ALPHA = 16;
 
 // Card set images, saved at twice the width they're shown at on a desktop review (sharp on Retina screens).
@@ -36,6 +37,17 @@ async function processWaxPackImage(file) {
   whitenWaxPackBackdrop(ctx, found.backdrop);
   const blob = await encodeCmsWebp(canvas);
   return await cmsProcessedImage(blob, file.name, "pack", found.warning);
+}
+
+/** A Money Wax item, cropped like a wax pack; the backdrop still goes white but the item gets only a light lift. */
+async function processMoneyWaxImage(file) {
+  const bitmap = await decodeCmsImage(file);
+  const found = findWaxPackBounds(bitmap);
+  const { canvas, ctx } = drawCmsImageCentred(bitmap, found.crop, "#fff");
+
+  whitenWaxPackBackdrop(ctx, found.backdrop, MONEY_WAX_IMG_ITEM_STRENGTH);
+  const blob = await encodeCmsWebp(canvas);
+  return await cmsProcessedImage(blob, file.name, "item", found.warning);
 }
 
 /** Finds the pack's bounding box (full-size pixels) by how far each pixel is from the backdrop colour at the photo's edge. */
@@ -84,8 +96,9 @@ function waxPackBackdropColour(data, aw, ah) {
   return samples.map((list) => list.sort((a, b) => a - b)[list.length >> 1]);
 }
 
-/** Scales each channel so the backdrop becomes 255 (undoes a grey camera cast), then snaps near-white to pure white. */
-function whitenWaxPackBackdrop(ctx, backdrop) {
+/** Scales each channel so the backdrop becomes 255 (undoes a grey camera cast), then snaps near-white to pure white.
+ *  itemStrength below 1 gives pixels unlike the backdrop only that share of the boost, and no snap (Money Wax). */
+function whitenWaxPackBackdrop(ctx, backdrop, itemStrength = 1) {
   // A backdrop that isn't close to white (marble, say) is left alone: boosting it would tint the whole image.
   if (Math.min(...backdrop) < WAX_PACK_IMG_MIN_BACKDROP) return;
 
@@ -94,10 +107,17 @@ function whitenWaxPackBackdrop(ctx, backdrop) {
   const gain = backdrop.map((v) => 255 / v);
 
   for (let i = 0; i < px.length; i += 4) {
-    const r = Math.min(255, px[i] * gain[0]);
-    const g = Math.min(255, px[i + 1] * gain[1]);
-    const b = Math.min(255, px[i + 2] * gain[2]);
-    const white = r > 242 && g > 242 && b > 242;
+    // backdropness: 1 within WAX_PACK_IMG_DIFF of the backdrop colour, 0 beyond twice that, a smooth blend between.
+    let backdropness = 1;
+    if (itemStrength < 1) {
+      const dist = Math.hypot(px[i] - backdrop[0], px[i + 1] - backdrop[1], px[i + 2] - backdrop[2]);
+      backdropness = Math.min(1, Math.max(0, 2 - dist / WAX_PACK_IMG_DIFF));
+    }
+    const share = itemStrength + (1 - itemStrength) * backdropness;
+    const r = Math.min(255, px[i] * (1 + (gain[0] - 1) * share));
+    const g = Math.min(255, px[i + 1] * (1 + (gain[1] - 1) * share));
+    const b = Math.min(255, px[i + 2] * (1 + (gain[2] - 1) * share));
+    const white = backdropness === 1 && r > 242 && g > 242 && b > 242;
     px[i] = white ? 255 : r;
     px[i + 1] = white ? 255 : g;
     px[i + 2] = white ? 255 : b;
