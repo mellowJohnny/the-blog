@@ -826,22 +826,18 @@ function openWaxPackModal(link) {
     return;
   }
 
-  const years = [...new Set(keys.map((key) => key.year))];
-  Promise.allSettled(years.map((year) => fetch(`${WAX_PACK_GET_URL}?year=${year}`) // waxMuseum.js
-    .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))))
-    .then((results) => {
+  fetchWaxPacks() // waxMuseum.js: every pack, from the build's file or the API
+    .then((all) => keys.map((key) => all.find((item) => String(item.year) === key.year && item.packKey === key.packKey)))
+    .then((found) => {
       hideSpinner();
-      const byYear = {};
-      results.forEach((result, i) => {
-        if (result.status === "fulfilled" && Array.isArray(result.value)) byYear[years[i]] = result.value;
-        else console.log("Wax pack fetch failed:", result.reason);
-      });
-      const packs = keys.map((key) => (byYear[key.year] || []).find((item) => item.packKey === key.packKey)).filter(Boolean);
+      const packs = found.filter(Boolean);
       body.innerHTML = "";
       if (packs.length) renderWaxPackCarousel(dialog, body, packs);
-      else body.innerHTML = Object.keys(byYear).length
-        ? "<p class=\"wax-pack-modal-message\">This wax pack couldn't be found.</p>"
-        : "<p class=\"wax-pack-modal-message\">Couldn't load the wax pack right now - please try again.</p>";
+      else body.innerHTML = "<p class=\"wax-pack-modal-message\">This wax pack couldn't be found.</p>";
+    }, (error) => {
+      hideSpinner();
+      console.log("Wax pack fetch failed:", error);
+      body.innerHTML = "<p class=\"wax-pack-modal-message\">Couldn't load the wax pack right now - please try again.</p>";
     });
 }
 

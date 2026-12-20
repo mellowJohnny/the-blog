@@ -4,9 +4,23 @@
  */
 
 // Same values as in cmsWaxPack.js (the CMS script can't load on a public page).
-// waxMuseum.html preloads this exact URL so the request starts with the HTML; keep the two identical.
 const WAX_PACK_GET_URL = "https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod"; // getWaxPacks API
 const WAX_PACK_IMAGE_BASE = "https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/wax-packs/";
+// Every pack, written by the build (tools/generateReviewPages); waxMuseum.html preloads this exact URL.
+const WAX_PACKS_DATA_URL = "/reviews/wax-packs.json";
+
+let waxPacksPromise = null;
+
+// Every wax pack, fetched once per page load: the build's file, else (a local copy, or no file) the API.
+function fetchWaxPacks() {
+  const fromApi = () => fetch(WAX_PACK_GET_URL)
+    .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))));
+  waxPacksPromise ||= fetch(WAX_PACKS_DATA_URL)
+    .then((response) => (response.ok ? response.json() : null))
+    .then((packs) => (Array.isArray(packs) ? packs : fromApi()), fromApi)
+    .catch((error) => { waxPacksPromise = null; throw error; });
+  return waxPacksPromise;
+}
 
 function waxMuseumEl(tag, className, text) {
   const el = document.createElement(tag);
@@ -173,9 +187,7 @@ async function initWaxMuseum() {
   const status = document.getElementById("waxMuseumStatus");
   const hideSpinner = showSpinner(); // helper.js
   try {
-    const response = await fetch(WAX_PACK_GET_URL);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const packs = await response.json();
+    const packs = await fetchWaxPacks();
     if (!Array.isArray(packs) || !packs.length) {
       status.textContent = "No wax packs yet.";
       return;

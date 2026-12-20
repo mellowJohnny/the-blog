@@ -7,9 +7,9 @@
 // static site is generated from. Triggered by the Cards table's DynamoDB
 // Stream (new and old images); each build runs tools/generateReviewPages,
 // which rewrites the /reviews/<slug>/ pages, the link manifest and the
-// sitemap from the live sets. The MoneyWax table's stream also triggers it,
-// since whatsItWorth.html is pre-rendered from that table. The stream's batching window collapses a burst
-// of saves into one invocation, and so one build.
+// sitemap from the live sets. The MoneyWax and WaxPacks tables' streams also
+// trigger it, since whatsItWorth.html and reviews/wax-packs.json are built from
+// them. The stream's batching window collapses a burst of saves into one invocation, and so one build.
 //
 // Not API-Gateway-backed and called by no frontend code. Setup steps and the
 // IAM permissions it needs (stream read plus amplify:StartJob): LAMBDA_FUNCTIONS.md.
@@ -23,7 +23,7 @@ const BRANCH_NAME = "main";
 
 // Fields that reach the generated pages, manifest or sitemap: the review itself is pre-rendered,
 // and checklistUpdatedAt (set by saveChecklist on every checklist save or delete) rebuilds the
-// set's checklist page. Vote counts are absent: the page's own JS renders those live.
+// set's checklist page. Vote counts are absent: pages show them as of the last build and refresh them live.
 const STATIC_OUTPUT_FIELDS = [
   "blogStatus", "setName", "year", "blogCat", "setID", "stars",
   "seoURLSlug", "seoPageTitle", "seoMetaDesc", "seoTags",
@@ -36,14 +36,16 @@ const STATIC_OUTPUT_FIELDS = [
 const isLive = (image) => image?.blogStatus?.S === "OK";
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// The MoneyWax table's stream also points here: whatsItWorth.html is pre-rendered from every item.
-const isMoneyWaxRecord = (record) => /:table\/MoneyWax\/stream\//.test(record.eventSourceARN || "");
+// Other tables whose streams point here, every item of which the build reads, with their job reasons.
+const WHOLE_TABLES = { MoneyWax: "Money Wax list change", WaxPacks: "Wax pack change" };
+const wholeTableOf = (record) => Object.keys(WHOLE_TABLES)
+  .find((table) => (record.eventSourceARN || "").includes(`:table/${table}/stream/`));
 
 // Stream images keep DynamoDB's typed shape ({ S: "..." }), which is
 // enough to compare values without unmarshalling.
 export function changesStaticOutput(record) {
   const { eventName, dynamodb = {} } = record;
-  if (isMoneyWaxRecord(record)) {
+  if (wholeTableOf(record)) {
     return ["INSERT", "REMOVE"].includes(eventName) || !sameValue({ ...dynamodb.OldImage, updatedAt: null }, { ...dynamodb.NewImage, updatedAt: null });
   }
   const { OldImage, NewImage } = dynamodb;
@@ -61,9 +63,10 @@ export const handler = async (event) => {
     return { started: false };
   }
 
-  const names = [...new Set(changed.filter((r) => !isMoneyWaxRecord(r))
+  const names = [...new Set(changed.filter((r) => !wholeTableOf(r))
     .map((r) => (r.dynamodb.NewImage || r.dynamodb.OldImage)?.setName?.S).filter(Boolean))];
-  const reasons = [names.length && `Card set change: ${names.join(", ")}`, changed.some(isMoneyWaxRecord) && "Money Wax list change"];
+  const tables = [...new Set(changed.map(wholeTableOf).filter(Boolean))];
+  const reasons = [names.length && `Card set change: ${names.join(", ")}`, ...tables.map((table) => WHOLE_TABLES[table])];
   const jobReason = (reasons.filter(Boolean).join("; ") || "Card set change").slice(0, 255);
 
   // A failure throws, so the stream retries the batch; rebuilding is idempotent.

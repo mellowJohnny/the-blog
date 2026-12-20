@@ -244,21 +244,34 @@ function buildPlayerSearchData(checklists, liveSets) {
   return { names: { playerNames, playerCounts }, cards: { sets: entries, cards } };
 }
 
-// The Wax Museum's phone LCP is its first pack's front image, which the page only names after fetching the
-// pack list. This writes a preload for it into waxMuseum.html, using the page's own sort and URL from
-// scripts/waxMuseum.js. Optional: any failure leaves the marker empty with a warning, never fails the build.
-async function waxLcpPreload(page, warnings) {
+// Every wax pack (getWaxPacks), written as reviews/wax-packs.json for The Wax Museum and the review's Wax
+// Pack pop-up (both fall back to the API without it), with waxMuseum.js's own sort and URLs. Optional: a
+// failure means no file and no LCP preload, with a warning; it never fails the build.
+async function loadWaxMuseum(warnings) {
+  const context = {};
+  vm.createContext(context);
+  const museum = vm.runInContext(`${fs.readFileSync(WAX_MUSEUM_SCRIPT_PATH, "utf8")}
+    ;({ sortWaxPacks, WAX_PACK_IMAGE_BASE, WAX_PACK_GET_URL, WAX_PACKS_DATA_URL })`, context);
   try {
-    const context = {};
-    vm.createContext(context);
-    const museum = vm.runInContext(`${fs.readFileSync(WAX_MUSEUM_SCRIPT_PATH, "utf8")}
-      ;({ sortWaxPacks, WAX_PACK_IMAGE_BASE, WAX_PACK_GET_URL })`, context);
+    const packs = await withRetries(() => getJson(museum.WAX_PACK_GET_URL));
+    if (!Array.isArray(packs)) throw new Error("getWaxPacks reply is not a list");
+    return { museum, packs };
+  } catch (err) {
+    warnings.push(`Wax pack list not loaded (no wax-packs.json, no LCP preload): ${err.message}`);
+    return { museum, packs: null };
+  }
+}
+
+// The Wax Museum's phone LCP is its first pack's front image, which the page only names after fetching the
+// pack list. This writes a preload for it into waxMuseum.html. Optional, like the list it comes from.
+function waxLcpPreload(page, { museum, packs }, warnings) {
+  try {
     const fetchPreload = page.match(/<link rel="preload" as="fetch" crossorigin href="([^"]+)">/);
-    if (!fetchPreload || fetchPreload[1] !== museum.WAX_PACK_GET_URL) {
-      warnings.push("waxMuseum.html's pack-list preload doesn't match WAX_PACK_GET_URL in scripts/waxMuseum.js");
+    if (!fetchPreload || fetchPreload[1] !== museum.WAX_PACKS_DATA_URL) {
+      warnings.push("waxMuseum.html's pack-list preload doesn't match WAX_PACKS_DATA_URL in scripts/waxMuseum.js");
     }
-    const packs = await getJson(museum.WAX_PACK_GET_URL);
-    const first = Array.isArray(packs) ? museum.sortWaxPacks(packs)[0] : null;
+    if (!packs) return "";
+    const first = museum.sortWaxPacks(packs)[0];
     if (!first || !first.frontImg) throw new Error("no first pack with a front image");
     const href = museum.WAX_PACK_IMAGE_BASE + encodeURIComponent(first.frontImg);
     return `<link rel="preload" as="image" href="${escapeAttr(href)}" fetchpriority="high">`;
@@ -773,6 +786,7 @@ try {
   const checklists = await fetchChecklists(sets);
   const playerSearch = buildPlayerSearchData(await fetchAllChecklists(sets, checklists), liveSets);
   const moneyWax = await fetchMoneyWax();
+  const waxMuseum = await loadWaxMuseum(warnings);
   let prerendered = 0;
   const pages = sets.map((set) => {
     const pageName = pageNameFor(set, categoryRanges);
@@ -810,7 +824,7 @@ try {
     let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml, itemList)
       : file === WORTH_PAGE_FILE ? buildWorthPage(file, sets, moneyWax, browser, warnings)
       : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
-    if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", await waxLcpPreload(source, warnings), file, true);
+    if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", waxLcpPreload(source, waxMuseum, warnings), file, true);
     if (file === "lockout.html") source = replaceBetween(source, "year-picker", lockoutPickerBlock(), file, true);
     const match = source.match(/id="global-nav"[^>]*data-nav-page="([^"]+)"/);
     if (!match) throw new Error(`${file} needs data-nav-page on #global-nav`);
@@ -832,6 +846,7 @@ try {
   writeIfChanged(path.join(REVIEWS_DIR, "index.json"), buildManifest(sets));
   writeIfChanged(path.join(REVIEWS_DIR, "player-names.json"), JSON.stringify(playerSearch.names) + "\n");
   writeIfChanged(path.join(REVIEWS_DIR, "player-cards.json"), JSON.stringify(playerSearch.cards) + "\n");
+  if (waxMuseum.packs) writeIfChanged(path.join(REVIEWS_DIR, "wax-packs.json"), JSON.stringify(waxMuseum.packs) + "\n");
   writeIfChanged(path.join(REPO_ROOT, "sitemap.xml"), buildSitemapXml(urls));
   for (const { file, html } of navPages) writeIfChanged(file, html);
   for (const { file, html } of worthPages) writeIfChanged(file, html);

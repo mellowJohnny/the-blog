@@ -36,8 +36,8 @@
     <meta name="twitter:image" content="https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/blog/waxPacks_Home.webp">
 
     <!-- Start the pack list request with the HTML, not after the scripts: the first pack image is the
-         page's LCP and waits on it. Must match WAX_PACK_GET_URL in waxMuseum.js exactly. -->
-    <link rel="preload" as="fetch" crossorigin href="https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod">
+         page's LCP and waits on it. The build writes this file; must match WAX_PACKS_DATA_URL in waxMuseum.js. -->
+    <link rel="preload" as="fetch" crossorigin href="/reviews/wax-packs.json">
     <link rel="preconnect" href="https://s3.us-east-2.amazonaws.com">
     <!-- The build fills this with a preload of the first pack's front image (the phone LCP); see tools/generateReviewPages -->
     <!-- wax-lcp:start --><!-- wax-lcp:end -->
