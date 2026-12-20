@@ -62,6 +62,7 @@ function cardIntroHtml(pageName) {
  function fetchCardSetsByYear(year, sortOrder, blogCat, setID) {
 
     const urlToFetch = `https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev?year=${year}&blogCat=${blogCat}`;
+    initSetShelfEarly();
 
     // On a generated page (REVIEW_PRERENDERED): no spinner over the review, and a failed or empty
     // reply leaves it showing. The redraw below is identical.
@@ -207,10 +208,36 @@ function shelfCellKey(cell) {
   return cell.dataset.year || cell.dataset.decade;
 }
 
+// The page's year and category: from its set once the data is back, else from the page's own params,
+// so the shelf works before the set-data API replies (a Lambda cold start can take ~2s).
+function shelfHere() {
+  return allCardSets[0] || { year: Number(year), blogCat: resolveBlogCat(blogCat, pageName) };
+}
+
+// Wires the shelf as soon as the picker is drawn, from the page params and the review manifest; the set
+// data redraws it (identically on a generated page) when it lands. Called by fetchCardSetsByYear().
+function initSetShelfEarly() {
+  const shelf = document.getElementById("set-shelf");
+  if (!shelf || setShelfReady) return;
+  const decade = document.querySelector("#set-picker [data-decade][aria-current]");
+  currentShelfSetID = setID || null;
+  shelfSetsForYear(shelfHere().year).then((sets) => {
+    if (allCardSets.length) return; // the set data beat the manifest and drew the real shelf
+    if (!currentShelfSetID && sets[0]) currentShelfSetID = sets[0].setID;
+    if (!decade && !shelf.querySelector(".set-shelf-list")) {
+      shelf.innerHTML = setShelfHtml(sets, currentShelfSetID, reviewHref);
+      positionSetShelf();
+    }
+  });
+  if (decade) showCurrentDecade(decade);
+  initSetShelf();
+  positionSetShelf();
+}
+
 // The shelf for a picker cell: a decade's seasons (links upgraded by applyReviewLinks()), or a year's sets.
 async function shelfHtmlForCell(cell) {
-  const here = allCardSets[0];
-  if (!here) return "";
+  const here = shelfHere();
+  if (!here.blogCat) return "";
   if (cell.dataset.decade) {
     return yearShelfHtml(Number(cell.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year));
   }
@@ -219,9 +246,9 @@ async function shelfHtmlForCell(cell) {
 
 // A year's sets for the shelf, in page order: this page's own list for its year, else the review manifest.
 async function shelfSetsForYear(year) {
-  const here = allCardSets[0];
-  if (!here) return [];
-  if (String(here.year) === String(year)) return allCardSets;
+  const here = shelfHere();
+  if (!here.blogCat) return [];
+  if (allCardSets.length && String(here.year) === String(year)) return allCardSets;
   const sets = await loadReviewLinks(); // helper.js
   return sets.filter((s) => s.blogCat === here.blogCat && String(s.year) === String(year)).sort(compareSetsForDefault);
 }
@@ -269,7 +296,7 @@ async function openSetShelf(cell) {
 
 // The page's own decade of seasons in the shelf, marked as its open cell so hovering that decade is a no-op.
 function showCurrentDecade(decade) {
-  const here = allCardSets[0], shelf = document.getElementById("set-shelf");
+  const here = shelfHere(), shelf = document.getElementById("set-shelf");
   shelf.innerHTML = yearShelfHtml(Number(decade.dataset.decade), here.year, here.blogCat, getPageNameForYear(here.blogCat, here.year));
   shelf.dataset.cell = decade.dataset.decade;
   applyReviewLinks(); // helper.js
@@ -327,7 +354,7 @@ function initSetShelf() {
   const seasonCell = (event) => event.target.closest && shelf.contains(event.target) && event.target.closest("[data-year]");
   if (!matchMedia("(hover: hover)").matches) {
     loadReviewLinks().then((sets) => { // helper.js
-      const cat = allCardSets[0] && allCardSets[0].blogCat, counts = {};
+      const cat = shelfHere().blogCat, counts = {};
       sets.filter((s) => s.blogCat === cat).forEach((s) => { counts[s.year] = (counts[s.year] || 0) + 1; });
       multiSetSeasons = new Set(Object.keys(counts).filter((y) => counts[y] > 1).map(String));
     });
