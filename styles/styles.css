@@ -7921,17 +7921,18 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   min-height: 0;
 }
 
-/* In the pop-up only the pack turns over: the card (its white box moves from the faces to the card) stays put,
-   both faces show through each other, each photo hides its own back, and the text cross-fades. */
+/* In the Wax Pack pop-up and The Wax Museum only the pack turns over: the card (its white box moves from the
+   faces to the card) stays put, both faces show through each other and the text cross-fades. Not McFarlane's
+   Garage, whose cards share these classes but zoom instead of flipping. */
 @media (prefers-reduced-motion: no-preference) {
-  .wax-pack-modal .wax-museum-card {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card {
     border-radius: 8px;
     background: var(--color-white);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   }
 
-  .wax-pack-modal .wax-museum-card .wax-museum-face,
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-face {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card .wax-museum-face,
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card.is-flipped .wax-museum-face {
     transform: none;
     perspective: 1400px;
     background: none;
@@ -7940,44 +7941,44 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   }
 
   /* Mid-turn the pack's near edge grows with the perspective; the band stays over it. */
-  .wax-pack-modal .wax-museum-band {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-band {
     position: relative;
     z-index: 1;
   }
 
-  .wax-pack-modal .wax-museum-face > .wax-museum-caption {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-face > .wax-museum-caption {
     opacity: 1;
     transition: opacity 0.6s ease-in-out;
   }
 
-  .wax-pack-modal .wax-museum-card .wax-museum-back > .wax-museum-caption,
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-front > .wax-museum-caption {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card .wax-museum-back > .wax-museum-caption,
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card.is-flipped .wax-museum-front > .wax-museum-caption {
     opacity: 0;
   }
 
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-back > .wax-museum-caption {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card.is-flipped .wax-museum-back > .wax-museum-caption {
     opacity: 1;
   }
 
   /* The photo facing away is hidden by an opacity step at 0.3s, when both are edge-on (ease-in-out is
      symmetric): backface-visibility doesn't hide a photo here, so the back one showed mirrored. */
-  .wax-pack-modal .wax-museum-flip {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-flip {
     rotate: y 0deg;
     opacity: 1;
     transition: rotate 0.6s ease-in-out, opacity 0s linear 0.3s;
   }
 
-  .wax-pack-modal .wax-museum-back .wax-museum-flip {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-back .wax-museum-flip {
     rotate: y -180deg;
     opacity: 0;
   }
 
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-front .wax-museum-flip {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card.is-flipped .wax-museum-front .wax-museum-flip {
     rotate: y 180deg;
     opacity: 0;
   }
 
-  .wax-pack-modal .wax-museum-card.is-flipped .wax-museum-back .wax-museum-flip {
+  :is(.wax-pack-modal, #waxMuseum) .wax-museum-card.is-flipped .wax-museum-back .wax-museum-flip {
     rotate: y 0deg;
     opacity: 1;
   }
