@@ -659,6 +659,25 @@ const CHECKLIST_API_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.co
 // memory instead of re-querying getChecklistBySetName on every toggle.
 let currentChecklistItems = [];
 
+// A checklist's cards: the build's static cards.json when there is one (no Lambda, no cold start), else the
+// API, e.g. a checklist uploaded before its build finished. Rejects only if both fail.
+function fetchChecklistItems(setName, cardsUrl) {
+  const fromApi = () => fetch(`${CHECKLIST_API_URL}?setName=${encodeURIComponent(setName)}`).then(response => {
+    if (!response.ok) throw new Error(`Checklist request failed: ${response.status}`);
+    return response.json();
+  });
+  if (!cardsUrl) return fromApi();
+  return fetch(cardsUrl)
+    .then(response => (response.ok ? response.json() : null))
+    .then(items => (Array.isArray(items) ? items : fromApi()), fromApi);
+}
+
+// The review's Checklist link points at the set's checklist page; its cards.json sits beside it.
+function checklistCardsUrl(link) {
+  const href = link.getAttribute("href") || "";
+  return /\/checklist\/$/.test(href) ? `${href}cards.json` : null;
+}
+
 function openChecklistModal(link) {
   const setName = link.dataset.setName;
   const dialog = document.getElementById("checklistModal");
@@ -688,11 +707,7 @@ function openChecklistModal(link) {
   if (insertFilter) insertFilter.checked = false;
   if (rookieFilter) rookieFilter.checked = false;
 
-  fetch(`${CHECKLIST_API_URL}?setName=${encodeURIComponent(setName)}`)
-    .then(response => {
-      if (!response.ok) throw new Error(`Checklist request failed: ${response.status}`);
-      return response.json();
-    })
+  fetchChecklistItems(setName, checklistCardsUrl(link))
     .finally(hideSpinner)
     .then(items => {
       currentChecklistItems = items;
@@ -902,11 +917,7 @@ function closeWaxPackModal() {
 function initChecklistPage() {
   const title = document.getElementById("checklistModalTitle");
   if (!title || !title.dataset.setName) return;
-  fetch(`${CHECKLIST_API_URL}?setName=${encodeURIComponent(title.dataset.setName)}`)
-    .then(response => {
-      if (!response.ok) throw new Error(`Checklist request failed: ${response.status}`);
-      return response.json();
-    })
+  fetchChecklistItems(title.dataset.setName, title.dataset.cards)
     .then(items => {
       if (!Array.isArray(items) || items.length === 0) return;
       currentChecklistItems = items;

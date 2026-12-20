@@ -53,6 +53,7 @@ const HELPER_PATH = path.join(REPO_ROOT, "scripts", "helper.js");
 const WAX_PATH = path.join(REPO_ROOT, "scripts", "wax.js");
 const BROWSE_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "browseBySet.js");
 const WAX_MUSEUM_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "waxMuseum.js");
+const PLAYER_SEARCH_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "playerSearch.js");
 // The set-data endpoint fetchCardSetsByYear() calls in scripts/wax.js; the preload below must use
 // the identical URL or the browser fetches it twice.
 const SETS_BY_YEAR_URL = "https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev";
@@ -173,6 +174,74 @@ async function fetchChecklists(sets) {
   }
   await Promise.all([1, 2].map(worker));
   return checklists;
+}
+
+function loadPlayerSearchApiUrl() {
+  const match = fs.readFileSync(PLAYER_SEARCH_SCRIPT_PATH, "utf8").match(/^const PLAYER_SEARCH_API_URL = "([^"]+)";/m);
+  if (!match) throw new Error("Could not find PLAYER_SEARCH_API_URL in scripts/playerSearch.js");
+  return match[1];
+}
+
+// Every checklist's cards by setName, for Player Search: the review pages' (reviewed) plus any set with no
+// review yet, listed by searchPlayerName's ?groups=1 (one table scan per build). A failure fails the build.
+async function fetchAllChecklists(sets, reviewed) {
+  const { sets: listed } = await withRetries(() => getJson(`${loadPlayerSearchApiUrl()}?groups=1`));
+  if (!Array.isArray(listed)) throw new Error("searchPlayerName ?groups=1 reply has no sets list");
+  const all = new Map(sets.filter((set) => reviewed.has(set.setID)).map((set) => [set.setName, reviewed.get(set.setID)]));
+  const queue = listed.map((entry) => entry.setName).filter((name) => name && !all.has(name));
+  const apiUrl = loadChecklistApiUrl();
+  let next = 0;
+  async function worker() {
+    while (next < queue.length) {
+      const setName = queue[next++];
+      const items = await withRetries(() => getJson(`${apiUrl}?setName=${encodeURIComponent(setName)}`))
+        .catch((err) => { throw new Error(`The "${setName}" checklist (Player Search) didn't load: ${err.message}`); });
+      if (!Array.isArray(items)) throw new Error(`The "${setName}" checklist reply isn't a list`);
+      all.set(setName, items);
+    }
+  }
+  await Promise.all([1, 2].map(worker));
+  return all;
+}
+
+// Player Search's two files, so it needs no table scan: player-names.json, the type-ahead index, in the shape
+// of searchPlayerName's ?namesOnly=1 (its tallyPlayerName() rule: a combo card also counts for each player on it
+// who has a card of their own); player-cards.json, every card, searched in the browser (playerSearch.js).
+function buildPlayerSearchData(checklists, liveSets) {
+  const exact = new Map();
+  const comboCredit = new Map();
+  for (const items of checklists.values()) {
+    for (const { playerName } of items) {
+      if (typeof playerName !== "string" || !playerName) continue;
+      exact.set(playerName, (exact.get(playerName) || 0) + 1);
+      const players = playerName.split("/").map((name) => name.trim()).filter(Boolean);
+      if (players.length > 1) players.forEach((name) => comboCredit.set(name, (comboCredit.get(name) || 0) + 1));
+    }
+  }
+  const playerNames = [...exact.keys()].sort();
+  const playerCounts = playerNames.map((name) => exact.get(name) + (comboCredit.get(name) || 0));
+
+  // One entry per live review a set name matches (none: shown unlinked), A to Z, as the Lambda orders its
+  // results; cards main, extended, then insert sets, each by group name and sortIndex, as it sorts them.
+  const TYPE_RANK = { main: 0, extendedSet: 1, insertSet: 2 };
+  const entries = [];
+  const cards = [];
+  [...checklists.keys()].sort((a, b) => a.localeCompare(b)).forEach((setName) => {
+    const reviews = liveSets.filter((set) => set.setName === setName);
+    const sorted = checklists.get(setName).map((item) => ({ ...item, insertSetName: item.insertSetName || "", sortIndex: item.sortIndex ?? 0 }))
+      .sort((a, b) => {
+        if (a.type !== b.type) return (TYPE_RANK[a.type] ?? 0) - (TYPE_RANK[b.type] ?? 0);
+        if (a.insertSetName !== b.insertSetName) return a.insertSetName.localeCompare(b.insertSetName);
+        return a.sortIndex - b.sortIndex;
+      });
+    (reviews.length ? reviews : [null]).forEach((set) => {
+      const index = entries.push(set ? { setName, year: set.year, blogCat: set.blogCat, setID: set.setID }
+        : { setName, year: null, blogCat: null, setID: null }) - 1;
+      sorted.forEach((item) => cards.push([index, item.cardNumberDisplay, item.playerName, item.notes || "", item.type,
+        item.insertSetName, item.sortIndex]));
+    });
+  });
+  return { names: { playerNames, playerCounts }, cards: { sets: entries, cards } };
 }
 
 // The Wax Museum's phone LCP is its first pack's front image, which the page only names after fetching the
@@ -311,7 +380,8 @@ function loadBrowserFunctions(categoryRanges) {
   ].join("\n"), context);
   for (const name of ["browseColumnHtml", "checklistColumnHtml", "setPickerHtml", "yearPickerHtml", "setShelfHtml", "yearShelfHtml", "compareSetsForDefault", "navHtml", "footerHtml", "phoneImageUrl", ...REVIEW_HELPERS, "cardSetJsonLd", "cardIntroHtml",
     "renderChecklistGroups", "checklistFilterAvailability", "worthPageHtml", "worthPickerHtml", "worthSeasons", "worthListedSets",
-    "worthSeasonPath", "worthIsSetIntro", "browseSeasonLabel", "stripYearFromSetName"]) {
+    "worthSeasonPath", "worthIsSetIntro", "browseSeasonLabel", "stripYearFromSetName",
+    "browseItemListJsonLd", "browseReviewUrl", "browseChecklistUrl"]) {
     if (typeof context[name] !== "function") throw new Error(`${name}() did not load from the browser scripts`);
   }
   return context;
@@ -352,13 +422,15 @@ function fillNav(html, pageName, navMarkup, footerMarkup, file) {
 
 // browseBySet.html or checklists.html with both columns filled in by columnHtml (browseColumnHtml() or
 // checklistColumnHtml()). The same filters as initBrowseBySet().
-function buildBrowsePage(file, sets, columnHtml) {
+function buildBrowsePage(file, sets, columnHtml, itemListJsonLd) {
   const live = sets.filter((set) => set.setName && Number.isFinite(set.year));
   const page = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
   const major = columnHtml(live.filter((set) => set.blogCat === "reg"));
   const fastFood = columnHtml(live.filter((set) => set.blogCat === "mcd" || set.blogCat === "tims"));
   const withMajor = replaceBetween(page, "browse-major", major, file, true);
-  return replaceBetween(withMajor, "browse-fastfood", fastFood, file, true);
+  // Its ItemList JSON-LD too (browseItemListJsonLd(), browseBySet.js), since the page no longer fetches the list.
+  const withJsonLd = replaceBetween(withMajor, "browse-jsonld", jsonLdTag(["jsonld-itemlist", itemListJsonLd(live)]), file, true);
+  return replaceBetween(withJsonLd, "browse-fastfood", fastFood, file, true);
 }
 
 // whatsItWorth.html, the hub: it opens on the oldest season, its pill current. Cards are linked to sets with a
@@ -487,6 +559,8 @@ function paramsBlock(set, categoryRanges) {
 const reviewUrl = (set) => `${SITE_ORIGIN}/reviews/${set.seoURLSlug}/`;
 // The same href renderCardSetPage() (wax.js) and buildBrowseSetEntry() (browseBySet.js) give the Checklist link.
 const checklistPath = (set) => `/reviews/${set.seoURLSlug}/checklist/`;
+// A checklist's cards as getChecklistBySetName returns them, read by its page and the review's pop-up (wax.js).
+const checklistCardsPath = (set) => `${checklistPath(set)}cards.json`;
 
 // What wax.js draws: the category intro (renderCardIntro()), the review (displayCardSet()'s buildCardSetMarkup()
 // call), the breadcrumbs (renderBreadcrumbs()) and both JSON-LD blocks (fetchPageTitle()), from the same
@@ -593,7 +667,9 @@ function buildChecklistPage(template, set, items, pageName, browser, linkFor, na
     `<meta name="twitter:title" content="${escapeAttr(title)}">`,
     `<meta name="twitter:description" content="${escapeAttr(description)}">`,
     `<meta name="twitter:image" content="${escapeAttr(image)}">`,
-    jsonLdTag(["jsonld-breadcrumbs", browser.breadcrumbJsonLd(trail)])
+    jsonLdTag(["jsonld-breadcrumbs", browser.breadcrumbJsonLd(trail)]),
+    // The cards the filters and PDF use (cards.json, written beside the page); low: the list is already drawn.
+    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${checklistCardsPath(set)}">`
   ].join("\n    ");
   const intro = items.length
     ? `All ${summary}. <a href="/reviews/${set.seoURLSlug}/">Read the ${escapeAttr(set.setName)} review</a>.`
@@ -605,6 +681,7 @@ function buildChecklistPage(template, set, items, pageName, browser, linkFor, na
   html = fillTokens(html, {
     PAGE_NAME: pageName,
     SET_NAME: escapeAttr(set.setName),
+    CARDS_URL: checklistCardsPath(set),
     INSERTS_HIDDEN: offered.inserts ? "" : " hidden",
     ROOKIES_HIDDEN: offered.rookies ? "" : " hidden",
     INTRO: intro,
@@ -688,6 +765,7 @@ try {
   const records = await fetchFullSets(sets, warnings);
   // Before the review pages: each review's title says whether its checklist has rookies.
   const checklists = await fetchChecklists(sets);
+  const playerSearch = buildPlayerSearchData(await fetchAllChecklists(sets, checklists), liveSets);
   const moneyWax = await fetchMoneyWax();
   let prerendered = 0;
   const pages = sets.map((set) => {
@@ -722,7 +800,8 @@ try {
   const indexedChecklists = new Set(checklistPages.filter((page) => page.items.length).map((page) => page.set.setID));
   const navPages = await Promise.all(NAV_PAGE_FILES.map(async (file) => {
     const columnHtml = { "browseBySet.html": browseColumnHtml, "checklists.html": browser.checklistColumnHtml }[file];
-    let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml)
+    const itemList = (live) => browser.browseItemListJsonLd(live, file === "checklists.html" ? browser.browseChecklistUrl : browser.browseReviewUrl);
+    let source = columnHtml ? buildBrowsePage(file, liveSets, columnHtml, itemList)
       : file === WORTH_PAGE_FILE ? buildWorthPage(file, sets, moneyWax, browser, warnings)
       : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
     if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", await waxLcpPreload(source, warnings), file, true);
@@ -740,10 +819,13 @@ try {
   for (const { set, html } of pages) {
     if (writeIfChanged(path.join(REVIEWS_DIR, set.seoURLSlug, "index.html"), html)) written++;
   }
-  for (const { set, html } of checklistPages) {
+  for (const { set, items, html } of checklistPages) {
     if (writeIfChanged(path.join(REVIEWS_DIR, set.seoURLSlug, "checklist", "index.html"), html)) written++;
+    writeIfChanged(path.join(REVIEWS_DIR, set.seoURLSlug, "checklist", "cards.json"), JSON.stringify(items) + "\n");
   }
   writeIfChanged(path.join(REVIEWS_DIR, "index.json"), buildManifest(sets));
+  writeIfChanged(path.join(REVIEWS_DIR, "player-names.json"), JSON.stringify(playerSearch.names) + "\n");
+  writeIfChanged(path.join(REVIEWS_DIR, "player-cards.json"), JSON.stringify(playerSearch.cards) + "\n");
   writeIfChanged(path.join(REPO_ROOT, "sitemap.xml"), buildSitemapXml(urls));
   for (const { file, html } of navPages) writeIfChanged(file, html);
   for (const { file, html } of worthPages) writeIfChanged(file, html);

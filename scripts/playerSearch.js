@@ -4,10 +4,14 @@
 
 const PLAYER_SEARCH_API_URL = "https://evlsyozjb0.execute-api.us-east-2.amazonaws.com/dev";
 
-// Type-ahead index: every player name and its card count (searchPlayerName's ?namesOnly=1), kept in
-// localStorage for 30 minutes like the endpoint's own Cache-Control. The promise is shared, so the
-// page's load prefetch and the first keystroke never fetch twice.
-const PLAYER_NAME_INDEX_STORAGE_KEY = "playerNameIndexCache2";   // "2": now carries card counts
+// Each build writes Player Search's data (tools/generateReviewPages), so searching needs no Lambda and no
+// Checklists scan; the API is the fallback when they're missing (a local checkout).
+const PLAYER_NAMES_URL = "/reviews/player-names.json";
+const PLAYER_CARDS_URL = "/reviews/player-cards.json";
+
+// Type-ahead index: every player name and its card count (player-names.json, else ?namesOnly=1), kept in
+// localStorage for 30 minutes. The promise is shared, so the load prefetch and first keystroke never fetch twice.
+const PLAYER_NAME_INDEX_STORAGE_KEY = "playerNameIndexCache3";   // "3": now from the build's file
 const PLAYER_NAME_INDEX_TTL_MS = 30 * 60 * 1000;
 let playerNameIndexPromise = null;
 
@@ -44,8 +48,11 @@ function loadPlayerNameIndex() {
     if (cached) {
       playerNameIndexPromise = Promise.resolve(cached);
     } else {
-      playerNameIndexPromise = fetch(`${PLAYER_SEARCH_API_URL}?namesOnly=1`)
-        .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+      const fromApi = () => fetch(`${PLAYER_SEARCH_API_URL}?namesOnly=1`)
+        .then((response) => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)));
+      playerNameIndexPromise = fetch(PLAYER_NAMES_URL)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => (data && Array.isArray(data.playerNames) ? data : fromApi()), fromApi)
         .then((data) => {
           writeCachedPlayerNameIndex(data.playerNames || [], data.playerCounts || []);
           return playerNameIndexFrom(data.playerNames, data.playerCounts);
@@ -58,6 +65,30 @@ function loadPlayerNameIndex() {
     }
   }
   return playerNameIndexPromise;
+}
+
+// Every card for searching in the browser (player-cards.json), fetched once per page load at low priority, since
+// the page prefetches it before anyone searches; null when it's missing, so the search falls back to the API.
+let playerCardsPromise = null;
+function loadPlayerCards() {
+  playerCardsPromise ||= fetch(PLAYER_CARDS_URL, { priority: "low" })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => (data && Array.isArray(data.sets) && Array.isArray(data.cards) ? data : null))
+    .catch(() => null);
+  return playerCardsPromise;
+}
+
+// What searchPlayerName's ?q= returns, from player-cards.json: a case-insensitive substring match on the
+// player's name, one result per set (in the file's order: A to Z), its matching cards in the file's order.
+function searchPlayerCards(data, query) {
+  const needle = query.toLowerCase();
+  const bySet = new Map();
+  for (const [index, cardNumberDisplay, playerName, notes, type, insertSetName, sortIndex] of data.cards) {
+    if (typeof playerName !== "string" || !playerName.toLowerCase().includes(needle)) continue;
+    if (!bySet.has(index)) bySet.set(index, { ...data.sets[index], cards: [] });
+    bySet.get(index).cards.push({ cardNumberDisplay, playerName, notes, type, insertSetName, sortIndex });
+  }
+  return { query, results: [...bySet.values()] };
 }
 
 let currentSuggestions = [];
@@ -294,11 +325,17 @@ async function runPlayerSearch(rawQuery) {
   url.searchParams.set("q", query);
   history.replaceState(null, "", url);
 
-  // The Lambda's Scan-per-request design (LAMBDA_FUNCTIONS.md) can take a couple seconds.
+  // The build's card file is searched in the browser; only without it does the Lambda's slow Scan run.
   document.getElementById("playerSearchResults").innerHTML = "";
   const hideSpinner = showSpinner(); // helper.js
 
   try {
+    const cards = await loadPlayerCards();
+    if (cards) {
+      const local = searchPlayerCards(cards, query);
+      renderPlayerSearchResults(local.query, local.results);
+      return;
+    }
     const response = await fetch(`${PLAYER_SEARCH_API_URL}?q=${encodeURIComponent(query)}`);
     const data = await response.json();
 

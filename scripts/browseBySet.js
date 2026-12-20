@@ -41,18 +41,23 @@ function browseChecklistUrl(set) {
 
 // ItemList schema for the whole list, in the order the page shows it (season, then name).
 function setBrowseItemListJsonLd(sets, urlFor = browseReviewUrl) {
+  setJsonLd("jsonld-itemlist", browseItemListJsonLd(sets, urlFor)); // setJsonLd: helper.js
+}
+
+// DOM-free, so tools/generateReviewPages pre-renders the same ItemList into the page's head.
+function browseItemListJsonLd(sets, urlFor = browseReviewUrl) {
   const listed = groupBrowseSetsBySeason(sets).flatMap((group) => group.sets)
     .filter((set) => urlFor(set));
-  setJsonLd("jsonld-itemlist", {
+  return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     "itemListElement": listed.map((set, i) => ({
       "@type": "ListItem",
       "position": i + 1,
       "name": set.setName,
-      "url": `${SITE_ORIGIN}${urlFor(set)}`
+      "url": `${SITE_ORIGIN}${urlFor(set)}` // SITE_ORIGIN: helper.js
     }))
-  }); // setJsonLd / SITE_ORIGIN: helper.js
+  };
 }
 
 function buildBrowseSetEntry(set) {
@@ -104,9 +109,13 @@ async function initBrowseBySet(modeName = "sets") {
   const status = document.getElementById("browseStatus");
   if (!status) return;
 
-  // A pre-rendered list (every deploy) refreshes silently; only an empty page waits on a spinner.
-  const preRendered = document.querySelector("#browseColumns .browse-set-name");
-  const hideSpinner = preRendered ? () => {} : showSpinner(); // helper.js
+  // Every deploy pre-renders the list and its ItemList JSON-LD, and every card set or checklist change
+  // starts a build, so a pre-rendered page is current: no fetch. Only an unbuilt page loads and draws it.
+  if (document.querySelector("#browseColumns .browse-set-name")) {
+    status.hidden = true;
+    return;
+  }
+  const hideSpinner = showSpinner(); // helper.js
   try {
     if (!BROWSE_SETS_URL) throw new Error("No sets endpoint configured");
     const res = await fetch(BROWSE_SETS_URL);

@@ -97,11 +97,11 @@
 
 
         // Type-ahead dropdown - playerSearch.js. Prefetch the player
-        // name index immediately (rather than waiting for the first
-        // keystroke) so suggestions feel instant once the visitor
-        // starts typing.
+        // name index and the card file now, so suggestions and the
+        // first search are instant.
         initPlayerSearchTypeahead();
         loadPlayerNameIndex();
+        loadPlayerCards();
 
         // *** If a ?q= is already in the URL (e.g. a shared link), run
         // that search immediately on load.
