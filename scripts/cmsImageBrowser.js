@@ -15,8 +15,9 @@ const CMS_IMAGE_FOLDERS = [
     note: "Cropped to the pack and saved as a 900 x 1200 WebP on white." },
   { key: "figures", label: "Figures", dir: "img/sportspicks/", process: (file) => processSportspickImage(file),
     note: "Cropped to the figure and saved as a 900 x 1200 WebP, background kept transparent." },
-  { key: "moneyWax", label: "Money Wax", dir: "img/money-wax/", process: (file) => processMoneyWaxImage(file),
-    note: "Cropped and saved as a 900 x 1200 WebP on white." },
+  { key: "moneyWax", label: "Money Wax", dir: "img/money-wax/", whitenChoice: true,
+    process: (file, slot, whiten) => processMoneyWaxImage(file, slot, whiten),
+    note: "Fitted onto white as a 900 x 1200 WebP; tick the box to auto-crop and whiten the backdrop like a wax pack." },
   { key: "blog", label: "Core Content", dir: "img/blog/", process: null, note: "Uploaded exactly as chosen." }
 ];
 
@@ -100,6 +101,9 @@ function cmsPickerDialog() {
             <option value="wrap">Wrap logo</option>
           </select>
         </label>
+        <label class="cms-picker-slot" id="cmsPickerWhitenField" for="cmsPickerWhiten" hidden>
+          <input type="checkbox" id="cmsPickerWhiten"> Crop and whiten the backdrop
+        </label>
         <p class="cms-picker-status" id="cmsPickerStatus" role="status"></p>
       </div>
       <img class="cms-picker-preview" id="cmsPickerPreview" alt="The processed image, ready to upload" hidden>
@@ -123,6 +127,7 @@ function cmsPickerDialog() {
   dialog.querySelector("#cmsPickerBrowse").addEventListener("click", () => fileInput.click());
   dialog.querySelector("#cmsPickerSearch").addEventListener("input", renderCmsPickerGrid);
   dialog.querySelector("#cmsPickerSlot").addEventListener("change", () => processCmsPickerFile(cmsPicker.file));
+  dialog.querySelector("#cmsPickerWhiten").addEventListener("change", () => processCmsPickerFile(cmsPicker.file));
   fileInput.addEventListener("change", () => processCmsPickerFile(fileInput.files[0]));
   drop.addEventListener("dragover", (event) => {
     event.preventDefault();
@@ -164,6 +169,8 @@ function openCmsPicker(options) {
   dialog.querySelector("#cmsPickerFolder").textContent = `Folder: ${folder ? folder.label : options.dir}`;
   dialog.querySelector("#cmsPickerNote").textContent = folder ? folder.note : "";
   dialog.querySelector("#cmsPickerSlotField").hidden = !options.slotChoice;
+  dialog.querySelector("#cmsPickerWhitenField").hidden = !folder?.whitenChoice;
+  dialog.querySelector("#cmsPickerWhiten").checked = false; // off each time: Money Wax photos are lightened by hand
   dialog.querySelector("#cmsPickerSearch").value = "";
   dialog.querySelector("#cmsPickerSearch").hidden = options.uploadOnly;
   // First focus: the search box when choosing, the browse button when only uploading.
@@ -253,8 +260,9 @@ async function processCmsPickerFile(file) {
 
   try {
     const slot = document.getElementById("cmsPickerSlot").value;
+    const whiten = document.getElementById("cmsPickerWhiten").checked;
     const result = cmsPicker.process
-      ? await cmsPicker.process(file, slot)
+      ? await cmsPicker.process(file, slot, whiten)
       : { blob: file, fileName: file.name, contentType: file.type };
     if (token !== cmsPicker.processToken) return;
     cmsPicker.processed = result;

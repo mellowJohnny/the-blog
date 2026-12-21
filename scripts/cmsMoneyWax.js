@@ -470,7 +470,7 @@ async function finishMoneyWaxIntro(request, intro, message) {
 
 /************************************* Image *************************************/
 
-/** Opens the shared image browser (cmsImageBrowser.js) on the Money Wax folder; uploads are cropped like wax packs. */
+/** Opens the shared image browser (cmsImageBrowser.js) on the Money Wax folder; the picker's checkbox chooses fit-only or crop-and-whiten. */
 function browseMoneyWaxImage() {
   openImageBrowser("mwImage", (fileName) => {
     moneyWaxField("mwImage").value = fileName;
