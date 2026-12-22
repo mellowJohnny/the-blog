@@ -164,12 +164,33 @@ function clearCmsRailCounts() {
   localStorage.removeItem(CMS_RAIL_COUNTS_KEY);
 }
 
-// Expand all / Collapse all show as pressed while every group is open / closed, read from the groups
-// themselves so hand toggles and re-renders count too (toggle never fires for a group drawn closed).
-function initCmsFold(groupsId, expandId, collapseId) {
+// The last Expand all / Collapse all on each list page, keyed by its groups' id: { setGroups: false, ... }.
+const CMS_LIST_FOLD_KEY = "cmsListFold";
+
+function readCmsListFold() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CMS_LIST_FOLD_KEY));
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+// Wires Expand all / Collapse all to setExpanded(open), saves each click and applies the saved one; call it
+// after the first render. The buttons show as pressed while every group is open / closed, read from the
+// groups themselves so hand toggles and re-renders count too (toggle never fires for a group drawn closed).
+function initCmsFold(groupsId, expandId, collapseId, setExpanded) {
   const groups = document.getElementById(groupsId);
   const expand = document.getElementById(expandId);
   const collapse = document.getElementById(collapseId);
+  const choose = (open) => {
+    setExpanded(open);
+    localStorage.setItem(CMS_LIST_FOLD_KEY, JSON.stringify({ ...readCmsListFold(), [groupsId]: open }));
+  };
+  expand.addEventListener("click", () => choose(true));
+  collapse.addEventListener("click", () => choose(false));
+  const saved = readCmsListFold()[groupsId];
+  if (typeof saved === "boolean") setExpanded(saved);
   const sync = () => {
     const all = [...groups.querySelectorAll(".cms-group")];
     const open = all.filter((details) => details.open).length;

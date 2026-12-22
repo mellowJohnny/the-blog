@@ -579,10 +579,8 @@ async function initCardSetList() {
     cardSetList.shown += CARD_SET_PAGE;
     renderCardSetList();
   });
-  document.getElementById("setListExpand").addEventListener("click", () => setCardSetExpanded(true));
-  document.getElementById("setListCollapse").addEventListener("click", () => setCardSetExpanded(false));
-  initCmsFold("setGroups", "setListExpand", "setListCollapse");
   renderCardSetList();
+  initCmsFold("setGroups", "setListExpand", "setListCollapse", setCardSetExpanded);
 }
 
 // A filter change starts the list over at one page and is written to the address (Back returns here).
@@ -669,12 +667,11 @@ function cardSetSeasonHtml(key, rows, filtering) {
     `<tbody>${rows.map((r) => `<tr>${cardSetCellsHtml(r, false)}</tr>`).join("")}</tbody></table></div></details>`;
 }
 
-// Expand all / Collapse all: sets every shown season, and remembers it for the next re-render.
+// Expand all / Collapse all: sets every shown season, and every category's seasons for the next re-render
+// (a saved choice is applied while the All table shows no groups).
 function setCardSetExpanded(open) {
-  document.querySelectorAll("#setGroups .cms-group").forEach((details) => {
-    details.open = open;
-    cardSetList.opened[open ? "add" : "delete"](details.dataset.key);
-  });
+  document.querySelectorAll("#setGroups .cms-group").forEach((details) => { details.open = open; });
+  cardSetList.opened = open ? new Set(cardSetList.rows.map((r) => `${r.pageName}:${r.year}`)) : new Set();
 }
 
 //**************************** Fetch Card Set by ID - Populates the CMS Form For Update **************************

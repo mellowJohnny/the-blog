@@ -83,11 +83,8 @@ async function initBlogList() {
     blogList.q = event.target.value;
     renderBlogList();
   });
-  blogField("blogExpand").addEventListener("click", () => setBlogExpanded(true));
-  blogField("blogCollapse").addEventListener("click", () => setBlogExpanded(false));
-  initCmsFold("blogGroups", "blogExpand", "blogCollapse");
-
   renderBlogList();
+  initCmsFold("blogGroups", "blogExpand", "blogCollapse", setBlogExpanded);
 }
 
 function selectBlogTab(tab) {

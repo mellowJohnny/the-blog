@@ -92,11 +92,8 @@ async function initWaxPackList() {
     setWaxPackFilter("type", button.dataset.type);
   }));
   waxPackField("waxPackSearch").addEventListener("input", (event) => setWaxPackFilter("q", event.target.value));
-  waxPackField("waxPackExpand").addEventListener("click", () => setWaxPackExpanded(true));
-  waxPackField("waxPackCollapse").addEventListener("click", () => setWaxPackExpanded(false));
-  initCmsFold("waxPackSeasons", "waxPackExpand", "waxPackCollapse");
-
   renderWaxPackList();
+  initCmsFold("waxPackSeasons", "waxPackExpand", "waxPackCollapse", setWaxPackExpanded);
 }
 
 function setWaxPackFilter(key, value) {

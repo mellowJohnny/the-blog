@@ -77,11 +77,8 @@ async function initSportspickList() {
     });
   });
   sportspickField("figSearch").addEventListener("input", (event) => setSportspickFilter("q", event.target.value));
-  sportspickField("figExpand").addEventListener("click", () => setSportspickExpanded(true));
-  sportspickField("figCollapse").addEventListener("click", () => setSportspickExpanded(false));
-  initCmsFold("figYears", "figExpand", "figCollapse");
-
   renderSportspickList();
+  initCmsFold("figYears", "figExpand", "figCollapse", setSportspickExpanded);
 }
 
 function setSportspickFilter(key, value) {
