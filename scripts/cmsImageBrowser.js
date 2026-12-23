@@ -559,9 +559,11 @@ async function loadUsageCardSets(sets, token) {
   return records;
 }
 
-/** The records whose fields mention a key's file name (as a whole name, not inside a longer one). */
+/** The records whose fields mention a key's file name (as a whole name, not inside a longer one).
+ *  A phone copy (-sm) is never named in content, so it is used wherever its full-size image is. */
 async function findImageUses(key) {
-  const name = key.slice(key.lastIndexOf("/") + 1);
+  const full = key.replace(/-sm\.webp$/, ".webp");
+  const name = full.slice(full.lastIndexOf("/") + 1);
   const pattern = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
   return (await loadImageUsageIndex()).filter((record) => pattern.test(record.text));
 }
