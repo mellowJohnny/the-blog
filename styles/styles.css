@@ -1576,11 +1576,10 @@ body:has(.cms-shell) {
   background-color: color-mix(in srgb, var(--color-page-bg) 30%, var(--color-white));
 }
 
-.dash-panel-head {
+.dash-panel-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: safe center;
+  margin-block-start: 16px;
 }
 
 .dash-checks {
