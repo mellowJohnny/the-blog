@@ -64,6 +64,8 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // waxReviews.html redirects exactly this year+category to lockout.html
 // (the 2004-05 season was cancelled), so it never gets a review page.
 const REDIRECTED_COMBOS = new Set(["2004|mcd"]);
+// lockout.html's breadcrumb step: keep it identical to that page's own renderBreadcrumbs() call.
+const LOCKOUT_CRUMB = { pageName: "mcd", label: "2004-05: The Lockout Season", url: "https://www.junkwaxhockey.com/lockout.html" };
 
 const STATIC_PAGES = [
   "/",
@@ -810,6 +812,12 @@ try {
     const season = { year: Number(year), blogCat, setName: "lockout.html" };
     return yearPickerHtml(season.year, blogCat, pageNameFor(season, categoryRanges), pickerHrefFor(season, sets, compareSetsForDefault));
   };
+  // Its breadcrumbs and their JSON-LD, with final links: the same call lockout.html's renderBreadcrumbs() makes.
+  const fillLockoutBreadcrumbs = (source, file) => {
+    const trail = browser.breadcrumbTrail(LOCKOUT_CRUMB.pageName, LOCKOUT_CRUMB.label, LOCKOUT_CRUMB.url, navLinkFor);
+    const withCrumbs = replaceBetween(source, "breadcrumbs", browser.breadcrumbHtml(trail), file, true);
+    return replaceBetween(withCrumbs, "breadcrumbs-jsonld", jsonLdTag(["jsonld-breadcrumbs", browser.breadcrumbJsonLd(trail)]), file, true);
+  };
   const checklistTemplate = fs.readFileSync(CHECKLIST_TEMPLATE_PATH, "utf8");
   const checklistPages = [...checklists].map(([setID, items]) => {
     const set = sets.find((s) => s.setID === setID);
@@ -825,7 +833,7 @@ try {
       : file === WORTH_PAGE_FILE ? buildWorthPage(file, sets, moneyWax, browser, warnings)
       : fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
     if (file === "waxMuseum.html") source = replaceBetween(source, "wax-lcp", waxLcpPreload(source, waxMuseum, warnings), file, true);
-    if (file === "lockout.html") source = replaceBetween(source, "year-picker", lockoutPickerBlock(), file, true);
+    if (file === "lockout.html") source = fillLockoutBreadcrumbs(replaceBetween(source, "year-picker", lockoutPickerBlock(), file, true), file);
     const match = source.match(/id="global-nav"[^>]*data-nav-page="([^"]+)"/);
     if (!match) throw new Error(`${file} needs data-nav-page on #global-nav`);
     return { file: path.join(REPO_ROOT, file), html: fillNav(source, match[1], navHtml(match[1], undefined, navLinkFor), footerMarkup, file) };

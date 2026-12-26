@@ -343,7 +343,8 @@ function breadcrumbJsonLd(trail, hrefs = []) {
 
 function renderBreadcrumbs(pageName, currentLabel, currentUrl) {
   const nav = document.getElementById("breadcrumbs");
-  if (!nav) return;
+  // A built page already ships its breadcrumbs and their JSON-LD with final links.
+  if (!nav || nav.querySelector("ol")) return;
 
   const trail = breadcrumbTrail(pageName, currentLabel, currentUrl || window.location.href);
   nav.innerHTML = breadcrumbHtml(trail);
