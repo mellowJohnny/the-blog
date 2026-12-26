@@ -431,7 +431,17 @@ function initCardSetForm(mode) {
   initPreviewDialog();
   document.getElementById("seoURLSlug").addEventListener("input", showSlugAddress);
   updateSeoCharCounts();
+  if (mode === "new") document.querySelectorAll('input[name="blogStatus"]').forEach((radio) => radio.addEventListener("change", labelNewSetButton));
   if (mode === "edit") fetchCardSetByID(new URLSearchParams(location.search).get("setID"));
+}
+
+// createCardSet.html's submit button follows the Status picker: "Save draft" or "Publish live".
+// Also updates the label cmsButtonSubmit() saved, so a failed save resets to the right one.
+function labelNewSetButton() {
+  const button = document.getElementById("cmsSubmitButton");
+  const label = cardSetRadioValue("blogStatus") === "OK" ? "Publish live" : "Save draft";
+  if (button.dataset.label) button.dataset.label = label;
+  if (!button.style.backgroundColor) button.textContent = label;
 }
 
 // Under the Page address field: where the review will live once it's built.
