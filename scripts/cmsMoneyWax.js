@@ -384,7 +384,7 @@ function openMoneyWaxIntro(setID) {
 }
 
 /** "On the page": the set's heading and intro through the public page's own worthSetHtml(). The season page
- *  drops the year from the heading, as stripYearFromSetName() (wax.js) does. */
+ *  drops the year from the heading, as stripYearFromSetName() (helper.js) does. */
 function updateMoneyWaxIntroPreview() {
   const label = (entry) => entry.setName.replace(/^\d{4}(-\d{2,4})?\s+/, "");
   const intro = moneyWaxField("mwIntroText").value || "The intro appears here…";

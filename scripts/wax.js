@@ -1356,13 +1356,6 @@ function buildChecklistPdfDocument(setName, groups) {
  * start/how many to show, and setName for next/previous links.
  */
 
-// Strips a leading "YYYY" or "YYYY-YY" release year off a set name -
-// e.g. "1991-92 Pinnacle" -> "Pinnacle". Used for the pagination labels
-// (the year picker above already shows the year) and Browse By Set titles.
-function stripYearFromSetName(setName) {
-  return setName.replace(/^\d{4}(-\d{2,4})?\s+/, "");
-}
-
 function renderPaginationControls() {
   document.getElementById("paginationControls").innerHTML = paginationHtml(allCardSets, currentPage - 1, reviewHref);
 }

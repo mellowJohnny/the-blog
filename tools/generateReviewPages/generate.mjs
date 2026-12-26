@@ -373,6 +373,7 @@ function loadBrowserFunctions(categoryRanges) {
   vm.createContext(context);
   vm.runInContext([
     liftFunction(helperSource, "escapeHtml", "scripts/helper.js"),
+    liftFunction(helperSource, "stripYearFromSetName", "scripts/helper.js"),
     liftFunction(helperSource, "getPageNameForYear", "scripts/helper.js"),
     liftFunction(helperSource, "yearHref", "scripts/helper.js"),
     liftFunction(helperSource, "yearCellHtml", "scripts/helper.js"),
@@ -386,7 +387,6 @@ function loadBrowserFunctions(categoryRanges) {
     liftBlock(helperSource, "nav-block", "scripts/helper.js"),
     liftBlock(helperSource, "footer-block", "scripts/helper.js"),
     liftBlock(helperSource, "worth-block", "scripts/helper.js"),
-    liftFunction(waxSource, "stripYearFromSetName", "scripts/wax.js"),
     liftFunction(waxSource, "setShelfHtml", "scripts/wax.js"),
     liftFunction(waxSource, "cardSetJsonLd", "scripts/wax.js"),
     liftFunction(waxSource, "cardIntroHtml", "scripts/wax.js"),

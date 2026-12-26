@@ -31,6 +31,12 @@ function truncateAtWord(text, max) {
   return base.replace(/[\s,;:-]+$/, "") + "...";
 }
 
+// Strips a leading "YYYY" or "YYYY-YY" release year off a set name - e.g. "1991-92 Pinnacle" -> "Pinnacle".
+// For review Back/Next labels and set shelves, All Sets and Checklists, What's It Worth; run by the build too.
+function stripYearFromSetName(setName) {
+  return setName.replace(/^\d{4}(-\d{2,4})?\s+/, "");
+}
+
 // A review page's automatic title (the CMS SEO Title field overrides it). It names only what the page has:
 // the checklist, and key rookies when its main set has RC cards. Run by tools/generateReviewPages too.
 function reviewPageTitle(setName, { hasChecklist = false, hasRookies = false } = {}) {
@@ -1222,10 +1228,6 @@ document.addEventListener("click", (event) => {
   if (navPlaceholder && !navPlaceholder.contains(event.target)) closeMenu(false);
 });
 
-
-
-// --------------- Cookie! --------------------------
-
 // cmsAlert(message, { success }) - styled alert() replacement used across the CMS; success: true
 // (a completed save, update or delete) turns the header green. Returns a Promise resolved on
 // dismiss (callers `await` it) since it can't block like real alert(). See cmsConfirm() below.
@@ -1335,13 +1337,6 @@ function cmsConfirm(message) {
     document.addEventListener("keydown", onKeydown);
   });
 }
-
-function setCookie(cookieName, cookieValue, exp) {
-    const d = new Date();
-    d.setTime(d.getTime() + (exp*24*60*60*1000));
-    let expires = "expires="+ d.toUTCString();
-    document.cookie = cookieName + "=" + cookieValue + ";" + expires + ";path=/";
-  }
 
 // cardStack CMS nav: the public nav's markup and behaviour with CMS links. Ids are page names,
 // so a page leaves its own link out of its dropdown.
