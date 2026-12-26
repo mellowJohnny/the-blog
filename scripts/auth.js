@@ -105,6 +105,9 @@ function redirectToLogin() {
 // Usage: const token = await getAuthToken();
 // =============================================================
 window.getAuthToken = async function() {
+  // Wait for init(): returning from login, the ?code= swap may still be in flight, and reading
+  // localStorage before it lands found no session and sent iPad Safari back to login in a loop.
+  await authReady;
   const username = localStorage.getItem(LS_LAST_USER());
   if (!username) {
     redirectToLogin();
@@ -136,7 +139,7 @@ window.getAuthToken = async function() {
 // =============================================================
 // Initialise on page load
 // =============================================================
-(async function init() {
+const authReady = (async function init() {
   const urlParams = new URLSearchParams(window.location.search);
   const code = urlParams.get('code');
 
