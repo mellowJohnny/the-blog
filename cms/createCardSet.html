@@ -31,6 +31,7 @@
     ></script>
 
     <script src="/scripts/cmsCardSet.js"></script>
+    <script src="/scripts/cmsChecklists.js"></script>
     <script src="/scripts/cmsImageBrowser.js"></script>
     <script src="/scripts/cmsImageProcessor.js"></script>
     <script src="/scripts/cmsFormUI.js"></script>
@@ -235,7 +236,21 @@
 
               <section class="cms-card" aria-labelledby="secChecklist">
                 <h2 id="secChecklist">Checklist</h2>
-                <p class="cms-form-note">Add one after the set is created. Once it's there, the review gets its Checklist link and the page title gains "Key Rookies".</p>
+                <p id="setChecklistSummary">No checklist yet.</p>
+                <div class="cms-field" id="checklistLinkPicker" hidden>
+                  <label for="checklistLinkSearch">Use an existing checklist</label>
+                  <div class="checklist-typeahead-wrap">
+                    <input type="search" id="checklistLinkSearch" autocomplete="off" placeholder="e.g. 1990-91 Bowman">
+                    <ul id="checklistLinkSuggestions" class="checklist-typeahead-suggestions" role="listbox"></ul>
+                  </div>
+                </div>
+                <input type="hidden" id="checklistSetName" value="">
+                <div class="cms-card-links">
+                  <a id="manageChecklistLink" href="/cms/checklists.html" hidden>Manage checklist</a>
+                  <button type="button" class="cms-link-btn" id="addChecklistButton" onclick="showSetChecklistPicker()">Add checklist</button>
+                  <button type="button" class="cms-link-btn" id="unlinkChecklistButton" onclick="linkSetChecklist('')" hidden>Remove link</button>
+                </div>
+                <p class="cms-form-note">Use another set's checklist here, or upload a new one once the set is created. With a checklist, the review gets its Checklist link and the page title gains "Key Rookies".</p>
               </section>
 
               <section class="cms-card" aria-labelledby="secSeo">

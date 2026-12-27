@@ -158,24 +158,27 @@ function loadChecklistApiUrl() {
   return match[1];
 }
 
-// Each checklist's cards, by setID, two requests at a time (the Checklists table's throughput cap).
-// A failure fails the build: the review pages and Browse By Set link to every one of these pages.
+// The Checklists setName a set's checklist lives under: its own, or another set's it links to (checklistSetName).
+const checklistNameOf = (set) => set.checklistSetName || set.setName;
+
+// Each checklist's cards, by setID, two requests at a time (the Checklists table's throughput cap); sets
+// sharing one checklist share one request. A failure fails the build: the review pages link to every one.
 async function fetchChecklists(sets) {
   const apiUrl = loadChecklistApiUrl();
-  const queue = sets.filter((set) => set.hasChecklist);
-  const checklists = new Map();
+  const queue = [...new Set(sets.filter((set) => set.hasChecklist).map(checklistNameOf))];
+  const byName = new Map();
   let next = 0;
   async function worker() {
     while (next < queue.length) {
-      const set = queue[next++];
-      const items = await withRetries(() => getJson(`${apiUrl}?setName=${encodeURIComponent(set.setName)}`))
-        .catch((err) => { throw new Error(`The "${set.setName}" checklist didn't load: ${err.message}`); });
-      if (!Array.isArray(items)) throw new Error(`The "${set.setName}" checklist reply isn't a list`);
-      checklists.set(set.setID, items);
+      const name = queue[next++];
+      const items = await withRetries(() => getJson(`${apiUrl}?setName=${encodeURIComponent(name)}`))
+        .catch((err) => { throw new Error(`The "${name}" checklist didn't load: ${err.message}`); });
+      if (!Array.isArray(items)) throw new Error(`The "${name}" checklist reply isn't a list`);
+      byName.set(name, items);
     }
   }
   await Promise.all([1, 2].map(worker));
-  return checklists;
+  return new Map(sets.filter((set) => set.hasChecklist).map((set) => [set.setID, byName.get(checklistNameOf(set))]));
 }
 
 function loadPlayerSearchApiUrl() {
@@ -189,7 +192,7 @@ function loadPlayerSearchApiUrl() {
 async function fetchAllChecklists(sets, reviewed) {
   const { sets: listed } = await withRetries(() => getJson(`${loadPlayerSearchApiUrl()}?groups=1`));
   if (!Array.isArray(listed)) throw new Error("searchPlayerName ?groups=1 reply has no sets list");
-  const all = new Map(sets.filter((set) => reviewed.has(set.setID)).map((set) => [set.setName, reviewed.get(set.setID)]));
+  const all = new Map(sets.filter((set) => reviewed.has(set.setID)).map((set) => [checklistNameOf(set), reviewed.get(set.setID)]));
   const queue = listed.map((entry) => entry.setName).filter((name) => name && !all.has(name));
   const apiUrl = loadChecklistApiUrl();
   let next = 0;
@@ -223,13 +226,14 @@ function buildPlayerSearchData(checklists, liveSets) {
   const playerNames = [...exact.keys()].sort();
   const playerCounts = playerNames.map((name) => exact.get(name) + (comboCredit.get(name) || 0));
 
-  // One entry per live review a set name matches (none: shown unlinked), A to Z, as the Lambda orders its
-  // results; cards main, extended, then insert sets, each by group name and sortIndex, as it sorts them.
+  // One entry per live review using a checklist (its own, or linked by checklistSetName; none: shown unlinked),
+  // A to Z, as the Lambda orders its results; cards main, extended, then insert sets, by group name and sortIndex.
   const TYPE_RANK = { main: 0, extendedSet: 1, insertSet: 2 };
   const entries = [];
   const cards = [];
   [...checklists.keys()].sort((a, b) => a.localeCompare(b)).forEach((setName) => {
-    const reviews = liveSets.filter((set) => set.setName === setName);
+    const reviews = liveSets.filter((set) => checklistNameOf(set) === setName)
+      .sort((a, b) => a.setName.localeCompare(b.setName));
     const sorted = checklists.get(setName).map((item) => ({ ...item, insertSetName: item.insertSetName || "", sortIndex: item.sortIndex ?? 0 }))
       .sort((a, b) => {
         if (a.type !== b.type) return (TYPE_RANK[a.type] ?? 0) - (TYPE_RANK[b.type] ?? 0);
@@ -237,7 +241,7 @@ function buildPlayerSearchData(checklists, liveSets) {
         return a.sortIndex - b.sortIndex;
       });
     (reviews.length ? reviews : [null]).forEach((set) => {
-      const index = entries.push(set ? { setName, year: set.year, blogCat: set.blogCat, setID: set.setID }
+      const index = entries.push(set ? { setName: set.setName, year: set.year, blogCat: set.blogCat, setID: set.setID }
         : { setName, year: null, blogCat: null, setID: null }) - 1;
       sorted.forEach((item) => cards.push([index, item.cardNumberDisplay, item.playerName, item.notes || "", item.type,
         item.insertSetName, item.sortIndex]));
@@ -606,7 +610,8 @@ function prerenderReview(browser, set, record, pageName, linkFor, yearSets, chec
       headerImgUrl: image,
       footerImgUrl: `${record.footerImg}${record.footerImgName}`,
       author: record.author, date: record.now, postBody: record.postBody,
-      hasChecklist: record.hasChecklist, printRun: record.printRun, keyRookies: record.keyRookies,
+      hasChecklist: record.hasChecklist, checklistSetName: record.checklistSetName,
+      printRun: record.printRun, keyRookies: record.keyRookies,
       retailPrice: record.retailPrice,
       checklistHref: checklistPath(set),
       waxPack: record.waxPack,

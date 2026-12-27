@@ -250,6 +250,58 @@ async function cmsCancelEdit(redirectTo) {
   }
 }
 
+// A search field with a suggestion list (.checklist-typeahead-*): arrow keys, Enter, Escape, list clicks and
+// click-outside. search(query) resolves the matches, label(match) gives their text, onPick(match) takes a choice;
+// onType(query) runs on every keystroke. Used by the card set form's wax pack and checklist fields.
+function initCmsTypeahead({ input, list, search, label, onPick, onType = () => {}, minLength = 2 }) {
+  let matches = [];
+  let active = -1;
+  const render = (found) => {
+    matches = found;
+    active = -1;
+    list.replaceChildren(...found.map((match, i) => {
+      const li = document.createElement("li");
+      li.className = "checklist-typeahead-suggestion";
+      li.setAttribute("role", "option");
+      li.id = `${list.id}-${i}`;
+      li.dataset.index = i;
+      li.textContent = label(match);
+      return li;
+    }));
+    list.style.display = found.length ? "block" : "none";
+  };
+  const hide = () => render([]);
+  const move = (delta) => {
+    if (matches.length === 0) return;
+    active = (active + delta + matches.length) % matches.length;
+    list.querySelectorAll(".checklist-typeahead-suggestion").forEach((el, i) => el.classList.toggle("active", i === active));
+    document.getElementById(`${list.id}-${active}`)?.scrollIntoView({ block: "nearest" });
+  };
+  const pick = (match) => { hide(); onPick(match); };
+
+  input.addEventListener("input", async () => {
+    const query = input.value.trim().toLowerCase();
+    onType(query);
+    if (query.length < minLength) return hide();
+    const found = await search(query);
+    if (input.value.trim().toLowerCase() === query) render(found);   // unless the field moved on while it loaded
+  });
+  input.addEventListener("keydown", (e) => {
+    if (list.style.display !== "block") return;
+    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter" && active >= 0) { e.preventDefault(); pick(matches[active]); }
+    else if (e.key === "Escape") hide();
+  });
+  list.addEventListener("click", (e) => {
+    const li = e.target.closest(".checklist-typeahead-suggestion");
+    if (li) pick(matches[Number(li.dataset.index)]);
+  });
+  document.addEventListener("click", (e) => {
+    if (list.style.display === "block" && !input.contains(e.target) && !list.contains(e.target)) hide();
+  });
+}
+
 //************* Helper functions to change CMS Submit state *************
 
     // Change the submit button colour & text on Submit, remembering its own label for the reset

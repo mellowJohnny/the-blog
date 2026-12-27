@@ -30,7 +30,7 @@ const STATIC_OUTPUT_FIELDS = [
   "headerImg", "headerImgName", "now", "updatedAt",
   "postBody", "size", "subsets", "formats", "mfg", "author", "footerImg", "footerImgName", "printRun", "keyRookies",
   "waxPack", "waxPack2", "retailPrice",
-  "hasChecklist", "checklistUpdatedAt"
+  "hasChecklist", "checklistSetName", "checklistUpdatedAt"
 ];
 
 const isLive = (image) => image?.blogStatus?.S === "OK";

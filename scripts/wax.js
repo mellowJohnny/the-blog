@@ -175,7 +175,8 @@ function renderCardSetPage() {
       item.retailPrice,
       item.seoURLSlug ? `${reviewPath(item)}checklist/` : "#",
       item.waxPack,
-      item.waxPack2
+      item.waxPack2,
+      item.checklistSetName
     );
     // Populate the page title, meta tags, and structured data
     fetchPageTitle(item);
@@ -520,7 +521,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg, keyRookies
  * Function to FORMAT & DISPLAY card sets
  */
 
-   function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,keyRookies,retailPrice,checklistHref,waxPack,waxPack2)
+   function displayCardSet(postBody,year,mfg,size,subsets,stars,formats,headerImg,headerImgName,footerImg,footerImgName,setName, author,date,upvotes,downvotes,hasChecklist,printRun,keyRookies,retailPrice,checklistHref,waxPack,waxPack2,checklistSetName)
    {
 
     // This browser's vote on the set ("up", "down" or undefined), from localStorage.
@@ -533,7 +534,7 @@ function cardSetJsonLd({ setName, author, now, updatedAt, stars, mfg, keyRookies
         setName, year, mfg, size, subsets, stars, formats,
         headerImgUrl: `${headerImg}${headerImgName}`,
         footerImgUrl: `${footerImg}${footerImgName}`,
-        author, date, postBody, hasChecklist, printRun, keyRookies, retailPrice, checklistHref, waxPack, waxPack2
+        author, date, postBody, hasChecklist, checklistSetName, printRun, keyRookies, retailPrice, checklistHref, waxPack, waxPack2
     }) + reviewTailHtml(setName, year, upvotes, downvotes, existingVote, "");
 }
 
@@ -718,7 +719,8 @@ function openChecklistModal(link) {
   if (insertFilter) insertFilter.checked = false;
   if (rookieFilter) rookieFilter.checked = false;
 
-  fetchChecklistItems(setName, checklistCardsUrl(link))
+  // A set using another set's checklist fetches it by that name (data-checklist-name, from buildCardSetMarkup).
+  fetchChecklistItems(link.dataset.checklistName || setName, checklistCardsUrl(link))
     .finally(hideSpinner)
     .then(items => {
       currentChecklistItems = items;

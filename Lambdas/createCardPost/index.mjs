@@ -13,6 +13,30 @@ const documentClient = DynamoDBDocumentClient.from(client);
 // A Wax Museum pack: its 4-digit year, a hyphen, then its packKey slug (saveWaxPack's SLUG_PATTERN).
 const WAX_PACK_PATTERN = /^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$/;
 
+// Does the Checklists table hold any card for this setName? (Its partition key, so one cheap Query.)
+async function checklistExists(setName) {
+    const data = await documentClient.send(new QueryCommand({
+        TableName: "Checklists",
+        KeyConditionExpression: "setName = :s",
+        ExpressionAttributeValues: { ":s": setName },
+        ProjectionExpression: "cardNumber",
+        Limit: 1
+    }));
+    return (data.Items || []).length > 0;
+}
+
+// checklistSetName lets a set use another set's checklist (e.g. a Collector's Edition). Returns
+// { link, hasChecklist } - hasChecklist from the truth: linked, or the set's own rows - or { error }.
+async function resolveChecklistLink(rawLink, setName) {
+    const link = typeof rawLink === "string" ? rawLink.trim() : "";
+    const own = await checklistExists(setName);
+    if (!link) return { link, hasChecklist: own };
+    if (link === setName) return { error: "A set can't link to its own checklist" };
+    if (own) return { error: `"${setName}" has its own checklist, so it can't use another set's` };
+    if (!(await checklistExists(link))) return { error: `There's no checklist named "${link}"` };
+    return { link, hasChecklist: true };
+}
+
 // A live set's slug is its page address (/reviews/<slug>/), so two live sets
 // can't share one - the site build would refuse. Returns the name of the live
 // set (other than this one) already using the slug, or null.
@@ -159,6 +183,36 @@ export const handler = async (event) => {
         }
     }
 
+    // Only a payload that carries checklistSetName sets the link and hasChecklist (an older CMS script doesn't).
+    let checklist = null;
+    if (Object.prototype.hasOwnProperty.call(payload, "checklistSetName")) {
+        try {
+            checklist = await resolveChecklistLink(payload.checklistSetName, setName);
+        } catch (err) {
+            console.error("CHECKLIST CHECK ERROR:", err);
+            return {
+                statusCode: 500,
+                headers: {
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Headers": "Content-Type",
+                    "Access-Control-Allow-Methods": "OPTIONS,POST"
+                },
+                body: JSON.stringify({ error: "Could not check the set's checklist", details: err.message })
+            };
+        }
+        if (checklist.error) {
+            return {
+                statusCode: 400,
+                headers: {
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Headers": "Content-Type",
+                    "Access-Control-Allow-Methods": "OPTIONS,POST"
+                },
+                body: JSON.stringify({ error: checklist.error })
+            };
+        }
+    }
+
     // Create JSON object with parameters for DynamoDB and store in a variable
     let params = {
         TableName: "Cards",
@@ -188,7 +242,9 @@ export const handler = async (event) => {
             ...(keyRookies && { keyRookies }),
             ...(retailPrice && { retailPrice }),
             ...(waxPack && { waxPack }),
-            ...(waxPack2 && { waxPack2 })
+            ...(waxPack2 && { waxPack2 }),
+            ...(checklist && { hasChecklist: checklist.hasChecklist }),
+            ...(checklist?.link && { checklistSetName: checklist.link })
         },
         ConditionExpression: "attribute_not_exists(setName) AND attribute_not_exists(#yr)",
         ExpressionAttributeNames: {

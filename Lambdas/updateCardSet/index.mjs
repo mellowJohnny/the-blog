@@ -26,6 +26,30 @@ function optionalFieldClauses(payload, fields) {
   };
 }
 
+// Does the Checklists table hold any card for this setName? (Its partition key, so one cheap Query.)
+async function checklistExists(setName) {
+  const data = await docClient.send(new QueryCommand({
+    TableName: "Checklists",
+    KeyConditionExpression: "setName = :s",
+    ExpressionAttributeValues: { ":s": setName },
+    ProjectionExpression: "cardNumber",
+    Limit: 1
+  }));
+  return (data.Items || []).length > 0;
+}
+
+// checklistSetName lets a set use another set's checklist (e.g. a Collector's Edition). Returns
+// { link, hasChecklist } - hasChecklist from the truth: linked, or the set's own rows - or { error }.
+async function resolveChecklistLink(rawLink, setName) {
+  const link = typeof rawLink === "string" ? rawLink.trim() : "";
+  const own = await checklistExists(setName);
+  if (!link) return { link, hasChecklist: own };
+  if (link === setName) return { error: "A set can't link to its own checklist" };
+  if (own) return { error: `"${setName}" has its own checklist, so it can't use another set's` };
+  if (!(await checklistExists(link))) return { error: `There's no checklist named "${link}"` };
+  return { link, hasChecklist: true };
+}
+
 // A live set's slug is its page address (/reviews/<slug>/), so two live sets
 // can't share one - the site build would refuse. Returns the name of the live
 // set (other than this one) already using the slug, or null.
@@ -167,7 +191,29 @@ if (payload.postBody) {
       };
     }
 
-    const optional = optionalFieldClauses(payload, [["printRun", ":pr"], ["keyRookies", ":kr"], ["retailPrice", ":rp"],["waxPack", ":wp"], ["waxPack2", ":wp2"]]);
+    // Only a payload that carries checklistSetName touches the link and hasChecklist (an older CMS script doesn't).
+    const optionalFields = [["printRun", ":pr"], ["keyRookies", ":kr"], ["retailPrice", ":rp"], ["waxPack", ":wp"], ["waxPack2", ":wp2"]];
+    let checklistClause = "";
+    const checklistValues = {};
+    if (Object.prototype.hasOwnProperty.call(payload, "checklistSetName")) {
+      const checklist = await resolveChecklistLink(payload.checklistSetName, setName);
+      if (checklist.error) {
+        return {
+          statusCode: 400,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Methods": "OPTIONS,PUT"
+          },
+          body: JSON.stringify({ error: checklist.error })
+        };
+      }
+      optionalFields.push(["checklistSetName", ":csn"]);
+      checklistClause = ", hasChecklist = :hc";
+      checklistValues[":hc"] = checklist.hasChecklist;
+    }
+
+    const optional = optionalFieldClauses(payload, optionalFields);
 
     const command = new UpdateCommand({
       TableName: "Cards",
@@ -190,7 +236,7 @@ if (payload.postBody) {
             stars = :stz,
             formats = :fmt,
             headerImgName = :hi,
-            footerImgName = :fi${optional.setClause}${optional.removeClause}
+            footerImgName = :fi${checklistClause}${optional.setClause}${optional.removeClause}
       `,
       ExpressionAttributeValues: {
         ":bs": blogStatus,
@@ -208,6 +254,7 @@ if (payload.postBody) {
         ":fmt": formats,
         ":hi": headerImgName,
         ":fi": footerImgName,
+        ...checklistValues,
         ...optional.values
       }
     });

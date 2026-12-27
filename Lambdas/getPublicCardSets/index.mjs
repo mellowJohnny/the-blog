@@ -31,7 +31,7 @@ export const handler = async () => {
         IndexName: "blogStatus-year-index",
         KeyConditionExpression: "blogStatus = :status",
         // year is a DynamoDB reserved word, so it has to be aliased.
-        ProjectionExpression: "setID, setName, blogCat, #yr, stars, hasChecklist, checklistUpdatedAt, #now, updatedAt, seoURLSlug, seoPageTitle, seoMetaDesc, seoTags, headerImg, headerImgName",
+        ProjectionExpression: "setID, setName, blogCat, #yr, stars, hasChecklist, checklistSetName, checklistUpdatedAt, #now, updatedAt, seoURLSlug, seoPageTitle, seoMetaDesc, seoTags, headerImg, headerImgName",
         ExpressionAttributeNames: { "#yr": "year", "#now": "now" },
         ExpressionAttributeValues: { ":status": "OK" },
         ExclusiveStartKey: lastKey

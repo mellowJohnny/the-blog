@@ -43,8 +43,6 @@ function showCardSetImagePreview(fieldId) {
 const CARD_SET_WAX_PACKS_URL = "https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod"; // getWaxPacks
 const WAX_PACK_FIELDS = ["waxPack", "waxPack2"];
 let waxPackIndexPromise = null;
-const waxPackPicker = {};   // per field: { suggestions, active }
-const waxPackState = (id) => (waxPackPicker[id] ||= { suggestions: [], active: -1 });
 
 const waxPackKey = (pack) => `${pack.year}-${pack.packKey}`;
 // Pack names usually start with their season ("1990-91 Bowman"); the year is added only when one doesn't.
@@ -92,64 +90,9 @@ function setWaxPackField(key, id = "waxPack") {
   });
 }
 
-function renderWaxPackSuggestions(id, matches) {
-  const list = document.getElementById(`${id}Suggestions`);
-  const state = waxPackState(id);
-  state.suggestions = matches;
-  state.active = -1;
-  list.innerHTML = "";
-  if (matches.length === 0) {
-    list.style.display = "none";
-    return;
-  }
-  matches.forEach((pack, i) => {
-    const li = document.createElement("li");
-    li.className = "checklist-typeahead-suggestion";
-    li.setAttribute("role", "option");
-    li.id = `${id}-suggestion-${i}`;
-    li.dataset.index = i;
-    li.textContent = waxPackLabel(pack);
-    list.appendChild(li);
-  });
-  list.style.display = "block";
-}
-
-function hideWaxPackSuggestions(id) {
-  const list = document.getElementById(`${id}Suggestions`);
-  list.style.display = "none";
-  list.innerHTML = "";
-  Object.assign(waxPackState(id), { suggestions: [], active: -1 });
-}
-
-function moveWaxPackActive(id, delta) {
-  const state = waxPackState(id);
-  if (state.suggestions.length === 0) return;
-  state.active = (state.active + delta + state.suggestions.length) % state.suggestions.length;
-  document.querySelectorAll(`#${id}Suggestions .checklist-typeahead-suggestion`).forEach((el, i) => {
-    el.classList.toggle("active", i === state.active);
-  });
-  document.getElementById(`${id}-suggestion-${state.active}`)?.scrollIntoView({ block: "nearest" });
-}
-
-function selectWaxPackSuggestion(id, pack) {
-  hideWaxPackSuggestions(id);
-  setWaxPackField(waxPackKey(pack), id);
-}
-
-// Typing starts a new search, so the old link is dropped until a pack is picked from the list.
-async function onWaxPackSearchInput(id) {
-  const input = document.getElementById(`${id}Search`);
-  const query = input.value.trim().toLowerCase();
-  document.getElementById(id).value = "";
-  showWaxPackNote(id, query ? "Pick a pack from the list to link it." : "No wax pack linked.");
-  if (query.length < 2) {
-    hideWaxPackSuggestions(id);
-    return;
-  }
-  const packs = await loadWaxPackIndex();
-  if (input.value.trim().toLowerCase() !== query) return;   // the field moved on while the index loaded
-
-  const matches = packs
+// Every pack matching the search, names starting with it first; all of them, as the list scrolls.
+async function searchWaxPacks(query) {
+  return (await loadWaxPackIndex())
     .filter((pack) => waxPackLabel(pack).toLowerCase().includes(query))
     .sort((a, b) => {
       const aStarts = a.name.toLowerCase().startsWith(query);
@@ -157,33 +100,21 @@ async function onWaxPackSearchInput(id) {
       if (aStarts !== bStarts) return aStarts ? -1 : 1;
       return a.year - b.year || a.name.localeCompare(b.name);
     });
-  renderWaxPackSuggestions(id, matches);   // every match: the list scrolls (max-height in .checklist-typeahead-suggestions)
 }
 
-// Wires one Wax Pack field: typing, keys, list clicks and click-outside. Emptying the search
-// field (or its own clear button) unlinks the pack, through onWaxPackSearchInput().
+// Wires one Wax Pack field (initCmsTypeahead(), cmsFormUI.js). Typing starts a new search, so the old link
+// is dropped until a pack is picked; emptying the field (or its own clear button) unlinks the pack.
 function initWaxPackField(id) {
   const input = document.getElementById(`${id}Search`);
   const list = document.getElementById(`${id}Suggestions`);
   if (!input || !list) return;
-  const state = waxPackState(id);
-
-  input.addEventListener("input", () => onWaxPackSearchInput(id));
-  input.addEventListener("keydown", (e) => {
-    if (list.style.display === "none") return;
-    if (e.key === "ArrowDown") { e.preventDefault(); moveWaxPackActive(id, 1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); moveWaxPackActive(id, -1); }
-    else if (e.key === "Enter" && state.active >= 0) {
-      e.preventDefault();
-      selectWaxPackSuggestion(id, state.suggestions[state.active]);
-    } else if (e.key === "Escape") hideWaxPackSuggestions(id);
-  });
-  list.addEventListener("click", (e) => {
-    const li = e.target.closest(".checklist-typeahead-suggestion");
-    if (li) selectWaxPackSuggestion(id, state.suggestions[Number(li.dataset.index)]);
-  });
-  document.addEventListener("click", (e) => {
-    if (list.style.display !== "none" && !input.contains(e.target) && !list.contains(e.target)) hideWaxPackSuggestions(id);
+  initCmsTypeahead({
+    input, list, search: searchWaxPacks, label: waxPackLabel,
+    onPick: (pack) => setWaxPackField(waxPackKey(pack), id),
+    onType: (query) => {
+      document.getElementById(id).value = "";
+      showWaxPackNote(id, query ? "Pick a pack from the list to link it." : "No wax pack linked.");
+    }
   });
 }
 
@@ -197,7 +128,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
    */
 
   // NOTE: We don't pass in the textarea content from the form anymore, we call the TinyMCE API to get it
-  async function createCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, blogCat, printRun, keyRookies, retailPrice, waxPack, waxPack2) {
+  async function createCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, blogCat, printRun, keyRookies, retailPrice, waxPack, waxPack2, checklistSetName) {
 
   // Basic client-side validation - setName and year are marked required in
   // the HTML, but the Submit button is type="button" (not type="submit"),
@@ -267,7 +198,8 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
     keyRookies,
     retailPrice,
     waxPack,
-    waxPack2
+    waxPack2,
+    checklistSetName
   };
 
   // make API call to cardPost endpoint with parameters and use promises to get response
@@ -314,7 +246,7 @@ document.addEventListener("DOMContentLoaded", () => WAX_PACK_FIELDS.forEach(init
  * Updates an existing card set review via the updateCardSet API.
  */
 
-async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, printRun, keyRookies, retailPrice, waxPack, waxPack2)
+async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, author, setName, size, subsets, stars, formats, year, headerImgName, footerImgName, mfg, printRun, keyRookies, retailPrice, waxPack, waxPack2, checklistSetName)
 {
   const slugProblem = seoSlugProblem(seoURLSlug); // cmsFormUI.js
   if (slugProblem) {
@@ -349,7 +281,8 @@ async function updateCardSet(blogStatus, seoMetaDesc, seoURLSlug, seoTags, autho
     keyRookies,
     retailPrice,
     waxPack,
-    waxPack2
+    waxPack2,
+    checklistSetName
   };
 
   getAuthToken().then(token => fetch("https://bb8yehibjb.execute-api.us-east-2.amazonaws.com/dev", {
@@ -431,6 +364,7 @@ function initCardSetForm(mode) {
   initPreviewDialog();
   document.getElementById("seoURLSlug").addEventListener("input", showSlugAddress);
   updateSeoCharCounts();
+  initSetChecklistCard();
   if (mode === "new") document.querySelectorAll('input[name="blogStatus"]').forEach((radio) => radio.addEventListener("change", labelNewSetButton));
   if (mode === "edit") fetchCardSetByID(new URLSearchParams(location.search).get("setID"));
 }
@@ -457,7 +391,7 @@ function saveCardSetForm(mode) {
   const v = cardSetFieldValue;
   const common = [cardSetRadioValue("blogStatus"), v("seoMetaDesc"), v("seoURLSlug"), v("seoTags"), v("author"),
     v("setName"), v("size"), v("subsets"), v("stars"), v("formats"), v("year"), v("headerImgName"), v("footerImgName"), v("mfg")];
-  const extras = [v("printRun"), v("keyRookies"), v("retailPrice"), v("waxPack"), v("waxPack2")];
+  const extras = [v("printRun"), v("keyRookies"), v("retailPrice"), v("waxPack"), v("waxPack2"), v("checklistSetName")];
   if (mode === "new") createCardSet(...common, cardSetRadioValue("blogCat"), ...extras);
   else updateCardSet(...common, ...extras);
 }
@@ -486,19 +420,88 @@ function showCardSetEditHead(set) {
     const date = new Date(saved).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Toronto" });
     document.getElementById("lastSaved").textContent = `Last saved ${date}`;
   }
-  if (row.hasChecklist) loadSetChecklistSummary(row.setName);
+  renderSetChecklistCard();
+}
+
+//*------------------------------------------ The Checklist card --------------------------------------*
+// The set's own checklist (Manage checklist), another set's it uses through #checklistSetName (Remove link),
+// or none (Add checklist, a picker of the existing checklists). A link is saved with the form's Save button.
+
+let _loadedSetOwnChecklist = false;   // the loaded set has a checklist under its own name
+let _loadedChecklistSetName = "";     // ...or the checklist it links to, as saved
+
+function initSetChecklistCard() {
+  const input = document.getElementById("checklistLinkSearch");
+  if (!input) return;
+  initCmsTypeahead({
+    input, list: document.getElementById("checklistLinkSuggestions"),
+    search: searchChecklistNames, label: (name) => name,
+    onPick: (name) => { input.value = ""; linkSetChecklist(name); }
+  });
+  renderSetChecklistCard();
+}
+
+// Every checklist (fetchChecklistGroups(), cmsChecklists.js) but the set's own, names starting with the search first.
+async function searchChecklistNames(query) {
+  const own = cardSetFieldValue("setName").trim();
+  const sets = await fetchChecklistGroups().catch((error) => { console.log("Checklist list error:", error); return []; });
+  return sets.map((set) => set.setName).filter((name) => name && name !== own && name.toLowerCase().includes(query))
+    .sort((a, b) => {
+      const aStarts = a.toLowerCase().startsWith(query);
+      if (aStarts !== b.toLowerCase().startsWith(query)) return aStarts ? -1 : 1;
+      return a.localeCompare(b);
+    })
+    .slice(0, 8);
+}
+
+function showSetChecklistPicker() {
+  document.getElementById("checklistLinkPicker").hidden = false;
+  document.getElementById("addChecklistButton").hidden = true;
+  document.getElementById("checklistLinkSearch").focus();
+}
+
+// name "" removes the link. Either way it takes effect when the set is saved.
+function linkSetChecklist(name) {
+  document.getElementById("checklistSetName").value = name;
+  renderSetChecklistCard();
+  document.getElementById(name ? "unlinkChecklistButton" : "addChecklistButton").focus();
+}
+
+function renderSetChecklistCard() {
+  const el = (id) => document.getElementById(id);
+  const link = cardSetFieldValue("checklistSetName");
+  const own = _loadedSetOwnChecklist;
+  const unsaved = link !== _loadedChecklistSetName ? " · Save to apply." : "";
+  el("manageChecklistLink").hidden = !own;
+  el("unlinkChecklistButton").hidden = own || !link;
+  el("addChecklistButton").hidden = own || Boolean(link);
+  el("checklistLinkPicker").hidden = true;
+  const upload = el("uploadChecklistLink");   // setEdit.html only: a new set has nothing to attach an upload to
+  if (upload) {
+    upload.hidden = own || Boolean(link);
+    upload.href = `/cms/uploadChecklist.html?${new URLSearchParams({ set: cardSetFieldValue("setName").trim() })}`;
+  }
+  const summary = el("setChecklistSummary");
+  if (own) loadSetChecklistSummary(cardSetFieldValue("setName").trim());
+  else if (!link) summary.textContent = `No checklist${unsaved || " yet."}`;
+  else if (unsaved) summary.textContent = `Uses the ${link} checklist${unsaved}`;
+  else loadSetChecklistSummary(link, `Uses the ${link} checklist: `);
 }
 
 // The Checklist card: base cards, rookies and insert cards, from the public checklist endpoint.
-async function loadSetChecklistSummary(setName) {
+async function loadSetChecklistSummary(setName, prefix = "") {
   const out = document.getElementById("setChecklistSummary");
   try {
     const response = await fetch(`${CARD_SET_CHECKLIST_URL}?setName=${encodeURIComponent(setName)}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const items = await response.json();
+    if (items.length === 0) {
+      out.textContent = `${prefix || "The checklist: "}no cards. It may have been deleted.`;
+      return;
+    }
     const inserts = items.filter((item) => item.type === "insertSet").length;
     const rookies = items.filter((item) => item.notes && /\bRC\b/.test(item.notes)).length;
-    out.textContent = [`${items.length - inserts} cards`, `${rookies} rookies`, inserts && `${inserts} insert cards`]
+    out.textContent = prefix + [`${items.length - inserts} cards`, `${rookies} rookies`, inserts && `${inserts} insert cards`]
       .filter(Boolean).join(" · ");
   } catch (error) {
     console.log("Checklist summary error:", error);
@@ -728,7 +731,9 @@ function setCardSetExpanded(open) {
       // site's rendering - see cardSetPreviewMarkup(). The live site reads the
       // date off `now`, not `date` (see DATA_MODEL.md on field naming).
       _loadedSetDate = set.now;
-      _loadedSetHasChecklist = set.hasChecklist;
+      _loadedChecklistSetName = set.checklistSetName || "";
+      _loadedSetOwnChecklist = Boolean(set.hasChecklist) && !_loadedChecklistSetName;
+      document.getElementById("checklistSetName").value = _loadedChecklistSetName;
 
       populateCardSet(
         set.blogStatus,
@@ -868,10 +873,9 @@ function setStarRating(value, containerId = "starRatingWidget") {
 //********************************************* Preview dialog *********************************************
 // The Preview button's dialog (#previewModal) on both card set forms: render, Desktop/Phone, close.
 
-// Set by fetchCardSetByID() on setEdit.html. Stay null on
+// Set by fetchCardSetByID() on setEdit.html. Stays null on
 // createCardSet.html, where the set doesn't exist yet.
 let _loadedSetDate = null;
-let _loadedSetHasChecklist = false;
 
 // The Preview button: renders the form as the live review, in the dialog, at desktop width.
 function openPreview() {
@@ -926,7 +930,7 @@ function cardSetPreviewMarkup(postBody) {
     author: v("author"),
     date: _loadedSetDate || Date.now(),
     postBody,
-    hasChecklist: _loadedSetHasChecklist,
+    hasChecklist: _loadedSetOwnChecklist || Boolean(v("checklistSetName")),
     printRun: v("printRun"), keyRookies: v("keyRookies"), retailPrice: v("retailPrice"),
     waxPack: v("waxPack"), waxPack2: v("waxPack2"),
     interactive: false

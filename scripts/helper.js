@@ -136,6 +136,7 @@ function buildCardSetMarkup({
   headerImgUrl, footerImgUrl,
   author, date, postBody,
   hasChecklist = false,
+  checklistSetName = "",
   interactive = true,
   printRun = "",
   keyRookies = "",
@@ -153,8 +154,10 @@ function buildCardSetMarkup({
 
   // setName goes via data-set-name, not inline onclick, since it can contain apostrophes.
   // The href is the set's checklist page, for crawlers and new tabs; a plain click opens the modal instead.
+  // data-checklist-name: the other set's checklist this one uses (checklistSetName), when it links one.
+  const checklistName = checklistSetName ? ` data-checklist-name="${escapeHtml(checklistSetName)}"` : "";
   const checklistRow = hasChecklist
-    ? `<div class="set-detail-row"><a href="${escapeHtml(checklistHref)}" class="checklist-view-link" data-set-name="${escapeHtml(setName)}"${interactive ? ' onclick="openChecklistModal(this); return false;"' : ''}>Checklist</a></div>`
+    ? `<div class="set-detail-row"><a href="${escapeHtml(checklistHref)}" class="checklist-view-link" data-set-name="${escapeHtml(setName)}"${checklistName}${interactive ? ' onclick="openChecklistModal(this); return false;"' : ''}>Checklist</a></div>`
     : "";
 
   // Optional links to the set's one or two packs ("<year>-<packKey>"): open them in a modal

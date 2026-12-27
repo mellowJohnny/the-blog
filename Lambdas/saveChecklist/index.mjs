@@ -61,7 +61,7 @@
 // silently never linking the two.
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, QueryCommand, BatchWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, QueryCommand, ScanCommand, BatchWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 
 const client = new DynamoDBClient({ region: "us-east-2" });
 const db = DynamoDBDocumentClient.from(client);
@@ -158,7 +158,7 @@ async function setCardsHasChecklist(setName, value) {
   // checklistUpdatedAt changes on every save, so the Cards stream always starts a site build
   // (cardsRebuildTrigger), which rewrites the set's checklist page and its sitemap date.
   const items = result.Items || [];
-  for (const item of items) {
+  for (const item of [...items, ...(await setsLinkedTo(setName))]) {
     await db.send(new UpdateCommand({
       TableName: CARDS_TABLE_NAME,
       Key: { setName: item.setName, year: item.year },
@@ -168,6 +168,26 @@ async function setCardsHasChecklist(setName, value) {
   }
 
   return items.length; // matched-item count, so the caller can tell a genuine zero-match apart from success
+}
+
+// Sets that use this checklist through their checklistSetName (e.g. a Collector's Edition), so
+// they follow it too. Cards is small (one item per set), so a filtered Scan of its keys.
+async function setsLinkedTo(setName) {
+  const linked = [];
+  let lastKey;
+  do {
+    const data = await db.send(new ScanCommand({
+      TableName: CARDS_TABLE_NAME,
+      FilterExpression: "checklistSetName = :setName",
+      ExpressionAttributeValues: { ":setName": setName },
+      ProjectionExpression: "setName, #yr",
+      ExpressionAttributeNames: { "#yr": "year" },
+      ExclusiveStartKey: lastKey
+    }));
+    linked.push(...(data.Items || []));
+    lastKey = data.LastEvaluatedKey;
+  } while (lastKey);
+  return linked;
 }
 
 // Does this setName still have ANY checklist rows left? Used after a
