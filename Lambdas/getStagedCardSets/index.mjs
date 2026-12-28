@@ -16,10 +16,12 @@ export const handler = async () => {
     TableName: "Cards",
     IndexName: "blogStatus-year-index",
     // hasChecklist is projected for uploadChecklist.html's Set Name
-    // type-ahead, which offers only sets that have a checklist to manage.
-    ProjectionExpression: "setName, setID, blogCat, hasChecklist, #yr",
+    // type-ahead, which offers only sets that have a checklist to manage;
+    // now (created) and updatedAt for the CMS Dashboard's Recently edited list.
+    ProjectionExpression: "setName, setID, blogCat, hasChecklist, #yr, #now, updatedAt",
     ExpressionAttributeNames: {
-      "#yr": "year"
+      "#yr": "year",
+      "#now": "now"
     },
     KeyConditionExpression: "blogStatus = :status",
     ExpressionAttributeValues: {

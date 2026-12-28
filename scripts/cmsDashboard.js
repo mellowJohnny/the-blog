@@ -3,6 +3,7 @@
 
 const DASHBOARD_SOURCES = {
   cardSets: "https://jlpd8ec14j.execute-api.us-east-2.amazonaws.com/prod", // getPublicCardSets API
+  draftSets: "https://ecy21wzgkl.execute-api.us-east-2.amazonaws.com/dev", // getStagedCardSets API (needs the token)
   waxPacks: "https://efh9lu4988.execute-api.us-east-2.amazonaws.com/prod", // getWaxPacks API
   figures: "https://j35hpf8jb8.execute-api.us-east-2.amazonaws.com/prod", // getSportspicks API
   moneyWax: "https://cy61s6bfnd.execute-api.us-east-2.amazonaws.com/prod" // getMoneyWax API
@@ -34,9 +35,10 @@ function dashShortDate(iso) {
 }
 
 // One list (an array) per source; a failed source comes back null so the others still show.
-async function fetchDashboardSource(url) {
+async function fetchDashboardSource(url, auth = false) {
   try {
-    const response = await fetch(url, { cache: "no-store" });
+    const headers = auth ? { "Authorization": await getAuthToken() } : {};
+    const response = await fetch(url, { cache: "no-store", headers });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   } catch (error) {
@@ -45,12 +47,14 @@ async function fetchDashboardSource(url) {
   }
 }
 
-// Every item from the four sources as { title, type, href, updatedAt }.
-function recentItems({ cardSets, waxPacks, figures, moneyWax }) {
+// Every item from the sources as { title, type, href, updatedAt }; a set never re-saved has only now (created).
+function recentItems({ cardSets, draftSets, waxPacks, figures, moneyWax }) {
   const enc = encodeURIComponent;
+  const setItem = (set, type) => ({ title: set.setName, type,
+    href: `setEdit.html?setID=${enc(set.setID)}`, updatedAt: set.updatedAt || set.now });
   return [
-    ...(cardSets || []).map((set) => ({ title: set.setName, type: "Card Set",
-      href: `setEdit.html?setID=${enc(set.setID)}`, updatedAt: set.updatedAt })),
+    ...(cardSets || []).map((set) => setItem(set, "Card Set")),
+    ...(draftSets || []).map((set) => setItem(set, "Card Set (draft)")),
     ...(waxPacks || []).map((pack) => ({ title: pack.name, type: "Wax Pack",
       href: `waxPackEdit.html?year=${enc(pack.year)}&packKey=${enc(pack.packKey)}`, updatedAt: pack.updatedAt })),
     ...(figures || []).map((fig) => ({ title: `${fig.playerName} - ${fig.series}`, type: "Figure",
@@ -63,7 +67,7 @@ function recentItems({ cardSets, waxPacks, figures, moneyWax }) {
 async function loadRecentlyEdited() {
   const statusEl = document.getElementById("recentStatus");
   const names = Object.keys(DASHBOARD_SOURCES);
-  const lists = await Promise.all(names.map((name) => fetchDashboardSource(DASHBOARD_SOURCES[name])));
+  const lists = await Promise.all(names.map((name) => fetchDashboardSource(DASHBOARD_SOURCES[name], name === "draftSets")));
   const sources = Object.fromEntries(names.map((name, i) => [name, lists[i]]));
 
   const items = recentItems(sources)
