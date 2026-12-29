@@ -6371,7 +6371,7 @@ body:has(.site-footer) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-snap-align: end;
-  background-color: var(--color-white);
+  background-color: var(--color-page-bg); /* the pages' own light blue */
   color: var(--color-text);
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
