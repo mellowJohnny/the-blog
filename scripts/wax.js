@@ -560,17 +560,18 @@ function voteWidgetHtml(setName, year, upvotes, downvotes, existingVote) {
                 <span class="vote-count" id="${type}votes-${voteKey}">${count || 0}</span>
             </button>`;
   return `
-        <div class="vote-widget" id="vote-widget-${voteKey}">${button("up", "&#128077;", "Love this set!", upvotes)}${button("down", "&#128078;", "Not a fan...", downvotes)}
+        <div class="vote-widget" id="vote-widget-${voteKey}" data-pagefind-ignore>${button("up", "&#128077;", "Love this set!", upvotes)}${button("down", "&#128078;", "Not a fan...", downvotes)}
         </div>`;
 }
 
 // Everything under a review: the pagination row (its Back/Next links, paginationHtml()) and the votes.
 // DOM-free: displayCardSet() and tools/generateReviewPages both write it, so the two can't drift.
+// data-pagefind-ignore keeps both out of the search index, so excerpts quote the review, not "Next Up".
 function reviewTailHtml(setName, year, upvotes, downvotes, existingVote, pagination) {
   return `
         <br>
         <hr/>
-        <div id="paginationControls" class="pagination-controls">${pagination}</div>
+        <div id="paginationControls" class="pagination-controls" data-pagefind-ignore>${pagination}</div>
         ${voteWidgetHtml(setName, year, upvotes, downvotes, existingVote)}
         <br><br>
     `;
