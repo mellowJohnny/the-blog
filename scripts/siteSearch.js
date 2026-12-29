@@ -135,8 +135,19 @@ async function searchSiteReviews(query) {
     loadSiteSearchIndex()]);
   if (!pagefind) return null;
   const search = await pagefind.search(query);
-  const reviews = await Promise.all(search.results.slice(0, SITE_SEARCH_LIMIT).map((result) => result.data()));
-  return { sets, players, reviews, total: search.results.length };
+  const pages = await Promise.all(search.results.slice(0, SITE_SEARCH_LIMIT).map((result) => result.data()));
+  // One list of set reviews: sets named by the query first (with Pagefind's excerpt when it found that page
+  // too), then the rest of Pagefind's. A named set past the loaded pages may already be in the total.
+  const byUrl = new Map(pages.map((page) => [page.url, page]));
+  const named = sets.map((set) => {
+    const url = `/reviews/${encodeURIComponent(set.seoURLSlug)}/`;
+    const page = byUrl.get(url);
+    byUrl.delete(url);
+    return { url, title: set.setName, excerpt: page?.excerpt || "", indexed: Boolean(page) };
+  });
+  const rest = [...byUrl.values()].map((page) => ({ url: page.url, title: page.meta.title || page.url, excerpt: page.excerpt }));
+  const unindexed = search.results.length > pages.length ? 0 : named.filter((review) => !review.indexed).length;
+  return { players, reviews: [...named, ...rest], total: search.results.length + unindexed };
 }
 
 // Keeps ?q= in step with the page's box, so a search can be shared or reloaded.
@@ -179,28 +190,31 @@ async function runSiteSearch(box) {
 }
 
 function siteSearchSummary({ total, reviews }, query) {
-  if (!total) return `No reviews mention "${query}".`;
-  const count = `${total} review${total === 1 ? "" : "s"} mention${total === 1 ? "s" : ""} "${query}"`;
+  if (!total) return `No set reviews match "${query}".`;
+  const count = `${total} set review${total === 1 ? "" : "s"} match${total === 1 ? "es" : ""} "${query}"`;
   return total > reviews.length ? `${count}. Showing the top ${reviews.length}.` : `${count}.`;
 }
 
-// Sets, Players, then Reviews; a section with nothing in it is left out. Pagefind escapes the excerpt
-// itself and adds only <mark> around the matches, so it's inserted as HTML.
-function renderSiteSearchResults({ sets, players, reviews }) {
-  const setRows = sets.map((set) => `
-    <li class="site-search-set"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(set.setName)}</a></li>`).join("");
+// An excerpt cut off mid-sentence gets a closing ellipsis (styles.css); one ending a sentence doesn't ("card.…").
+function siteSearchExcerptClass(excerpt) {
+  const text = excerpt.replace(/<[^>]*>/g, "").trim();
+  return /[.!?]["'’”)]?$/.test(text) ? "site-search-excerpt" : "site-search-excerpt site-search-excerpt-cut";
+}
+
+// Players (a short list), then Set Reviews; a section with nothing in it is left out. Pagefind escapes the
+// excerpt itself and adds only <mark> around the matches, so it's inserted as HTML.
+function renderSiteSearchResults({ players, reviews }) {
   const playerRows = players.map((player) => `
     <li class="site-search-player"><a href="/siteSearch.html?player=${encodeURIComponent(player.name)}"
       data-player="${escapeHtml(player.name)}">${escapeHtml(player.name)}</a>
       <span class="site-search-count">${player.cards} card${player.cards === 1 ? "" : "s"}</span></li>`).join("");
-  const reviewRows = reviews.map((page) => `
+  const reviewRows = reviews.map((review) => `
     <li class="site-search-result">
-      <a class="site-search-review" href="${escapeHtml(page.url)}">${escapeHtml(page.meta.title || page.url)}</a>
-      <p class="site-search-excerpt">${page.excerpt}</p>
+      <a class="site-search-review" href="${escapeHtml(review.url)}">${escapeHtml(review.title)}</a>
+      ${review.excerpt ? `<p class="${siteSearchExcerptClass(review.excerpt)}">${review.excerpt}</p>` : ""}
     </li>`).join("");
-  return (setRows ? `<h2 class="site-search-section">Sets</h2><ul class="site-search-sets">${setRows}</ul>` : "")
-    + (playerRows ? `<h2 class="site-search-section">Players</h2><ul class="site-search-sets">${playerRows}</ul>` : "")
-    + (reviewRows ? `<h2 class="site-search-section">Reviews</h2><ol class="site-search-results">${reviewRows}</ol>` : "");
+  return (playerRows ? `<h2 class="site-search-section">Players</h2><ul class="site-search-players">${playerRows}</ul>` : "")
+    + (reviewRows ? `<h2 class="site-search-section">Set Reviews</h2><ol class="site-search-results">${reviewRows}</ol>` : "");
 }
 
 //********************************* A player's cards **********************************

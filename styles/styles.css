@@ -6186,13 +6186,13 @@ body:has(.site-footer) {
   opacity: 0.75;
 }
 
-/* The search (siteSearch.js), on its page and in the slide-out: Sets, Players, then Reviews,
+/* The search (siteSearch.js), on its page and in the slide-out: Players, then Set Reviews,
    one divided row each, like a player's set group. */
 .site-search-section {
   margin: 24px 0 0 0;
 }
 
-.site-search-sets,
+.site-search-players,
 .site-search-results {
   list-style: none;
   padding-left: 0;
@@ -6200,7 +6200,6 @@ body:has(.site-footer) {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 
-.site-search-set,
 .site-search-player {
   padding: 12px 0;
   border-bottom: 1px solid var(--color-input-border);
@@ -6235,7 +6234,6 @@ body:has(.site-footer) {
   border-bottom: 1px solid var(--color-input-border);
 }
 
-.site-search-set a,
 .site-search-player a,
 .site-search-review {
   color: var(--color-link);
@@ -6243,14 +6241,23 @@ body:has(.site-footer) {
   text-decoration: underline;
 }
 
-.site-search-set a:hover,
 .site-search-player a:hover,
 .site-search-review:hover {
   color: var(--color-accent-hover);
 }
 
+/* The words around the match, quoted from the review: grey italic, in ellipses since it's cut mid-text (the
+   closing one only when it stops mid-sentence). "/ ''" keeps screen readers from saying "dot dot dot". */
 .site-search-excerpt {
   margin: 8px 0 0 0;
+  font-style: italic;
+  color: var(--color-grey-dark);
+}
+
+.site-search-excerpt::before,
+.site-search-excerpt-cut::after {
+  content: "…";
+  content: "…" / "";
 }
 
 /* Pagefind marks the matched words: bold, not the browser's yellow highlight */
