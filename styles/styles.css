@@ -6322,6 +6322,7 @@ body:has(.site-footer) {
    right closes it natively. --drawer-backdrop (0 closed, 1 open) dims the page behind. */
 .site-search-drawer {
   --drawer-width: min(480px, 100vw - 48px);
+  --drawer-top: 32px; /* the sheet starts this far down, so a strip of the masthead shows (dimmed) above it */
   --drawer-backdrop: 0;
   inset: 0;
   width: auto;
@@ -6363,7 +6364,8 @@ body:has(.site-footer) {
 
 /* svh, not dvh: the sheet doesn't jump when the iOS address bar resizes mid-swipe */
 .site-search-drawer-sheet {
-  height: 100svh;
+  height: calc(100svh - var(--drawer-top));
+  margin-top: var(--drawer-top);
   box-sizing: border-box;
   padding: 24px clamp(16px, 5vw, 32px); /* narrower sides on a phone, so the search placeholder fits */
   overflow-y: auto;
