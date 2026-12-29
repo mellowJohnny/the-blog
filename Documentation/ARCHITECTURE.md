@@ -57,15 +57,18 @@ The static site is deployed via **AWS Amplify Hosting**,
 connected directly to this repo's git history. Until 2026-10-30 no
 build config was checked in and Amplify ran its default no-op build
 (the app's console build spec is `commands: []`). A root `amplify.yml`
-now exists and runs, in order: `npm ci` (installs one dev dependency,
-`esbuild`, from the root `package.json`/`package-lock.json`);
+now exists and runs, in order: `npm ci` (installs the two build tools,
+`esbuild` and `pagefind`, from the root `package.json`/`package-lock.json`);
 `node tools/generateReviewPages/generate.mjs`, which writes the
 `/reviews/<slug>/` pages (with the review itself pre-rendered), the
 `/reviews/<slug>/checklist/` pages, `reviews/index.json` and
 `sitemap.xml` into the build output (all gitignored, never committed)
 and pre-renders the nav,
 footer, year picker and Browse By Set columns into the build's copy of the
-pages; `node tools/minifyAssets/minify.mjs`, which minifies the public
+pages; `pagefind` (since 2026-12-27), which indexes the review pages'
+`#cardSetDiv` into `/pagefind/`, the site search's review index (fatal
+since the search launched on 2026-12-28: a failed index fails the build);
+`node tools/minifyAssets/minify.mjs`, which minifies the public
 scripts and `styles.css` in place in the build's copy (the repo keeps
 readable source; about 67 KB becomes 34.5 KB over the wire);
 `rm -rf node_modules`, since the artifact is the whole directory and the
@@ -213,7 +216,7 @@ elsewhere. Practically, that means:
 
 Plain multi-page HTML site, no bundler/framework (the deployed public scripts and stylesheet are minified copies made in the Amplify build; the repo holds the readable source — see `REVIEW_PAGES.md`):
 
-- Every page is a standalone `.html` file at the repo root (`index.html`, `about.html`, `waxReviews.html`, `browseBySet.html`, `checklists.html`, `playerSearch.html`, `lockout.html`, `theJunkWaxYears.html`, `timeline.html`, `waxMuseum.html`, `mcfarlanesGarage.html`) or under `/cms`. `cards.html` and `cardChecker.html` were archived to `Old HTML Pages/` on 2026-08-15, and `tech.html` and `example.html` on 2026-11-05; that folder isn't published — see `FRONTEND.md`.
+- Every page is a standalone `.html` file at the repo root (`index.html`, `about.html`, `waxReviews.html`, `browseBySet.html`, `checklists.html`, `siteSearch.html`, `lockout.html`, `theJunkWaxYears.html`, `timeline.html`, `waxMuseum.html`, `mcfarlanesGarage.html`) or under `/cms`. `cards.html` and `cardChecker.html` were archived to `Old HTML Pages/` on 2026-08-15, and `tech.html` and `example.html` on 2026-11-05; that folder isn't published — see `FRONTEND.md`.
 - Shared behaviour lives in `/scripts/*.js`, included per-page via `<script src>` tags — see `FRONTEND.md` for which script does what.
 - Styling is a single `styles/styles.css`.
 - Pages read query-string parameters (`?year=`, `?blogType=`, `?pageName=`, `?blogCat=`) to decide what content to fetch and how to render the nav — see `FRONTEND.md`. The exception is the card set reviews: each has a generated page at `/reviews/<slug>/` with those values fixed in the HTML, while the old query-string URLs still work (`REVIEW_PAGES.md`).
@@ -231,7 +234,7 @@ Plain multi-page HTML site, no bundler/framework (the deployed public scripts an
 
 - **TinyMCE** (cloud-hosted, API key embedded in `cms/*.html`) — WYSIWYG editor used for blog post bodies and card set review bodies in the CMS. The key only works on domains approved in the Tiny account it came from; an unapproved domain gets a "domain is not registered" banner and a disabled editor. The current key is from an account created 2026-10-13, with `junkwaxhockey.com` and `www.junkwaxhockey.com` approved.
 - **OpenWeatherMap** — the weather widget (`scripts/blogs.js`), whose only page, `tech.html`, was archived on 2026-11-05, so nothing live calls it now; API key is hardcoded client-side (`49f84d9cdb7907dfd2b02085e270372e`) — this is visible to anyone viewing page source, worth being aware of even though OpenWeather free-tier keys are generally meant to be used this way.
-- **NHL API** (`api-web.nhle.com`, plus NHL.com's content API `forge-dapi.d3.nhle.com`) — free, undocumented, no API key. Feeds the scores ticker and the game modal on the ticker pages (Wax Reviews, Player Search, Browse By Set, Lockout, The Junk Wax Years, Timeline), always through the `getNhlScores`/`getNhlGameDetails` Lambdas because `api-web` sends no CORS headers; only images (`assets.nhle.com`, `media.d3.nhle.com`) load directly in the browser. See `NHL_API.md`.
+- **NHL API** (`api-web.nhle.com`, plus NHL.com's content API `forge-dapi.d3.nhle.com`) — free, undocumented, no API key. Feeds the scores ticker and the game modal on the ticker pages (Wax Reviews, Browse By Set, Lockout, The Junk Wax Years, Timeline), always through the `getNhlScores`/`getNhlGameDetails` Lambdas because `api-web` sends no CORS headers; only images (`assets.nhle.com`, `media.d3.nhle.com`) load directly in the browser. See `NHL_API.md`.
 - **HockeyTech** (`lscluster.hockeytech.com`) — the PWHL's stats provider, no public API. Feeds the PWHL section of the scores ticker, always through the `getPwhlScores` Lambda: the feed returns an empty response to any request with an `Origin` header, so browsers can't call it. Uses the PWHL site's own public key. See `PWHL_API.md`.
 - **Brightcove** — the NHL's own video player (`players.brightcove.net`, account `6415718365001`), embedded as an `<iframe>` in the game modal for highlights, loaded only when the visitor clicks play. Plays NHL pre-roll ads.
 - **Twilio** — outbound SMS for the Autobus Messaging Platform, called from the `sendAlertHandler` Lambda using account credentials stored as Lambda environment variables (not in this repo).

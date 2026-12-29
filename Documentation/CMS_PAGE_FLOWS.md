@@ -88,12 +88,14 @@ date (Toronto time), paints each Site health row's summary from
 days old; older ones are pruned) and calls `loadRecentlyEdited()`;
 then `initTodoList()` (`cmsTodo.js`).
 
-**Recently edited** → `loadRecentlyEdited()` calls four public GETs in
+**Recently edited** → `loadRecentlyEdited()` calls five GETs in
 parallel, each with `cache: "no-store"` (the endpoints are
 browser-cached for 30 minutes, and the point is to see a save made
 moments ago):
 - **Get all live sets (public)** → `getPublicCardSets` → `Cards`
-  (live sets only; staged sets don't appear);
+  (live sets only);
+- **Get staged sets** → `getStagedCardSets` → `Cards` (drafts, sent with
+  the Cognito token);
 - **Get wax packs (public)** → `getWaxPacks` → `WaxPacks`;
 - **Get sportspicks (public)** → `getSportspicks` → `Sportspicks`;
 - **Get Money Wax (public)** → `getMoneyWax` → `MoneyWax` (a full-table
@@ -772,8 +774,9 @@ on failure so a retry can run.
   "Showing N of M sets".
 - Each row's set name carries **Review linked** (to `setEdit.html`) when
   a review holds the set's `setID`, or "Player Search only, no review
-  yet" otherwise. That second case is by design, not a defect: a
-  checklist can feed Player Search before its review exists.
+  yet" otherwise (the label predates the retired Player Search page).
+  That second case is by design, not a defect: a checklist feeds the
+  search's player results before its review exists.
 - **Add Cards** → `uploadChecklist.html?set=<name>`, the upload page
   with the set name filled in, for a new group.
 - **Edit** → `toggleChecklistDetail()` opens one detail row under the
@@ -1023,12 +1026,12 @@ check's own status line and results area inside Details, as before.
   whose `setName` matches no `Cards` review — the `setName` is the only
   link between the two tables, and nothing enforces it, so a typo, a
   renamed review or a deleted review silently leaves an **orphaned
-  checklist** (it still feeds Player Search, but its `waxReviews.html`
-  "Checklist" link can never appear)
+  checklist** (it still feeds the search's player results, but its
+  `waxReviews.html` "Checklist" link can never appear)
   → `runChecklistIntegrityCheck()` (`adminTools.js`, `async`) — calls
   **Search players by name** in its `audit=1` mode (the same
-  `searchPlayerName` Lambda `PUBLIC_PAGE_FLOWS.md` traces for
-  `playerSearch.html`, repurposed here for a data-integrity check
+  `searchPlayerName` Lambda that is Search's fallback for a player's
+  cards, repurposed here for a data-integrity check
   rather than an actual name search) with `cache: "reload"` so a re-run
   after a delete isn't served from the endpoint's 30-minute cache. The
   response's `orphans` list has one entry per orphaned **checklist**

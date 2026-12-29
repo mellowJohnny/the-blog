@@ -243,8 +243,12 @@ holds only AMP SMS now that `admin.html` is gone.
     for that visit and isn't stored.
 - **Recently edited**: the 5 most recently saved items, newest
   first, each linking to its edit page, dated "Dec 13". It merges
-  `updatedAt` from four public GETs fetched once on load:
-  `getPublicCardSets` (live sets only), `getWaxPacks`, `getSportspicks`
+  `updatedAt` from five GETs fetched once on load:
+  `getPublicCardSets` (live sets), `getStagedCardSets` (draft sets,
+  labelled "Card Set (draft)"; it sends the Cognito token, and a draft
+  saved before `updatedAt` existed falls back to its `now`; since
+  2026-12-28, when its projection gained `now` and `updatedAt`),
+  `getWaxPacks`, `getSportspicks`
   and `getMoneyWax` (Money Wax items show the item's own title, so two
   sets' "Factory Set" rows can read the same; the link still opens the
   right one). Core Content isn't included: its list endpoint needs auth
@@ -993,7 +997,9 @@ upload page's Upload and Delete modals are gone).
 per set with a stored checklist, from `searchPlayerName?groups=1` (see
 `API_ENDPOINTS.md`), fetched with `cache: "reload"` so a fresh save
 shows. Each row has the set name with "Review linked" (to its edit page)
-or "Player Search only, no review yet", its groups as chips (main,
+or "Player Search only, no review yet" (a label from before Search
+replaced Player Search: the checklist feeds the search's player results),
+its groups as chips (main,
 insert, extended), its card total, **Edit** and **Add Cards**. A search
 box narrows the list. **Edit** opens a row under the
 set listing each group with its kind and card count and three actions:
@@ -1075,9 +1081,9 @@ exactly. Its index merges three sources, built once per page load on the
 first keystroke: the sets that already have a checklist (`groups=1`),
 and the live and staged reviews (`getCardSets`, `getStagedCardSets`,
 with the token). The field stays free text, so a set with no review yet
-can be typed for Player Search. This is a separate copy of
-`playerSearch.js`'s type-ahead pattern, not a shared helper — see
-`FRONTEND.md`.
+can be typed, so its players show in the search before the review
+exists. This type-ahead is the CMS's own; it began as a copy of the
+retired Player Search page's, and nothing public shares it.
 
 ### Deleting a checklist
 
@@ -1183,7 +1189,8 @@ Four checks exist today:
   `Checklists` and `Cards` tables (effectively a foreign key, though
   DynamoDB doesn't enforce it), so a typo, a renamed review or a deleted
   review leaves checklist rows whose `setName` matches no review: they
-  still feed Player Search but can never show a "Checklist" link. The
+  still feed the search's player results but can never show a
+  "Checklist" link. The
   check is a UI over `searchPlayerName`'s `?audit=1` mode (see
   `LAMBDA_FUNCTIONS.md`), which looks each stored `setName` up in
   `Cards` (staged reviews count as a parent, so only a set with no
@@ -1198,7 +1205,7 @@ Four checks exist today:
   Cognito token. A failure leaves that checklist listed, the others still
   go, and the closing alert reports both. Check each row before
   ticking: an unlinked checklist is sometimes deliberate (it lets
-  Player Search show players from a set that has no review yet), and
+  search show players from a set that has no review yet), and
   deleting it removes those players from search too. Nothing is
   pre-ticked. The audit request skips the browser cache so a re-run
   after a delete shows current data.

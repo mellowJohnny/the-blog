@@ -70,7 +70,7 @@ Amplify build (amplify.yml)
                 reviews/<slug>/checklist/cards.json (that checklist's cards)
                 reviews/index.json                  (link manifest)
                 reviews/player-names.json, reviews/player-cards.json
-                                                    (Player Search's data)
+                                                    (Search's player data)
                 reviews/wax-packs.json              (The Wax Museum's pack list)
                 sitemap.xml
                 cms/whats-it-worth/<season>/index.html (one per season with entries)
@@ -80,6 +80,8 @@ Amplify build (amplify.yml)
                         lockout.html's year picker,
                         waxMuseum.html's first-pack image preload,
                         cms/whatsItWorth.html's season picker and list
+   pagefind --site . --glob "reviews/*/index.html" --root-selector "#cardSetDiv"
+                                             (Search's review index, /pagefind/)
    node tools/minifyAssets/minify.mjs        (public JS + styles.css, in place)
    rm -rf node_modules                       (keep it out of the artifact)
    rm -rf "Old HTML Pages"                   (archived pages aren't published)
@@ -162,9 +164,9 @@ Nothing is written unless every live set passes:
   review pages and Browse By Set link to every checklist page, so a
   checklist that still fails after three tries fails the build rather
   than ship a link to a missing page;
-- every checklist for Player Search loaded: the `searchPlayerName?groups=1`
+- every checklist for Search's player data loaded: the `searchPlayerName?groups=1`
   list of all checklists and each one not already loaded above, so
-  Player Search's files are never written with sets missing;
+  the player files are never written with sets missing;
 - the Money Wax list loaded (`MONEY_WAX_URL`): What's It Worth? is
   nothing but that list, so a failure after three tries fails the build;
 - `stars` present in the API response (otherwise `getPublicCardSets` has
@@ -336,7 +338,7 @@ modified: discard those changes (in Amplify it only touches the build's
 copy).
 
 **In the browser.** Old query-string pages (`waxReviews.html?...`) and
-the breadcrumb and Player Search results still use the original path:
+the breadcrumb and a player's card list in Search still use the original path:
 they render with the query-string `href` plus `data-review-cat` /
 `data-review-year` (or `data-review-setid`) attributes. `helper.js`
 starts loading `/reviews/index.json` as soon as it runs, and
@@ -481,7 +483,8 @@ checkout, or a checklist uploaded moments before its build finishes).
   `initBrowseBySet()` returns without fetching when the columns are
   already there; a card set save or a checklist upload starts a build,
   so the built copy is current.
-- **Player Search.** The type-ahead index and every search used to scan
+- **Search's player data.** The old Player Search page's type-ahead index
+  and every search used to scan
   the whole `Checklists` table (a search took about 4.5 seconds). The
   build now fetches the list of every checklist from
   `searchPlayerName?groups=1` (one scan per build, including sets with
@@ -498,12 +501,13 @@ checkout, or a checklist uploaded moments before its build finishes).
     insertSetName, sortIndex]`, in the Lambda's sort order. About
     1.2 MB raw, 149 KB compressed.
 
-  `playerSearch.js` searches that file in the browser
-  (`searchPlayerCards()`), building the same response shape the Lambda
-  returns, so the renderer didn't change; a search takes milliseconds.
+  `siteSearch.js` matches player names against the first file and, when a
+  player is opened, lists their cards from the second
+  (`siteSearchPlayerCards()`, which asks `searchPlayerName?q=` only when
+  the file is missing); both take milliseconds.
   The one difference: the Lambda also linked draft sets, whose pages
   aren't live, and the file doesn't. **Freshness**: a checklist for a
-  set with no review shows in Player Search only from the next build
+  set with no review shows in Search only from the next build
   (any card set save or push), an accepted trade-off. Checklists of
   reviewed sets already start a build.
 - **Wax packs.** The Wax Museum fetched every pack from `getWaxPacks`
@@ -629,16 +633,39 @@ the whole repo, `amplify.yml` itself is also served at `/amplify.yml`, like
 `tools/` and `Documentation/` already are; only `Old HTML Pages/` is
 removed before deploy (2026-11-05).
 
+## The search index (Pagefind)
+
+Right after the generator, the build runs
+`pagefind --site . --glob "reviews/*/index.html" --root-selector "#cardSetDiv"`,
+which indexes the generated review pages into `/pagefind/` (gitignored,
+disallowed in `robots.txt`). `siteSearch.js` loads it for the Set Reviews
+results, so the index exists only in a build, never in a local checkout.
+
+- **Only the review is indexed:** `--root-selector "#cardSetDiv"` skips the
+  nav, footer, breadcrumbs and head, and only `reviews/<slug>/index.html`
+  is read (not checklist pages or the static pages).
+- **Kept out with `data-pagefind-ignore`:** the byline (`buildCardSetMarkup()`),
+  the Back/Next row (`reviewTailHtml()`) and the vote buttons
+  (`voteWidgetHtml()`). Keep the attribute on those elements, or "Next Up"
+  and the author's name come back as search hits and excerpts. Put it on an
+  existing element rather than a new wrapper `div` (a `div` inside
+  `.flex-container` picks up that rule's padding).
+- **Fatal:** a failed index fails the build, so the previous deployment and
+  its working index stay live. Pagefind is pinned in `package.json` (1.6.0,
+  which runs on the build image's Node 16).
+- **Freshness:** like the pages, the index changes only with a build, which
+  a live card set save already starts.
+
 ## The rest of the build: minified assets
 
 Since 2026-10-30 the same build also minifies the public scripts and the
 stylesheet. It is described here because it shares `amplify.yml` and the
 "generated in the build, never committed" rule with the review pages.
 
-**What happens.** After the generator, `node tools/minifyAssets/minify.mjs`
+**What happens.** After the generator and the Pagefind index, `node tools/minifyAssets/minify.mjs`
 rewrites the build's own copies of `scripts/helper.js`, `wax.js`,
-`ticker.js`, `blogs.js`, `playerSearch.js`, `browseBySet.js`,
-`timeline.js`, `waxMuseum.js` and `styles/styles.css` in place, with a linked source map
+`ticker.js`, `blogs.js`, `browseBySet.js`, `timeline.js`,
+`waxMuseum.js`, `mcfarlanesGarage.js`, `siteSearch.js` and `styles/styles.css` in place, with a linked source map
 (`helper.js.map` and so on, readable source embedded) beside each. The
 URLs don't change and no HTML changes, so every page, including every
 generated review page, picks the minified files up automatically. The repo
@@ -772,7 +799,7 @@ The step this section once listed as "not planned", running
   failed): the raw HTML (social previews, crawlers that don't run
   JavaScript) shows the old version. The page's JavaScript redraws the
   review and corrects the tags for browsers and Google. A checklist page,
-  All Sets, Checklists and Player Search read only the build's data, so
+  All Sets, Checklists and Search read only the build's data, so
   they stay at the last build until the next one finishes.
 - **Trigger not firing:** check `/aws/lambda/cardsRebuildTrigger` in
   CloudWatch, and `aws amplify list-jobs --app-id d20qsyoicusf3p
@@ -810,7 +837,7 @@ build minutes a month while the account is within its free tier.
 Reading a DynamoDB Stream from Lambda is free, the trigger Lambda and the
 duplicate-slug query are negligible, and hosting grows by about 128 small
 files. The generator's API reads (37 year requests and 64 checklists per
-build, about one Player Search's worth of `Checklists` reads) add about
+build, about one old Player Search query's worth of `Checklists` reads) add about
 15 seconds and negligible DynamoDB cost. There are no standing charges. The manifest also removed the
 per-page-view API call an earlier design needed. Installing esbuild and
 minifying add about a second to a build (the log showed `npm ci` at 0.4 s
@@ -818,6 +845,12 @@ and the minifier at 0.1 s), so the build minutes don't change.
 
 ## Change log
 
+- **2026-12-28** — Search replaced Player Search: `siteSearch.js` reads
+  `player-names.json` and `player-cards.json`, the minified list swapped
+  `playerSearch.js` for `siteSearch.js`, and the byline, Back/Next row and
+  votes were kept out of the index with `data-pagefind-ignore`.
+- **2026-12-27** — Pagefind step added after the generator. See "The
+  search index (Pagefind)".
 - **2026-12-19** — The `WaxPacks` stream joined `cardsRebuildTrigger`, and
   the build writes `reviews/wax-packs.json`, which The Wax Museum and the
   Wax Pack pop-up read instead of `getWaxPacks`. See "Data files instead

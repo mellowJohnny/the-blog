@@ -538,7 +538,7 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   corrupted the printed number for display. Only the sort key carries
   the suffix; `cardNumberDisplay` stays `"NNO"`, which is what every
   read path actually renders (`wax.js`'s checklist modal and PDF
-  export, `playerSearch.js`, `searchPlayerName`) — nothing reads the
+  export, `siteSearch.js`'s player cards, `searchPlayerName`) — nothing reads the
   raw sort key, and ordering comes from `sortIndex`. No migration was
   needed: `getExistingSortKeys()` scopes its full-replace delete with
   `begins_with(cardNumber, prefix)`, which matches both the old
@@ -600,14 +600,17 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
 - **Dependencies** (`package.json`): none listed — only uses
   `@aws-sdk/client-dynamodb`/`@aws-sdk/lib-dynamodb`, which ship with
   the Lambda Node.js runtime.
-- **What it does**: backs `playerSearch.html` — takes `?q=` (a player
+- **What it does**: takes `?q=` (a player
   name or partial name, min 2 characters) and returns every set that
   player appears in across the whole `Checklists` table, grouped by
   `setName`, each with a working link back to that set's review (via a
-  `Cards` lookup — see below).
+  `Cards` lookup — see below). It backed `playerSearch.html` until that
+  page was retired on 2026-12-28; today `siteSearch.js` calls `?q=` only
+  as the fallback for a player's cards when the build's
+  `reviews/player-cards.json` is missing, and the build reads `?groups=1`.
 - **Each result carries the review's `setID`.** The per-set `Cards`
   query that supplies `year` and `blogCat` also projects `setID`, and it
-  is copied into the result, so `playerSearch.js` can link to that exact
+  is copied into the result, so the frontend can link to that exact
   set instead of the year's top-rated one (see `FRONTEND.md`'s "Linking
   to one specific set"). A set with no matching `Cards` item has no
   `year`, `blogCat` or `setID`, and is shown as "(set not reviewed)".
@@ -662,7 +665,7 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   with the main set (`insertSetName` of `""`) first. It exists so the
   CMS Dashboard can list, tick and delete individual orphaned checklists
   (see `CMS_GUIDE.md`); the three older fields are unchanged, so
-  `playerSearch.html`'s own audit entry point is unaffected. One Query
+  older callers of those fields are unaffected. One Query
   per distinct `setName` against `Cards` decides "linked", since a
   checklist's `setName` is its only link to a review. Added 2026-08-24 specifically to verify the
   assumed 1:1 `Checklists`↔`Cards` relationship holds across every
@@ -678,8 +681,10 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   other fully-public, read-only, no-auth GET endpoints. Fine here for
   the same reasons: no cookies/auth in play (no CSRF/session risk), and
   it returns data that's already public elsewhere.
-- **`?namesOnly=1` mode**: type-ahead index for `playerSearch.html`'s
-  search box — `scanPlayerNameCounts()` reuses the same full-`Scan`
+- **`?namesOnly=1` mode**: the type-ahead index for the retired
+  `playerSearch.html`'s search box; no live page calls it now (the build
+  writes `reviews/player-names.json` with the same counting rule,
+  `tallyPlayerName()`), but it still works — `scanPlayerNameCounts()` reuses the same full-`Scan`
   machinery (projecting just `playerName` this time) to return
   `{ playerNames: [...], playerCounts: [...] }`: every distinct name in
   `Checklists`, deduped and sorted, and a parallel array of how many
@@ -690,14 +695,10 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   have a card of their own, so combo-only players never become new
   suggestions. The counts come from the same `Scan`, so they add no
   read cost, and no separate lookup table is needed. This is just as expensive a `Scan`
-  as `q` mode itself — the point isn't that it's cheap, it's that the
-  frontend only ever calls it **once** (cached in `localStorage`, 30min
-  TTL matching this Lambda's own `Cache-Control`) and filters that list
-  client-side on every keystroke, instead of re-`Scan`ning per
-  keystroke the way a naive debounced type-ahead would. See
-  `FRONTEND.md`'s "Player search" section for the frontend half of this
-  (the caching, and the relevance ranking applied to the filtered
-  results).
+  as `q` mode itself — the point wasn't that it's cheap, it's that the
+  old page called it only **once** and filtered the list client-side on
+  every keystroke, instead of re-`Scan`ning per keystroke. Search keeps
+  that rule with the build's file; see `FRONTEND.md`'s "Search" section.
 - **`?groups=1` mode**: the CMS Checklists list (`cms/checklists.html`,
   `scripts/cmsChecklists.js`). The same `scanAllChecklistGroups()` scan
   as `?audit=1`, but for every set, not just the unlinked ones:
@@ -768,8 +769,8 @@ nothing on its own. (Misread exactly this way during setup, 2026-09-29.)
   previous capped at 5s, upcoming's own two calls at 2.5s each — so the
   worst case stays inside 10s; at 3s a slow NHL response would time the
   function out before its own error handling could run.
-- **What it does**: backs the scores ticker on Wax Reviews, Player Search, Lockout
-  and The Junk Wax Years (see `FRONTEND.md`). Public GET, no Cognito Authorizer. Fetches
+- **What it does**: backs the scores ticker on the pages that carry it
+  (see `FRONTEND.md`). Public GET, no Cognito Authorizer. Fetches
   `https://api-web.nhle.com/v1/score/{date}` for **today's date in
   Eastern time** (`easternDate()`). It used `/score/now` until Oct 12,
   2026, when the NHL's `currentDate` was observed still on Sunday at
@@ -1526,7 +1527,7 @@ section title:
 | `Lambdas/getStagedBlogsForUpdate/` | Get all staged (draft) blogs | Same correction as above, mirrored: full `Scan` on `published = false`, full records returned, not a narrow projection. |
 | `Lambdas/createCardPost/` | Create card set | Despite the AWS function name, this is the "create card set" Lambda (its header comment called itself `createCardSet Lambda Function` until 2026-11-21, when it was corrected to its real name). Generates `setID` via `Math.random().toString(36)` (not a UUID). Hardcodes the S3 image URL prefix (`headerImg`/`footerImg`) server-side — see the CloudFront-migration discussion this repo's git history has around 2026-08-15 for why that matters if image hosting ever moves off direct S3 URLs. Stores the optional `printRun`, `keyRookies`, `retailPrice`, `waxPack` and `waxPack2` only when non-blank, so sets without them get no empty attribute; a `waxPack`/`waxPack2` that isn't a year, a hyphen and a `packKey` slug (`WAX_PACK_PATTERN`) is a 400. Since 2026-10-30 it rejects (400) a missing or malformed `seoURLSlug` and, for `blogStatus` "OK", a slug another live set already uses (a `blogStatus-year-index` query via `liveSetUsingSlug()`; a failing check returns 500), so its role needs an inline `dynamodb:Query` policy on that GSI like `updateCardSet`'s. A live create also starts a site build through the `Cards` stream. Since 2026-11-18 it trims `setName` (a trailing space broke the exact match with the set's checklist), as `createCardSet()` does in the browser. |
 | `Lambdas/getCardSets/` | Get all live card sets (for the edit picker) | Queries the `blogStatus-year-index` GSI, `blogStatus = "OK"`. File has old commented-out `ProjectionExpression` variants left in as history of the 2026-08-14 `getStagedCardSets` projection bug fix (see below) — this one already returns full items. |
-| `Lambdas/getStagedCardSets/` | Get all staged (draft) card sets | Same GSI, `blogStatus = "staged"`. This is the Lambda whose `ProjectionExpression` bug (only requesting `setName, setID`, silently dropping `blogCat`/`year`) was found and fixed on 2026-08-14 — see `API_ENDPOINTS.md` for the full story. The fixed projection requests `setName, setID, blogCat, year`; `year` is aliased in the expression (e.g. `#y`) since it's a DynamoDB reserved word. It also projects `hasChecklist` (added 2026-09-30) so `cms/uploadChecklist.html`'s Set Name type-ahead can offer only staged sets that have a checklist; `getCardSets` needed no change since it returns full items. |
+| `Lambdas/getStagedCardSets/` | Get all staged (draft) card sets | Same GSI, `blogStatus = "staged"`. This is the Lambda whose `ProjectionExpression` bug (only requesting `setName, setID`, silently dropping `blogCat`/`year`) was found and fixed on 2026-08-14 — see `API_ENDPOINTS.md` for the full story. The fixed projection requests `setName, setID, blogCat, year`; `year` is aliased in the expression (e.g. `#y`) since it's a DynamoDB reserved word. It also projects `hasChecklist` (added 2026-09-30) so `cms/uploadChecklist.html`'s Set Name type-ahead can offer only staged sets that have a checklist; `getCardSets` needed no change since it returns full items. It also projects `now` (aliased `#now`) and `updatedAt` so the CMS Dashboard's Recently edited list can show drafts. |
 | `Lambdas/getCardSetByID/` | Get a single card set by ID | Converted from PartiQL (`SELECT * FROM Cards WHERE setID=?`, which forced a full-table Scan since `setID` isn't the table's key) to a `QueryCommand` against the `setID-index` GSI on 2026-09-04 — a genuine performance win, not just a style change; see `DATA_MODEL.md`'s `Cards` GSI table. |
 | `Lambdas/getCardSetsByYear/` | Get card sets by year | Queries the `blogCat-year-index` GSI. Returns `Cache-Control: public, max-age=1800`; its own comment says "CloudFront cache" but no CloudFront actually sits in front of it (see `API_ENDPOINTS.md`'s caching note) — today this header is browser-only. |
 | `Lambdas/cmsImageUploader/` | Get S3 upload URL (presigned PUT) | `getSignedUrl()` for a `PutObjectCommand`, 300s expiry, sets `CacheControl: public, max-age=31536000, immutable` on the eventual S3 object. |

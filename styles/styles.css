@@ -6248,7 +6248,7 @@ body:has(.site-footer) {
 .site-search-recent-chip {
   padding: 8px 20px;
   border: 1px solid var(--color-grey-light);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--color-white);
   color: var(--color-text);
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;

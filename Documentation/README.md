@@ -14,7 +14,7 @@ that's called out explicitly.
 "the hella files" (junkwaxhockey.com) is Christian Couillard's site:
 an extensive hobby section reviewing vintage and "junk wax" era hockey
 card sets (O-Pee-Chee, Upper Deck, Score, McDonald's, Tim Hortons,
-etc) with full checklists, a player search, The Wax Museum (a gallery
+etc) with full checklists, a site search (players and set reviews), The Wax Museum (a gallery
 of wax packs, front and back), a Junk Wax timeline and a live NHL/PWHL
 scores ticker, plus McFarlane's Garage, a gallery of McFarlane
 Sportspicks figures (see `FRONTEND.md`). It also hosts a couple of small utility pages and a private

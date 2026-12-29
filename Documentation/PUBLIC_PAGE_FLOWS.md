@@ -72,10 +72,9 @@ See `FRONTEND.md`'s "SEO and social tags".
   nav. Every public page makes this one call, so only this page spells it
   out; see `FRONTEND.md`'s "Site footer".
 - `fetchNav("index")` (`helper.js`) — the top nav. `NAV_MAP["index"]`
-  is `major, fastfood, galleries, timeline, search` (three dropdown groups,
-  the last holding The Wax Museum and McFarlane's Garage, then the Junk
-  Wax Timeline and Player Search; no
-  "Home" link, since the masthead already is one). Since 2026-11-05 the
+  is `sets, museum, garage, timeline, checklists, browse, find` (the
+  Reviews dropdown, then Wax Museum, McFarlane's Garage, Timeline,
+  Checklists, All Sets and Search; no "Home" link, since this is Home). Since 2026-11-05 the
   build has already written this nav, with final `/reviews/<slug>/`
   links, between marker comments in `#global-nav` (the page names its
   key in `data-nav-page="index"`), so `fetchNav()` finds it and returns
@@ -95,6 +94,11 @@ See `FRONTEND.md`'s "SEO and social tags".
   screens. A separate, page-independent `document` click listener in
   `helper.js` closes it again on any click outside
   `#global-nav-placeholder`.
+- Nav **Search** (every page but the search page itself) → a delegated
+  click handler in `helper.js` loads `/scripts/siteSearch.js` once
+  (`loadSiteSearchScript()`) and calls `openSiteSearchDrawer(link)`: the
+  search slide-out. A modified click (new tab) follows the link to
+  `siteSearch.html` instead. See "Search" below.
 - "WLCMS" footer link → a plain `<a href>` straight to the Cognito
   Hosted UI login URL (`rel="nofollow"`) — no JS involved, this is how
   `/cms` access begins for a logged-out visitor. It is hidden (the
@@ -305,9 +309,9 @@ above the review and pushed everything down (a layout shift).
 everything else the visitor can see or navigate to on this page.
 - `fetchNav(pageName)` (`helper.js`) — builds the top nav bar.
   `waxReviews.html`'s `pageName` values (`junkWax`, `classicWax`,
-  `timmies`, `mcd`) each map to a `NAV_MAP` entry: Home, the Set
-  Reviews dropdown, The Wax Museum, McFarlane's Garage, the Junk Wax
-  Timeline, Player Search, All Sets and Checklists. The page's own
+  `timmies`, `mcd`) each map to a `NAV_MAP` entry: Home, the Reviews
+  dropdown, Wax Museum, McFarlane's Garage, Timeline, Checklists, All
+  Sets and Search. The page's own
   category is left out of the dropdown through `NAV_SELF`.
 - `renderSetPicker(year, blogCat, pageName)` (`helper.js`, run on
   `DOMContentLoaded` — see above) — builds the
@@ -431,7 +435,7 @@ everything else the visitor can see or navigate to on this page.
   to another set in a multi-set year moves it to that set's page.
 - **Links to reviews** (`helper.js`, on every public page, not just this
   one). The nav, footer, breadcrumb category link, the year picker above
-  and Player Search results all link to reviews by year or `setID`, not by
+  and a search's player card list all link to reviews by year or `setID`, not by
   slug, so they render with the query-string `href` plus `data-review-*`
   attributes. `helper.js` starts `loadReviewLinks()` (a same-origin fetch
   of `/reviews/index.json`, the manifest the Amplify build writes beside
@@ -474,7 +478,7 @@ everything else the visitor can see or navigate to on this page.
   from the scroll position the previous page had, so a click doesn't
   look like a restart. While a game is live each league re-polls every
   60s and updates scores in place — see `FRONTEND.md`'s "NHL scores
-  ticker". The same ticker runs on Player Search, Browse By Set, the
+  ticker". The same ticker runs on Browse By Set, the
   Checklists hub, Lockout, The Junk Wax Years and the Timeline, not on
   the Home page.
 
@@ -666,7 +670,69 @@ with print rules that print only the list, with its masthead and
 footer) and Download PDF (`exportChecklistPdf()`), all exactly as in the
 modal on the review page above. There is no ticker on this page.
 
-## Player Search Page - `playerSearch.html`
+## Search - `siteSearch.html` and the nav's slide-out
+
+The site's one search, for players and set reviews. It runs in two
+places with the same code (`scripts/siteSearch.js`): the **slide-out**
+the nav's Search link opens on any page, and the **search page**, which
+is that link's address, the footer's link and where an old Player
+Search URL lands (Amplify 301s `/playerSearch.html` here, keeping
+`?q=`). Full mechanics: `FRONTEND.md`'s "Search".
+
+**Opening the slide-out** (any page): the first click on the nav's
+Search link makes `helper.js` load `/scripts/siteSearch.js`
+(`loadSiteSearchScript()`), then `openSiteSearchDrawer(link)` builds the
+`<dialog>` once (`buildSiteSearchDrawer()`), shows it, focuses the box
+without scrolling, and slides the sheet in. With the box empty it shows
+the recent searches. It starts loading the Pagefind index
+(`loadSiteSearchIndex()`) and the player name file
+(`loadSiteSearchPlayers()`, `reviews/player-names.json`) at once, each
+once per page.
+
+**The search page — what loads**: `scripts/helper.js` and
+`scripts/siteSearch.js` (both `defer`) plus one inline `window load`
+script: `fetchCopyrightYear()`, `fetchNav("siteSearch")` (every link but
+Search itself), `fetchFooterLinks()`, `applyRandomMastheadStyling()` and
+`initSiteSearch()`. No scores ticker. `initSiteSearch()` reads the
+address: `?player=` opens that player's cards, `?q=` runs that search,
+and with neither it shows the recent searches. The title, description
+and share tags are static in the HTML; the canonical is always the bare
+`https://www.junkwaxhockey.com/siteSearch.html`, so a `?q=` or
+`?player=` URL never becomes its own indexed page.
+
+**User interactions** (the same in both places):
+- **Typing** → `runSiteSearch(box)` 300ms after the last keystroke, or
+  at once on Enter. It waits for the three sources together
+  (`searchSiteReviews()`): set names from the link manifest
+  (`loadReviewLinks()`), players from the name file, and Pagefind's
+  review text. It renders Players (up to 5, combo names left out) then
+  Set Reviews (name matches first, then Pagefind's, no duplicates, up to
+  20) and the status line ("10 set reviews match "bure"."). On the page
+  it keeps `?q=` in the address (`replaceState`). An older search that
+  finishes late is dropped.
+- **Enter, or clicking a review or player** → `saveSiteSearchRecent()`
+  stores the query (localStorage, last 5, 7 days). A review click then
+  navigates as a normal link.
+- **Clicking a player** → `showSiteSearchPlayer()`: "← Back to
+  results", the player's name and every card of theirs grouped by set,
+  from `reviews/player-cards.json` (fetched on the first player opened;
+  `searchPlayerName?q=` if it's missing). Each set heading links to its
+  review (`applyReviewLinks()` sets the `/reviews/<slug>/` address). On
+  the page the click also pushes `?player=` onto the history.
+- **Back to results** → the saved results return and focus goes back to
+  the player's link; on the page it's the browser's own Back
+  (`popstate`), or, from a deep link, a fresh `?q=` search.
+- **A recent-search chip** → fills the box and searches; **Clear**
+  empties the list.
+- **Closing the slide-out**: ×, Escape, a tap on the dimmed area
+  (including the strip of masthead above the sheet) or a swipe right;
+  focus returns to the nav link.
+
+### Player Search Page - `playerSearch.html` (retired 2026-12-28)
+
+Archived in `Old HTML Pages/` and replaced by Search above; the old URL
+301s to `/siteSearch.html` with its query string. The flow below is how
+it worked, kept for reference.
 
 This page exists as a cross-set alternative to browsing by year: rather
 than picking a year/category and paging through, a visitor can search
