@@ -53,7 +53,8 @@ const HELPER_PATH = path.join(REPO_ROOT, "scripts", "helper.js");
 const WAX_PATH = path.join(REPO_ROOT, "scripts", "wax.js");
 const BROWSE_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "browseBySet.js");
 const WAX_MUSEUM_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "waxMuseum.js");
-const PLAYER_SEARCH_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "playerSearch.js");
+// The search (siteSearch.js) holds the searchPlayerName URL since it replaced Player Search.
+const PLAYER_SEARCH_SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "siteSearch.js");
 // The set-data endpoint fetchCardSetsByYear() calls in scripts/wax.js; the preload below must use
 // the identical URL or the browser fetches it twice.
 const SETS_BY_YEAR_URL = "https://a92dwyl3ic.execute-api.us-east-2.amazonaws.com/dev";
@@ -69,7 +70,7 @@ const LOCKOUT_CRUMB = { pageName: "mcd", label: "2004-05: The Lockout Season", u
 
 const STATIC_PAGES = [
   "/",
-  "/playerSearch.html",
+  "/siteSearch.html",
   "/lockout.html",
   "/theJunkWaxYears.html",
   "/timeline.html",
@@ -183,11 +184,11 @@ async function fetchChecklists(sets) {
 
 function loadPlayerSearchApiUrl() {
   const match = fs.readFileSync(PLAYER_SEARCH_SCRIPT_PATH, "utf8").match(/^const PLAYER_SEARCH_API_URL = "([^"]+)";/m);
-  if (!match) throw new Error("Could not find PLAYER_SEARCH_API_URL in scripts/playerSearch.js");
+  if (!match) throw new Error("Could not find PLAYER_SEARCH_API_URL in scripts/siteSearch.js");
   return match[1];
 }
 
-// Every checklist's cards by setName, for Player Search: the review pages' (reviewed) plus any set with no
+// Every checklist's cards by setName, for the search's players: the review pages' (reviewed) plus any set with no
 // review yet, listed by searchPlayerName's ?groups=1 (one table scan per build). A failure fails the build.
 async function fetchAllChecklists(sets, reviewed) {
   const { sets: listed } = await withRetries(() => getJson(`${loadPlayerSearchApiUrl()}?groups=1`));
@@ -200,7 +201,7 @@ async function fetchAllChecklists(sets, reviewed) {
     while (next < queue.length) {
       const setName = queue[next++];
       const items = await withRetries(() => getJson(`${apiUrl}?setName=${encodeURIComponent(setName)}`))
-        .catch((err) => { throw new Error(`The "${setName}" checklist (Player Search) didn't load: ${err.message}`); });
+        .catch((err) => { throw new Error(`The "${setName}" checklist (search players) didn't load: ${err.message}`); });
       if (!Array.isArray(items)) throw new Error(`The "${setName}" checklist reply isn't a list`);
       all.set(setName, items);
     }
@@ -209,9 +210,9 @@ async function fetchAllChecklists(sets, reviewed) {
   return all;
 }
 
-// Player Search's two files, so it needs no table scan: player-names.json, the type-ahead index, in the shape
+// The search's two player files, so it needs no table scan: player-names.json, the Players index, in the shape
 // of searchPlayerName's ?namesOnly=1 (its tallyPlayerName() rule: a combo card also counts for each player on it
-// who has a card of their own); player-cards.json, every card, searched in the browser (playerSearch.js).
+// who has a card of their own); player-cards.json, every card, for a player's card list (siteSearch.js).
 function buildPlayerSearchData(checklists, liveSets) {
   const exact = new Map();
   const comboCredit = new Map();
@@ -432,9 +433,9 @@ function navHrefFor(sets, compareSetsForDefault) {
 // The pages with a nav pre-rendered into them, besides the review pages. Each
 // names its NAV_MAP key in data-nav-page on #global-nav.
 const NAV_PAGE_FILES = [
-  "index.html", "about.html", "playerSearch.html", "timeline.html", "theJunkWaxYears.html",
+  "index.html", "about.html", "siteSearch.html", "timeline.html", "theJunkWaxYears.html",
   "browseBySet.html", "checklists.html", "waxMuseum.html", "mcfarlanesGarage.html", "lockout.html",
-  WORTH_PAGE_FILE, "cms/siteSearch.html"
+  WORTH_PAGE_FILE
 ];
 
 // html with its nav and footer markers filled (navHtml(pageName, ...), footerHtml(...)).
@@ -768,7 +769,7 @@ function writeIfChanged(file, content) {
   return true;
 }
 
-// What the nav, year picker and Player Search read to link to the pages built
+// What the nav, year picker and the search read to link to the pages built
 // here (see loadReviewLinks() in scripts/helper.js): only sets that have a page.
 function buildManifest(sets) {
   const ordered = [...sets].sort((a, b) =>

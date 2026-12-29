@@ -1,23 +1,38 @@
-/** siteSearch.js - Search the Reviews: the search page (cms/siteSearch.html while dark-deployed) and the
- * slide-out the nav's Search link opens (helper.js loads this file on that first click). Set names come from
- * the review link manifest, review text from the Pagefind index the Amplify build writes to /pagefind/. */
+/** siteSearch.js - the site's search: its page (siteSearch.html) and the slide-out the nav's Search link opens
+ * (helper.js loads this file on that first click). Set names come from the review link manifest, review text
+ * from the Pagefind index (/pagefind/), players and their cards from the build's player files. */
 
 const SITE_SEARCH_INDEX_URL = "/pagefind/pagefind.js";
 const SITE_SEARCH_LIMIT = 20;
 const SITE_SEARCH_SET_LIMIT = 5;
 const SITE_SEARCH_PLAYER_LIMIT = 5;
-const SITE_SEARCH_PLAYERS_URL = "/reviews/player-names.json"; // Player Search's name index, written by the build
+const SITE_SEARCH_PLAYERS_URL = "/reviews/player-names.json"; // every player name and card count, written by the build
+const SITE_SEARCH_CARDS_URL = "/reviews/player-cards.json"; // every checklist card, likewise
+// searchPlayerName: a player's cards when player-cards.json is missing (a local checkout). The build reads this line.
+const PLAYER_SEARCH_API_URL = "https://evlsyozjb0.execute-api.us-east-2.amazonaws.com/dev";
 const SITE_SEARCH_DEBOUNCE_MS = 300;
 let siteSearchIndex = null; // the import() promise, so the index loads once per page
 let siteSearchPlayers = null; // the name index promise, likewise fetched once
+let siteSearchCards = null; // the card file promise, fetched on the first player opened
 
 // One search box: its input, status line and results area. The page's syncs ?q=; the slide-out's doesn't.
+// view: "results" or "player"; saved: the results a player's cards replaced, for Back.
 function siteSearchBox(input, status, results, syncUrl) {
-  return { input, status, results, syncUrl, run: 0, timer: null };
+  return { input, status, results, syncUrl, run: 0, timer: null, view: "results", saved: null };
 }
 
-// Wires a box's form: typing searches after a pause, Enter or the button at once.
+// Wires a box's form: typing searches after a pause, Enter or the button at once. A player link opens
+// that player's cards in place (a modified click still opens the page in a new tab).
 function wireSiteSearchForm(form, box) {
+  box.results.addEventListener("click", (event) => {
+    const player = event.target.closest("a[data-player]");
+    if (player && event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
+      event.preventDefault();
+      openSiteSearchPlayer(box, player.dataset.player);
+    } else if (event.target.closest(".site-search-back")) {
+      leaveSiteSearchPlayer(box);
+    }
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(box.timer);
@@ -35,9 +50,20 @@ function initSiteSearch() {
   const box = siteSearchBox(document.getElementById("siteSearchInput"), document.getElementById("siteSearchStatus"),
     document.getElementById("siteSearchResults"), true);
   wireSiteSearchForm(document.getElementById("siteSearchForm"), box);
-  const query = new URLSearchParams(location.search).get("q") || "";
-  if (query.trim()) {
-    box.input.value = query;
+  box.input.value = new URLSearchParams(location.search).get("q") || "";
+  showSiteSearchFromUrl(box);
+  window.addEventListener("popstate", () => showSiteSearchFromUrl(box));
+}
+
+// The page's address is its state: ?player= shows that player's cards, otherwise ?q='s results.
+function showSiteSearchFromUrl(box) {
+  const params = new URLSearchParams(location.search);
+  const player = params.get("player");
+  if (player) {
+    showSiteSearchPlayer(box, player);
+  } else if (box.view === "player") {
+    restoreSiteSearchResults(box);
+  } else if (box.input.value.trim()) {
     runSiteSearch(box);
   }
 }
@@ -71,10 +97,8 @@ async function matchingSiteSearchSets(query) {
     .slice(0, SITE_SEARCH_SET_LIMIT);
 }
 
-// { names, counts: Map(name -> cards) }. On Player Search its own loadPlayerNameIndex() is used, so the
-// index is never fetched twice on one page; elsewhere it's fetched once. A failure gives no players.
+// { names, counts: Map(name -> cards) }, fetched once per page. A failure gives no players.
 function loadSiteSearchPlayers() {
-  if (typeof loadPlayerNameIndex === "function") return loadPlayerNameIndex();
   siteSearchPlayers ||= fetch(SITE_SEARCH_PLAYERS_URL)
     .then((response) => (response.ok ? response.json() : null))
     .then((data) => {
@@ -90,13 +114,15 @@ function loadSiteSearchPlayers() {
 }
 
 // Players whose name holds every word of the query. Ranked: every word whole ("bure" -> Valeri Bure),
-// then every word a prefix (Marc Bureau), then the rest; most cards first within each.
+// then every word a prefix (Marc Bureau), then the rest; most cards first within each. Combo names
+// ("A / B") get no row: the build counts their cards in each player's total.
 async function matchingSiteSearchPlayers(query) {
   const words = siteSearchWords(query);
   const { names, counts } = await loadSiteSearchPlayers();
   const rank = (nameWords) => (words.every((word) => nameWords.includes(word)) ? 2
     : words.every((word) => nameWords.some((w) => w.startsWith(word))) ? 1 : 0);
-  return names.map((name) => ({ name, words: siteSearchWords(name), cards: counts.get(name) || 0 }))
+  return names.filter((name) => !name.includes("/"))
+    .map((name) => ({ name, words: siteSearchWords(name), cards: counts.get(name) || 0 }))
     .filter((player) => words.length && words.every((word) => player.words.join(" ").includes(word)))
     .map((player) => ({ ...player, rank: rank(player.words) }))
     .sort((a, b) => (b.rank - a.rank) || (b.cards - a.cards) || a.name.localeCompare(b.name))
@@ -118,12 +144,15 @@ function setSiteSearchQueryParam(query) {
   const url = new URL(location.href);
   if (query) url.searchParams.set("q", query);
   else url.searchParams.delete("q");
+  url.searchParams.delete("player");
   history.replaceState(null, "", url);
 }
 
 async function runSiteSearch(box) {
   const query = box.input.value.trim();
   const run = ++box.run;
+  box.view = "results";
+  box.saved = null;
   if (box.syncUrl) setSiteSearchQueryParam(query);
   if (!query) {
     box.status.textContent = "";
@@ -161,7 +190,8 @@ function renderSiteSearchResults({ sets, players, reviews }) {
   const setRows = sets.map((set) => `
     <li class="site-search-set"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(set.setName)}</a></li>`).join("");
   const playerRows = players.map((player) => `
-    <li class="site-search-player"><a href="/playerSearch.html?q=${encodeURIComponent(player.name)}">${escapeHtml(player.name)}</a>
+    <li class="site-search-player"><a href="/siteSearch.html?player=${encodeURIComponent(player.name)}"
+      data-player="${escapeHtml(player.name)}">${escapeHtml(player.name)}</a>
       <span class="site-search-count">${player.cards} card${player.cards === 1 ? "" : "s"}</span></li>`).join("");
   const reviewRows = reviews.map((page) => `
     <li class="site-search-result">
@@ -171,6 +201,138 @@ function renderSiteSearchResults({ sets, players, reviews }) {
   return (setRows ? `<h2 class="site-search-section">Sets</h2><ul class="site-search-sets">${setRows}</ul>` : "")
     + (playerRows ? `<h2 class="site-search-section">Players</h2><ul class="site-search-sets">${playerRows}</ul>` : "")
     + (reviewRows ? `<h2 class="site-search-section">Reviews</h2><ol class="site-search-results">${reviewRows}</ol>` : "");
+}
+
+//********************************* A player's cards **********************************
+
+// The player's card: its name, or one part of a combo ("Pavel Bure / Kevin Stevens"), is theirs. The build's
+// count uses the same rule, so the list matches the number on the player's row.
+function isSiteSearchPlayerCard(cardName, player) {
+  return typeof cardName === "string" && cardName.split("/").some((part) => part.trim() === player);
+}
+
+// Every checklist card (player-cards.json); null when it's missing, so the Lambda is asked instead.
+function loadSiteSearchCards() {
+  siteSearchCards ||= fetch(SITE_SEARCH_CARDS_URL)
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => (data && Array.isArray(data.sets) && Array.isArray(data.cards) ? data : null))
+    .catch(() => null);
+  return siteSearchCards;
+}
+
+// [{ setName, year, blogCat, setID, cards }] for one player, a set per entry in the file's order (A to Z).
+async function siteSearchPlayerCards(player) {
+  const data = await loadSiteSearchCards();
+  if (data) {
+    const bySet = new Map();
+    for (const [index, cardNumberDisplay, playerName, notes, , insertSetName] of data.cards) {
+      if (!isSiteSearchPlayerCard(playerName, player)) continue;
+      if (!bySet.has(index)) bySet.set(index, { ...data.sets[index], cards: [] });
+      bySet.get(index).cards.push({ cardNumberDisplay, playerName, notes, insertSetName });
+    }
+    return [...bySet.values()];
+  }
+  const response = await fetch(`${PLAYER_SEARCH_API_URL}?q=${encodeURIComponent(player)}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const { results } = await response.json();
+  return (results || []).map((set) => ({ ...set, cards: (set.cards || []).filter((card) =>
+    isSiteSearchPlayerCard(card.playerName, player)) })).filter((set) => set.cards.length);
+}
+
+// On the page a player gets their own address (?player=), so the browser's Back returns to the results.
+function openSiteSearchPlayer(box, player) {
+  if (box.syncUrl) {
+    const url = new URL(location.href);
+    url.searchParams.set("player", player);
+    history.pushState({ siteSearchPlayer: true }, "", url);
+  }
+  showSiteSearchPlayer(box, player);
+}
+
+async function showSiteSearchPlayer(box, player) {
+  const run = ++box.run;
+  clearTimeout(box.timer);
+  if (box.view === "results") {
+    box.saved = box.results.innerHTML.trim() ? { html: box.results.innerHTML, status: box.status.textContent, player } : null;
+  }
+  box.view = "player";
+  box.results.innerHTML = renderSiteSearchPlayer(player, []);
+  box.status.textContent = "";
+  const done = showSpinner(); // helper.js
+  try {
+    const sets = await siteSearchPlayerCards(player);
+    if (run !== box.run) return;
+    const cards = sets.reduce((total, set) => total + set.cards.length, 0);
+    box.results.innerHTML = renderSiteSearchPlayer(player, sets);
+    box.status.textContent = cards
+      ? `${cards} card${cards === 1 ? "" : "s"} in ${sets.length} set${sets.length === 1 ? "" : "s"}.`
+      : `No cards found for ${player}.`;
+    applyReviewLinks(); // helper.js: the set links become /reviews/<slug>/
+  } catch (error) {
+    console.log("Player cards error:", error);
+    if (run === box.run) box.status.textContent = "Something went wrong loading those cards. Please try again.";
+  } finally {
+    done();
+  }
+  if (run === box.run) box.results.querySelector(".site-search-back").focus();
+}
+
+// Back: on the page after a player click, the browser's own Back (popstate restores the results).
+function leaveSiteSearchPlayer(box) {
+  if (box.syncUrl && history.state?.siteSearchPlayer) {
+    history.back();
+    return;
+  }
+  if (box.syncUrl) {
+    const url = new URL(location.href);
+    url.searchParams.delete("player");
+    history.replaceState(null, "", url);
+  }
+  restoreSiteSearchResults(box);
+}
+
+// The results the player replaced, with focus back on their link; a deep link (?player=) has none, so it searches.
+function restoreSiteSearchResults(box) {
+  const { saved } = box;
+  if (!saved) {
+    runSiteSearch(box);
+    return;
+  }
+  box.run++;
+  box.view = "results";
+  box.saved = null;
+  box.results.innerHTML = saved.html;
+  box.status.textContent = saved.status;
+  box.results.querySelector(`a[data-player="${CSS.escape(saved.player)}"]`)?.focus();
+}
+
+// The Back button and the player's name, then a group per set: the set (its review link, or a note that
+// it's not reviewed yet) and the cards, combos whole, rookie cards' "RC" called out in red.
+function renderSiteSearchPlayer(player, sets) {
+  const groups = sets.map((set) => {
+    const pageName = set.year && set.blogCat ? getPageNameForYear(set.blogCat, set.year) : null; // helper.js
+    const setParam = set.setID ? `&setID=${encodeURIComponent(set.setID)}` : "";
+    const href = pageName ? `/waxReviews.html?year=${encodeURIComponent(set.year)}&pageName=${encodeURIComponent(pageName)}`
+      + `&blogCat=${encodeURIComponent(set.blogCat)}${setParam}` : null;
+    const heading = href
+      ? `<a href="${escapeHtml(href)}" data-review-setid="${escapeHtml(set.setID || "")}" data-review-cat="${escapeHtml(set.blogCat)}"
+          data-review-year="${escapeHtml(set.year)}">${escapeHtml(set.setName)}</a>`
+      : `${escapeHtml(set.setName)} <span class="player-search-no-review">(set not reviewed)</span>`;
+    const rows = set.cards.map((card) => {
+      const insert = card.insertSetName ? ` — ${escapeHtml(card.insertSetName)}` : "";
+      const notesClass = /\bRC\b/.test(card.notes || "") ? "player-search-card-notes player-search-card-notes-rc"
+        : "player-search-card-notes";
+      const notes = card.notes ? ` <span class="${notesClass}">${escapeHtml(card.notes)}</span>` : "";
+      return `<li>${escapeHtml(card.cardNumberDisplay)} ${escapeHtml(card.playerName)}${insert}${notes}</li>`;
+    }).join("");
+    return `
+      <div class="player-search-group">
+        <h3 class="player-search-set-name">${heading}</h3>
+        <ul class="player-search-card-list">${rows}</ul>
+      </div>`;
+  }).join("");
+  return `<button type="button" class="site-search-back">&larr; Back to results</button>
+    <h2 class="site-search-section">${escapeHtml(player)}</h2>${groups}`;
 }
 
 //********************************* The slide-out **********************************
@@ -215,7 +377,8 @@ function buildSiteSearchDrawer() {
 
   dialog.querySelector(".site-search-drawer-close").addEventListener("click", closeSiteSearchDrawer);
   // A tap on the dimmed strip: the dialog covers the screen, so closedby="any" would skip the slide-out.
-  dialog.addEventListener("click", (event) => { if (!sheet.contains(event.target)) closeSiteSearchDrawer(); });
+  // composedPath(), fixed at dispatch: a player or Back click has already replaced (detached) its target.
+  dialog.addEventListener("click", (event) => { if (!event.composedPath().includes(sheet)) closeSiteSearchDrawer(); });
   dialog.addEventListener("cancel", (event) => {
     if (!event.cancelable) return;
     event.preventDefault();

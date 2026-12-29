@@ -6121,24 +6121,17 @@ body:has(.site-footer) {
   opacity: 1;
 }
 
-/*************************************** Player Search Styles... ********************************/
-/* The global `form { padding-left: 1.5%; }` rule (written for the CMS
-   forms) also applies here - override it so the label/input line up
-   with the plain text above/below rather than sitting indented past
-   it. Scoped under #player-search-form rather than editing the shared
-   rule, same pattern as other .flex-container-related fixes - see
-   FRONTEND.md's Mobile / responsive design gotchas. */
-#player-search-form,
+/*************************************** Search Styles... ********************************/
+/* The global `form { padding-left: 1.5%; }` rule (written for the CMS forms) would indent the search box
+   past the text around it; scoped by id rather than editing the shared rule (FRONTEND.md's gotchas). */
 #site-search-form {
   padding-top: 8px;
 }
 
-#player-search-form form,
 #site-search-form form {
   padding-left: 0;
 }
 
-#player-search-form input[type="text"],
 #site-search-form input[type="search"] {
   width: 100%;
   max-width: 450px;
@@ -6146,64 +6139,14 @@ body:has(.site-footer) {
   font-size: 20px;
 }
 
-/* #player-search-form prefix (id specificity) beats the shared
-   .flex-container div descendant selector, which otherwise also
-   matches this nested div and pushes the actual input box 20px right
-   of the label/button/intro text with its 15px padding + 5px margin -
-   same recurring gotcha as #playerSearchResults .player-search-group
-   above. */
-#player-search-form .player-search-input-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 450px;
-  padding: 0;
-  margin: 0;
-}
-
-.player-search-suggestions {
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 100;
-  margin: 2px 0 0 0;
-  padding: 4px 0;
-  list-style: none;
-  background-color: var(--color-white);
-  border: 1px solid var(--color-input-border);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.player-search-suggestion {
-  padding: 8px 12px;
-  cursor: pointer;
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-}
-
-.player-search-suggestion:hover,
-.player-search-suggestion.active {
-  background-color: var(--color-page-bg);
-}
-
-.player-search-message,
-.player-search-summary,
 .site-search-status {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 
-/* #playerSearchResults prefix (id specificity) beats the bare
-   .flex-container div descendant selector, which otherwise also
-   matches this nested div and forces width:1000px/padding:15px/
-   margin:5px onto it - same recurring gotcha documented in
-   FRONTEND.md (the set-o-matic picker, the footer caption). Without
-   this, every result group also overflows its container to the left,
-   since forcing children to width:1000px each defeats the outer
-   #playerSearchResults div's own flex-shrink. */
-#playerSearchResults .player-search-group {
+/* A player's cards, one group per set. The id prefix beats the bare .flex-container div rule, which would
+   otherwise force width:1000px/padding/margin onto the group (the same gotcha as the set-o-matic picker). */
+#siteSearchResults .player-search-group,
+.site-search-drawer .player-search-group {
   width: auto;
   padding: 0 0 16px 0;
   margin: 24px 0;
@@ -6243,8 +6186,8 @@ body:has(.site-footer) {
   opacity: 0.75;
 }
 
-/* Search the Reviews (siteSearch.js), on its page and in the slide-out: Sets, then Reviews,
-   one divided row each, like a Player Search group. */
+/* The search (siteSearch.js), on its page and in the slide-out: Sets, Players, then Reviews,
+   one divided row each, like a player's set group. */
 .site-search-section {
   margin: 24px 0 0 0;
 }
@@ -6261,6 +6204,23 @@ body:has(.site-footer) {
 .site-search-player {
   padding: 12px 0;
   border-bottom: 1px solid var(--color-input-border);
+}
+
+/* Back from a player's cards to the results: a button that reads as a link */
+.site-search-back {
+  margin: 16px 0 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+  font-size: 16px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.site-search-back:hover {
+  color: var(--color-accent-hover);
 }
 
 /* A player's card count, under the name */
@@ -7624,9 +7584,8 @@ body:has(.site-footer) {
   color: var(--color-grey-dark);
 }
 
-/* Text for screen readers only (the Timeline's "viewed" cue, Player Search's announcements). */
-.timeline-sr,
-.player-search-sr {
+/* Text for screen readers only (the Timeline's "viewed" cue). */
+.timeline-sr {
   position: absolute;
   width: 1px;
   height: 1px;

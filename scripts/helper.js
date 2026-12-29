@@ -1,7 +1,7 @@
 /** HELPER FUNCTIONS *** HELPER FUNCTIONS *** HELPER FUNCTIONS *** HELPER FUNCTIONS */
 
 // Generic HTML escaper - shared by wax.js (checklist modal) and
-// playerSearch.js (search results), both of which render API-sourced
+// siteSearch.js (search results), both of which render API-sourced
 // text (player names, notes) into innerHTML.
 function escapeHtml(str) {
   return String(str)
@@ -606,7 +606,7 @@ if (!window.location.pathname.startsWith("/cms/")) {
 // shows dimmed and unlinked. A section with no heading stands on its own.
 const FOOTER_SECTIONS = [
   { heading: "Set Reviews", links: [{ id: "classic" }, { id: "junk" }, { id: "mcd" }, { id: "timmies" }, { id: "browse" }, { id: "checklists" }] },
-  { heading: "Explore", links: [{ id: "museum" }, { id: "garage" }, { id: "timeline" }, { id: "search" }] },
+  { heading: "Explore", links: [{ id: "museum" }, { id: "garage" }, { id: "timeline" }, { id: "find" }] },
   { links: [{ id: "home" }, { id: "about" }] }
 ];
 
@@ -893,7 +893,7 @@ function applyRandomMastheadStyling() {
 // generating labels and link/plain-text highlighting dynamically.
 
 // Category + pageName ranges - shared by renderSetPicker() and
-// getPageNameForYear() (used by playerSearch.js for a matched set's
+// getPageNameForYear() (used by siteSearch.js for a player's set's
 // link back). pageName is a UI/nav concept, not a stored field.
 const categoryRanges = {
   reg: {
@@ -1025,7 +1025,7 @@ function renderSetPicker(year, blogCat, pageName) {
 
 
 /** Links to the reviews. Every review has its own /reviews/<slug>/ page, but
- * the nav, year picker and Player Search know a year or setID, not a slug. They
+ * the nav, year picker and the search know a year or setID, not a slug. They
  * render with the query-string href plus data-review-* attributes, and
  * applyReviewLinks() swaps in the slug path once the manifest loads. The
  * manifest is written by each Amplify build alongside the pages themselves
@@ -1082,16 +1082,15 @@ const NAV_ITEMS = {
   timmies: { label: "Tim Hortons Sets", href: "/waxReviews.html?year=2019&pageName=timmies&blogCat=tims", review: { cat: "tims", year: 2019 } },
   mcd: { label: "McDonald's Sets", href: "/waxReviews.html?year=1991&pageName=mcd&blogCat=mcd", review: { cat: "mcd", year: 1991 } },
   timeline: { label: "Timeline", href: "/timeline.html" },
-  // Footer only since the search slide-out ("find") took its place in the nav.
-  search: { label: "Player Search", href: "/playerSearch.html" },
-  // The footer shares these labels. "home", "search" and "about" are linked from the footer only.
+  // The footer shares these labels. "home" and "about" are linked from the footer only.
   browse: { label: "All Sets", href: "/browseBySet.html" },
   checklists: { label: "Checklists", href: "/checklists.html" },
   museum: { label: "Wax Museum", href: "/waxMuseum.html" },
   garage: { label: "McFarlane's Garage", href: "/mcfarlanesGarage.html" },
   about:{ label: "About", href: "/about.html" },
-  // search: opens the slide-out (siteSearch.js); the href is the no-JavaScript fallback. At launch: /siteSearch.html.
-  find: { label: "Search", href: "/cms/siteSearch.html", search: true }
+  // find: in the nav it opens the slide-out (siteSearch.js); the href, the search page, is the fallback
+  // and what the footer links to. It replaced Player Search, now retired (/playerSearch.html 301s here).
+  find: { label: "Search", href: "/siteSearch.html", search: true }
 };
 
 // The magnifier before the nav's Search label; decorative, the label names the link.
@@ -1109,25 +1108,24 @@ const NAV_SELF = { classicWax: "classic", junkWax: "junk", mcd: "mcd", timmies: 
 // Step 3: Define which pages show which top-level items
 // The key is the page name, the values are the links to display, in the order they appear
 const NAV_MAP = {
-  // Reviews, Wax Museum, McFarlane's Garage, Timeline, Checklists, All Sets (then Search, "find", at launch).
+  // Reviews, Wax Museum, McFarlane's Garage, Timeline, Checklists, All Sets, Search ("find").
   // No Home (the masthead links home). A page leaves its own link out; the set links under "sets"
-  // self-exclude through NAV_SELF. Pages that aren't a nav item (Home, Player Search, About...) show all six.
-  index: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  junkWax: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  classicWax: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  timmies: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  mcd: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  playerSearch: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  junkWaxYears: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  timeline: ["sets", "museum", "garage", "checklists", "browse"],
-  browseBySet: ["sets", "museum", "garage", "timeline", "checklists"],
-  checklists: ["sets", "museum", "garage", "timeline", "browse"],
-  waxMuseum: ["sets", "garage", "timeline", "checklists", "browse"],
-  mcfarlanesGarage: ["sets", "museum", "timeline", "checklists", "browse"],
-  about: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  // Dark-deployed in /cms for now: What's It Worth? (no link to it) and the search preview, the one nav with Search.
-  whatsItWorth: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
-  siteSearch: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"]
+  // self-exclude through NAV_SELF. Pages that aren't a nav item (Home, About...) show all seven.
+  index: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  junkWax: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  classicWax: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  timmies: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  mcd: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  junkWaxYears: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  timeline: ["sets", "museum", "garage", "checklists", "browse", "find"],
+  browseBySet: ["sets", "museum", "garage", "timeline", "checklists", "find"],
+  checklists: ["sets", "museum", "garage", "timeline", "browse", "find"],
+  waxMuseum: ["sets", "garage", "timeline", "checklists", "browse", "find"],
+  mcfarlanesGarage: ["sets", "museum", "timeline", "checklists", "browse", "find"],
+  about: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  siteSearch: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  // Dark-deployed in /cms for now (no link to it).
+  whatsItWorth: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns
@@ -1385,7 +1383,6 @@ const CMS_NAV_ITEMS = {
   pickMoneyWax: { label: "Edit Money Wax", href: "/cms/pickMoneyWax.html" },
   // Dark deploy: the new public page, behind the CMS login until it launches.
   whatsItWorth: { label: "Preview What's It Worth?", href: "/cms/whatsItWorth.html" },
-  siteSearch: { label: "Preview Search", href: "/cms/siteSearch.html" },
   createBlogPost: { label: "New Blog Post", href: "/cms/createBlogPost.html" },
   pickBlog: { label: "Edit a Blog Post", href: "/cms/pickBlog.html" },
   smsAdmin: { label: "AMP SMS", href: "/cms/smsAdmin.html" },
@@ -1401,7 +1398,7 @@ const CMS_NAV_GROUPS = {
   adminTools: { label: "Admin", items: ["smsAdmin"] }
 };
 
-const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "moneyWax", "blogs", "adminTools", "rinkRunner", "siteSearch", "exit"];
+const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "moneyWax", "blogs", "adminTools", "rinkRunner", "exit"];
 
 function fetchCmsNav(pageName) {
   const cells = CMS_NAV_ORDER.filter(id => id !== pageName)

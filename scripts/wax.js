@@ -664,7 +664,7 @@ function castVote(btn) {
 
 const CHECKLIST_API_URL = "https://xbizlwvad5.execute-api.us-east-2.amazonaws.com/dev";
 
-// escapeHtml() now lives in helper.js (shared with playerSearch.js).
+// escapeHtml() now lives in helper.js (shared with siteSearch.js).
 
 // Holds the current set's fetched items so the "Rookies only" checkbox
 // (applyChecklistFilters()) can re-render from what's already in

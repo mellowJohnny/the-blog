@@ -1,8 +1,8 @@
 {
-  "pages": ["index.html", "about.html", "waxReviews.html", "playerSearch.html", "lockout.html",
+  "pages": ["index.html", "about.html", "waxReviews.html", "siteSearch.html", "lockout.html",
             "theJunkWaxYears.html", "timeline.html", "browseBySet.html", "waxMuseum.html", "mcfarlanesGarage.html",
             "tools/generateReviewPages/checklistTemplate.html"],
-  "scripts": ["helper", "wax", "ticker", "blogs", "playerSearch", "browseBySet", "timeline", "waxMuseum", "mcfarlanesGarage", "siteSearch"],
+  "scripts": ["helper", "wax", "ticker", "blogs", "browseBySet", "timeline", "waxMuseum", "mcfarlanesGarage", "siteSearch"],
   "stylesheet": "styles/styles.css",
   "cmsSelectorPrefixes": [".cms-", ".dash", ".autobus-", "#autobus-", ".admin-", ".bulk-", "#previewContainer", ".preview-modal",
                           ".star-rating", "#wlcms", ".pick-", ".checklist-upload", ".checklist-review",
