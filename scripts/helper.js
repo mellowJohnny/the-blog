@@ -1081,12 +1081,13 @@ const NAV_ITEMS = {
   classic: { label: "Classic 80s Sets", href: "/waxReviews.html?year=1981&pageName=classicWax&blogCat=reg", review: { cat: "reg", year: 1981 } },
   timmies: { label: "Tim Hortons Sets", href: "/waxReviews.html?year=2019&pageName=timmies&blogCat=tims", review: { cat: "tims", year: 2019 } },
   mcd: { label: "McDonald's Sets", href: "/waxReviews.html?year=1991&pageName=mcd&blogCat=mcd", review: { cat: "mcd", year: 1991 } },
-  timeline: { label: "Junk Wax Timeline", href: "/timeline.html" },
+  timeline: { label: "Timeline", href: "/timeline.html" },
+  // Footer only since the search slide-out ("find") took its place in the nav.
   search: { label: "Player Search", href: "/playerSearch.html" },
-  // The footer shares this label. "about" is linked from the footer only.
+  // The footer shares these labels. "home", "search" and "about" are linked from the footer only.
   browse: { label: "All Sets", href: "/browseBySet.html" },
   checklists: { label: "Checklists", href: "/checklists.html" },
-  museum: { label: "The Wax Museum", href: "/waxMuseum.html" },
+  museum: { label: "Wax Museum", href: "/waxMuseum.html" },
   garage: { label: "McFarlane's Garage", href: "/mcfarlanesGarage.html" },
   about:{ label: "About", href: "/about.html" },
   // search: opens the slide-out (siteSearch.js); the href is the no-JavaScript fallback. At launch: /siteSearch.html.
@@ -1099,7 +1100,7 @@ const NAV_SEARCH_ICON = `<svg class="nav-search-icon" aria-hidden="true" focusab
 // Step 2: Group some items into dropdowns. A group id sits in NAV_MAP like
 // an item id; its links are the NAV_ITEMS ids listed here, in order.
 const NAV_GROUPS = {
-  sets: { label: "Set Reviews", items: ["classic", "junk", "mcd", "timmies"] }
+  sets: { label: "Reviews", items: ["classic", "junk", "mcd", "timmies"] }
 };
 
 // The grouped item a page leaves out of its own dropdown.
@@ -1108,28 +1109,25 @@ const NAV_SELF = { classicWax: "classic", junkWax: "junk", mcd: "mcd", timmies: 
 // Step 3: Define which pages show which top-level items
 // The key is the page name, the values are the links to display, in the order they appear
 const NAV_MAP = {
-  // The nav ends "timeline", "search" (Player Search), "browse" (All Sets), "checklists". Standalone
-  // links are left out of their own page here; the set links under "sets" self-exclude through NAV_SELF.
-  // index.html is Home, so it leaves out its own "Home" link as redundant.
-  index: ["sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  junkWax: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  classicWax: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  timmies: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  mcd: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  playerSearch: ["home", "sets", "museum", "garage", "timeline", "browse", "checklists"],
-  // theJunkWaxYears.html is a static essay, not one of the junkWax/
-  // classicWax/mcd/timmies review pages itself, so nothing self-excludes.
-  junkWaxYears: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  timeline: ["home", "sets", "museum", "garage", "search", "browse", "checklists"],
-  browseBySet: ["home", "sets", "museum", "garage", "timeline", "search", "checklists"],
-  checklists: ["home", "sets", "museum", "garage", "timeline", "search", "browse"],
-  waxMuseum: ["home", "sets", "garage", "timeline", "search", "browse", "checklists"],
-  mcfarlanesGarage: ["home", "sets", "museum", "timeline", "search", "browse", "checklists"],
-  // about.html is footer-only, so nothing self-excludes. whatsItWorth is dark-deployed in /cms for now (no link to it).
-  about: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  // Search the Reviews, dark-deployed in /cms for now (no link to it).
-  siteSearch: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists", "find"]
+  // Reviews, Wax Museum, McFarlane's Garage, Timeline, Checklists, All Sets (then Search, "find", at launch).
+  // No Home (the masthead links home). A page leaves its own link out; the set links under "sets"
+  // self-exclude through NAV_SELF. Pages that aren't a nav item (Home, Player Search, About...) show all six.
+  index: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  junkWax: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  classicWax: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  timmies: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  mcd: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  playerSearch: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  junkWaxYears: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  timeline: ["sets", "museum", "garage", "checklists", "browse"],
+  browseBySet: ["sets", "museum", "garage", "timeline", "checklists"],
+  checklists: ["sets", "museum", "garage", "timeline", "browse"],
+  waxMuseum: ["sets", "garage", "timeline", "checklists", "browse"],
+  mcfarlanesGarage: ["sets", "museum", "timeline", "checklists", "browse"],
+  about: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  // Dark-deployed in /cms for now: What's It Worth? (no link to it) and the search preview, the one nav with Search.
+  whatsItWorth: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  siteSearch: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns
