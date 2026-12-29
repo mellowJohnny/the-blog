@@ -226,7 +226,7 @@ function buildCardSetMarkup({
         <table class="set-details-author">
           <tr>
             <td>
-                <div class="byline">${author} - ${fixDate(date)}<br>
+                <div class="byline" data-pagefind-ignore>${author} - ${fixDate(date)}<br>
                 ${readingStats.minutes} minute read</div>
             </td>
           </tr>
