@@ -744,8 +744,7 @@ function worthPickerHtml(years, currentYear, seasonLabel) {
   const cells = years.map((y) => y === currentYear
     ? `<div class="junk-set-nav-td" aria-current="page">${seasonLabel(y)}</div>`
     : `<div class="junk-set-nav-td"><a href="${worthSeasonPath(y, seasonLabel)}">${seasonLabel(y)}</a></div>`).join("");
-  return `<nav aria-label="Seasons"><div class="set-o-matic-picker" id="year-picker">the set-o-matic year picker</div>
-        <div class="flex-container">
+  return `<nav aria-label="Seasons"><div class="flex-container">
           <div id="set-picker"><div class="card-set-nav">${cells}</div></div>
         </div></nav>`;
 }
