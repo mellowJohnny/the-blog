@@ -5,8 +5,11 @@
 const SITE_SEARCH_INDEX_URL = "/pagefind/pagefind.js";
 const SITE_SEARCH_LIMIT = 20;
 const SITE_SEARCH_SET_LIMIT = 5;
+const SITE_SEARCH_PLAYER_LIMIT = 5;
+const SITE_SEARCH_PLAYERS_URL = "/reviews/player-names.json"; // Player Search's name index, written by the build
 const SITE_SEARCH_DEBOUNCE_MS = 300;
 let siteSearchIndex = null; // the import() promise, so the index loads once per page
+let siteSearchPlayers = null; // the name index promise, likewise fetched once
 
 // One search box: its input, status line and results area. The page's syncs ?q=; the slide-out's doesn't.
 function siteSearchBox(input, status, results, syncUrl) {
@@ -24,7 +27,7 @@ function wireSiteSearchForm(form, box) {
     clearTimeout(box.timer);
     box.timer = setTimeout(() => runSiteSearch(box), SITE_SEARCH_DEBOUNCE_MS);
   });
-  box.input.addEventListener("focus", loadSiteSearchIndex, { once: true });
+  box.input.addEventListener("focus", () => { loadSiteSearchIndex(); loadSiteSearchPlayers(); }, { once: true });
 }
 
 // The search page.
@@ -68,13 +71,46 @@ async function matchingSiteSearchSets(query) {
     .slice(0, SITE_SEARCH_SET_LIMIT);
 }
 
-// { sets, reviews, total } for a query, or null when the review index can't load.
+// { names, counts: Map(name -> cards) }. On Player Search its own loadPlayerNameIndex() is used, so the
+// index is never fetched twice on one page; elsewhere it's fetched once. A failure gives no players.
+function loadSiteSearchPlayers() {
+  if (typeof loadPlayerNameIndex === "function") return loadPlayerNameIndex();
+  siteSearchPlayers ||= fetch(SITE_SEARCH_PLAYERS_URL)
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+      const names = Array.isArray(data?.playerNames) ? data.playerNames : [];
+      const counts = Array.isArray(data?.playerCounts) ? data.playerCounts : [];
+      return { names, counts: new Map(names.map((name, i) => [name, counts[i] || 0])) };
+    })
+    .catch((error) => {
+      console.log("Player name index load error:", error);
+      return { names: [], counts: new Map() };
+    });
+  return siteSearchPlayers;
+}
+
+// Players whose name holds every word of the query. Ranked: every word whole ("bure" -> Valeri Bure),
+// then every word a prefix (Marc Bureau), then the rest; most cards first within each.
+async function matchingSiteSearchPlayers(query) {
+  const words = siteSearchWords(query);
+  const { names, counts } = await loadSiteSearchPlayers();
+  const rank = (nameWords) => (words.every((word) => nameWords.includes(word)) ? 2
+    : words.every((word) => nameWords.some((w) => w.startsWith(word))) ? 1 : 0);
+  return names.map((name) => ({ name, words: siteSearchWords(name), cards: counts.get(name) || 0 }))
+    .filter((player) => words.length && words.every((word) => player.words.join(" ").includes(word)))
+    .map((player) => ({ ...player, rank: rank(player.words) }))
+    .sort((a, b) => (b.rank - a.rank) || (b.cards - a.cards) || a.name.localeCompare(b.name))
+    .slice(0, SITE_SEARCH_PLAYER_LIMIT);
+}
+
+// { sets, players, reviews, total } for a query, or null when the review index can't load.
 async function searchSiteReviews(query) {
-  const [sets, pagefind] = await Promise.all([matchingSiteSearchSets(query), loadSiteSearchIndex()]);
+  const [sets, players, pagefind] = await Promise.all([matchingSiteSearchSets(query), matchingSiteSearchPlayers(query),
+    loadSiteSearchIndex()]);
   if (!pagefind) return null;
   const search = await pagefind.search(query);
   const reviews = await Promise.all(search.results.slice(0, SITE_SEARCH_LIMIT).map((result) => result.data()));
-  return { sets, reviews, total: search.results.length };
+  return { sets, players, reviews, total: search.results.length };
 }
 
 // Keeps ?q= in step with the page's box, so a search can be shared or reloaded.
@@ -119,17 +155,21 @@ function siteSearchSummary({ total, reviews }, query) {
   return total > reviews.length ? `${count}. Showing the top ${reviews.length}.` : `${count}.`;
 }
 
-// Sets, then Reviews; a section with nothing in it is left out. Pagefind escapes the excerpt itself
-// and adds only <mark> around the matches, so it's inserted as HTML.
-function renderSiteSearchResults({ sets, reviews }) {
+// Sets, Players, then Reviews; a section with nothing in it is left out. Pagefind escapes the excerpt
+// itself and adds only <mark> around the matches, so it's inserted as HTML.
+function renderSiteSearchResults({ sets, players, reviews }) {
   const setRows = sets.map((set) => `
     <li class="site-search-set"><a href="/reviews/${encodeURIComponent(set.seoURLSlug)}/">${escapeHtml(set.setName)}</a></li>`).join("");
+  const playerRows = players.map((player) => `
+    <li class="site-search-player"><a href="/playerSearch.html?q=${encodeURIComponent(player.name)}">${escapeHtml(player.name)}</a>
+      <span class="site-search-count">${player.cards} card${player.cards === 1 ? "" : "s"}</span></li>`).join("");
   const reviewRows = reviews.map((page) => `
     <li class="site-search-result">
       <a class="site-search-review" href="${escapeHtml(page.url)}">${escapeHtml(page.meta.title || page.url)}</a>
       <p class="site-search-excerpt">${page.excerpt}</p>
     </li>`).join("");
   return (setRows ? `<h2 class="site-search-section">Sets</h2><ul class="site-search-sets">${setRows}</ul>` : "")
+    + (playerRows ? `<h2 class="site-search-section">Players</h2><ul class="site-search-sets">${playerRows}</ul>` : "")
     + (reviewRows ? `<h2 class="site-search-section">Reviews</h2><ol class="site-search-results">${reviewRows}</ol>` : "");
 }
 
@@ -217,6 +257,7 @@ async function openSiteSearchDrawer(trigger) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   drawer.scroller.scrollTo({ left: drawer.scroller.scrollWidth, behavior: siteSearchDrawerMotion() });
   loadSiteSearchIndex();
+  loadSiteSearchPlayers();
 }
 
 // Smooth unless the visitor reduces motion. Passed explicitly: Safari ignores the CSS scroll-behavior on the first open.

@@ -6257,9 +6257,17 @@ body:has(.site-footer) {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 
-.site-search-set {
+.site-search-set,
+.site-search-player {
   padding: 12px 0;
   border-bottom: 1px solid var(--color-input-border);
+}
+
+/* A player's card count, under the name */
+.site-search-count {
+  display: block;
+  font-size: 15px;
+  color: var(--color-grey);
 }
 
 .site-search-result {
@@ -6268,6 +6276,7 @@ body:has(.site-footer) {
 }
 
 .site-search-set a,
+.site-search-player a,
 .site-search-review {
   color: var(--color-link);
   font-weight: 700;
@@ -6275,6 +6284,7 @@ body:has(.site-footer) {
 }
 
 .site-search-set a:hover,
+.site-search-player a:hover,
 .site-search-review:hover {
   color: var(--color-accent-hover);
 }
