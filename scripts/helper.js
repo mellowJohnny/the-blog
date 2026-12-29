@@ -1082,7 +1082,7 @@ const NAV_ITEMS = {
   timmies: { label: "Tim Hortons Sets", href: "/waxReviews.html?year=2019&pageName=timmies&blogCat=tims", review: { cat: "tims", year: 2019 } },
   mcd: { label: "McDonald's Sets", href: "/waxReviews.html?year=1991&pageName=mcd&blogCat=mcd", review: { cat: "mcd", year: 1991 } },
   timeline: { label: "Timeline", href: "/timeline.html" },
-  // The footer shares these labels. "home" and "about" are linked from the footer only.
+  // The footer shares these labels. "about" is linked from the footer only.
   browse: { label: "All Sets", href: "/browseBySet.html" },
   checklists: { label: "Checklists", href: "/checklists.html" },
   museum: { label: "Wax Museum", href: "/waxMuseum.html" },
@@ -1108,24 +1108,24 @@ const NAV_SELF = { classicWax: "classic", junkWax: "junk", mcd: "mcd", timmies: 
 // Step 3: Define which pages show which top-level items
 // The key is the page name, the values are the links to display, in the order they appear
 const NAV_MAP = {
-  // Reviews, Wax Museum, McFarlane's Garage, Timeline, Checklists, All Sets, Search ("find").
-  // No Home (the masthead links home). A page leaves its own link out; the set links under "sets"
-  // self-exclude through NAV_SELF. Pages that aren't a nav item (Home, About...) show all seven.
+  // Home, Reviews, Wax Museum, McFarlane's Garage, Timeline, Checklists, All Sets, Search ("find").
+  // A page leaves its own link out (index.html is Home); the set links under "sets" self-exclude
+  // through NAV_SELF. Pages that aren't a nav item (About...) show all eight.
   index: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  junkWax: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  classicWax: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  timmies: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  mcd: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  junkWaxYears: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  timeline: ["sets", "museum", "garage", "checklists", "browse", "find"],
-  browseBySet: ["sets", "museum", "garage", "timeline", "checklists", "find"],
-  checklists: ["sets", "museum", "garage", "timeline", "browse", "find"],
-  waxMuseum: ["sets", "garage", "timeline", "checklists", "browse", "find"],
-  mcfarlanesGarage: ["sets", "museum", "timeline", "checklists", "browse", "find"],
-  about: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  siteSearch: ["sets", "museum", "garage", "timeline", "checklists", "browse"],
+  junkWax: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  classicWax: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  timmies: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  mcd: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  junkWaxYears: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  timeline: ["home", "sets", "museum", "garage", "checklists", "browse", "find"],
+  browseBySet: ["home", "sets", "museum", "garage", "timeline", "checklists", "find"],
+  checklists: ["home", "sets", "museum", "garage", "timeline", "browse", "find"],
+  waxMuseum: ["home", "sets", "garage", "timeline", "checklists", "browse", "find"],
+  mcfarlanesGarage: ["home", "sets", "museum", "timeline", "checklists", "browse", "find"],
+  about: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
+  siteSearch: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse"],
   // Dark-deployed in /cms for now (no link to it).
-  whatsItWorth: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"]
+  whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns
