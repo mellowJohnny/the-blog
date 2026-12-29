@@ -434,7 +434,7 @@ function navHrefFor(sets, compareSetsForDefault) {
 const NAV_PAGE_FILES = [
   "index.html", "about.html", "playerSearch.html", "timeline.html", "theJunkWaxYears.html",
   "browseBySet.html", "checklists.html", "waxMuseum.html", "mcfarlanesGarage.html", "lockout.html",
-  WORTH_PAGE_FILE
+  WORTH_PAGE_FILE, "cms/siteSearch.html"
 ];
 
 // html with its nav and footer markers filled (navHtml(pageName, ...), footerHtml(...)).

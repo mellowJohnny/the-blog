@@ -1,8 +1,9 @@
 {
   "name": "the-blog",
   "private": true,
-  "description": "Static site. The only dependency is the minifier the Amplify build runs (tools/minifyAssets); nothing else needs installing.",
+  "description": "Static site. The only dependencies are build tools the Amplify build runs: the minifier (tools/minifyAssets) and Pagefind (the review search index); nothing needs installing locally.",
   "devDependencies": {
-    "esbuild": "0.19.12"
+    "esbuild": "0.19.12",
+    "pagefind": "1.6.0"
   }
 }

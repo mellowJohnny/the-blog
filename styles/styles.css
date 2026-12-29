@@ -4537,7 +4537,8 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 }
 
 .player-search-set-name,
-.browse-season-heading {
+.browse-season-heading,
+.site-search-title {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-weight: 700;
   font-size: 20px;
@@ -6127,15 +6128,18 @@ body:has(.site-footer) {
    it. Scoped under #player-search-form rather than editing the shared
    rule, same pattern as other .flex-container-related fixes - see
    FRONTEND.md's Mobile / responsive design gotchas. */
-#player-search-form {
+#player-search-form,
+#site-search-form {
   padding-top: 8px;
 }
 
-#player-search-form form {
+#player-search-form form,
+#site-search-form form {
   padding-left: 0;
 }
 
-#player-search-form input[type="text"] {
+#player-search-form input[type="text"],
+#site-search-form input[type="search"] {
   width: 100%;
   max-width: 450px;
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
@@ -6186,7 +6190,8 @@ body:has(.site-footer) {
 }
 
 .player-search-message,
-.player-search-summary {
+.player-search-summary,
+.site-search-status {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 
@@ -6210,7 +6215,8 @@ body:has(.site-footer) {
 }
 
 .player-search-set-name a,
-.worth-set-name a {
+.worth-set-name a,
+.site-search-title a {
   color: var(--color-link);
   text-decoration: underline;
 }
@@ -6236,6 +6242,35 @@ body:has(.site-footer) {
 .player-search-card-notes {
   font-size: 14px;
   opacity: 0.75;
+}
+
+/* Search the Reviews (siteSearch.js): one divided row per review, like a Player Search group. */
+.site-search-results {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.site-search-result {
+  padding: 0 0 16px 0;
+  margin: 24px 0;
+  border-bottom: 1px solid var(--color-input-border);
+}
+
+.site-search-title {
+  margin: 0 0 8px 0;
+}
+
+.site-search-excerpt {
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+  margin: 0;
+}
+
+/* Pagefind marks the matched words: bold, not the browser's yellow highlight */
+.site-search-excerpt mark {
+  background-color: transparent;
+  color: inherit;
+  font-weight: 700;
 }
 
 /* Rookie cards (RC in the notes column) are the most sought-after -

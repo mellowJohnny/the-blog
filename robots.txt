@@ -1,4 +1,5 @@
 User-agent: *
 Disallow: /cms/
+Disallow: /pagefind/
 
 Sitemap: https://www.junkwaxhockey.com/sitemap.xml

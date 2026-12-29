@@ -23,6 +23,7 @@ const CMS_RAIL = [
   ] },
   { heading: "Previews", items: [
     { label: "What's It Worth?", href: "/cms/whatsItWorth.html", pages: ["whatsItWorth"] },
+    { label: "Search", href: "/cms/siteSearch.html", pages: ["siteSearch"] },
     { label: "Rink Runner", href: "/cms/rinkRunner.html", pages: ["rinkRunner"] }
   ] }
 ];

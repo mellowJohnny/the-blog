@@ -1122,7 +1122,9 @@ const NAV_MAP = {
   mcfarlanesGarage: ["home", "sets", "museum", "timeline", "search", "browse", "checklists"],
   // about.html is footer-only, so nothing self-excludes. whatsItWorth is dark-deployed in /cms for now (no link to it).
   about: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
-  whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"]
+  whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
+  // Search the Reviews, dark-deployed in /cms for now (no link to it).
+  siteSearch: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns
@@ -1357,6 +1359,7 @@ const CMS_NAV_ITEMS = {
   pickMoneyWax: { label: "Edit Money Wax", href: "/cms/pickMoneyWax.html" },
   // Dark deploy: the new public page, behind the CMS login until it launches.
   whatsItWorth: { label: "Preview What's It Worth?", href: "/cms/whatsItWorth.html" },
+  siteSearch: { label: "Preview Search", href: "/cms/siteSearch.html" },
   createBlogPost: { label: "New Blog Post", href: "/cms/createBlogPost.html" },
   pickBlog: { label: "Edit a Blog Post", href: "/cms/pickBlog.html" },
   smsAdmin: { label: "AMP SMS", href: "/cms/smsAdmin.html" },
@@ -1372,7 +1375,7 @@ const CMS_NAV_GROUPS = {
   adminTools: { label: "Admin", items: ["smsAdmin"] }
 };
 
-const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "moneyWax", "blogs", "adminTools", "rinkRunner", "exit"];
+const CMS_NAV_ORDER = ["wlcms", "cards", "waxPacks", "sportspicks", "moneyWax", "blogs", "adminTools", "rinkRunner", "siteSearch", "exit"];
 
 function fetchCmsNav(pageName) {
   const cells = CMS_NAV_ORDER.filter(id => id !== pageName)
