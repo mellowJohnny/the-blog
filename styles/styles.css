@@ -6122,21 +6122,13 @@ body:has(.site-footer) {
 }
 
 /*************************************** Search Styles... ********************************/
-/* The global `form { padding-left: 1.5%; }` rule (written for the CMS forms) would indent the search box
-   past the text around it; scoped by id rather than editing the shared rule (FRONTEND.md's gotchas). */
+/* The search page's box: the slide-out's (.site-search-box, below), capped in width. */
 #site-search-form {
   padding-top: 8px;
 }
 
-#site-search-form form {
-  padding-left: 0;
-}
-
-#site-search-form input[type="search"] {
-  width: 100%;
-  max-width: 450px;
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-size: 20px;
+#site-search-form .site-search-box {
+  max-width: 600px;
 }
 
 .site-search-status {
@@ -6205,8 +6197,9 @@ body:has(.site-footer) {
   border-bottom: 1px solid var(--color-input-border);
 }
 
-/* Back from a player's cards to the results: a button that reads as a link */
-.site-search-back {
+/* Back from a player's cards to the results, and Clear on the recent searches: buttons that read as links */
+.site-search-back,
+.site-search-recent-clear {
   margin: 16px 0 0 0;
   padding: 0;
   border: 0;
@@ -6218,8 +6211,54 @@ body:has(.site-footer) {
   cursor: pointer;
 }
 
-.site-search-back:hover {
+.site-search-back:hover,
+.site-search-recent-clear:hover {
   color: var(--color-accent-hover);
+}
+
+/* Recent searches: the heading with Clear at the right, then the searches as pills */
+.site-search-recent-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.site-search-recent-head .site-search-recent-clear {
+  margin: 0;
+  min-block-size: 24px; /* the 24px minimum tap target */
+}
+
+/* On the page, the id beats the bare .flex-container div rule's width/padding/margin (the player groups' gotcha) */
+#siteSearchResults .site-search-recent-head {
+  width: auto;
+  padding: 0;
+  margin: 0;
+}
+
+.site-search-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-search-recent-chip {
+  padding: 8px 20px;
+  border: 1px solid var(--color-grey-light);
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-text);
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.site-search-recent-chip:hover,
+.site-search-recent-chip:focus-visible {
+  border-color: var(--color-link);
 }
 
 /* A player's card count, under the name */
@@ -6326,7 +6365,7 @@ body:has(.site-footer) {
 .site-search-drawer-sheet {
   height: 100svh;
   box-sizing: border-box;
-  padding: 24px 32px;
+  padding: 24px clamp(16px, 5vw, 32px); /* narrower sides on a phone, so the search placeholder fits */
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-snap-align: end;
@@ -6347,8 +6386,9 @@ body:has(.site-footer) {
   min-width: 0;
 }
 
-/* padding-left 0 beats the global `form { padding-left: 1.5%; }` CMS rule */
-.site-search-drawer-form {
+/* The search box, in the slide-out and on the page: magnifier, input, underline.
+   padding-left 0 beats the global `form { padding-left: 1.5%; }` CMS rule. */
+.site-search-box {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -6357,7 +6397,7 @@ body:has(.site-footer) {
   color: var(--color-text-dark);
 }
 
-.site-search-drawer-form input[type="search"] {
+.site-search-box input[type="search"] {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -6368,18 +6408,25 @@ body:has(.site-footer) {
   color: var(--color-text);
 }
 
+/* Body size on the narrowest phones, so "Search for players or sets" fits (still over 16px: no iOS zoom) */
+@media (max-width: 380px) {
+  .site-search-box input[type="search"] {
+    font-size: 18px;
+  }
+}
+
 /* Focus shows as the underline turning link blue and thickening, as in the slide-out's design, instead of a box */
-.site-search-drawer-form:focus-within {
+.site-search-box:focus-within {
   border-bottom: 3px solid var(--color-link);
   padding-bottom: 5px;
 }
 
-.site-search-drawer-form input[type="search"]:focus {
+.site-search-box input[type="search"]:focus {
   outline: none;
 }
 
 /* The sheet's × closes it and Escape clears the box, so the browser's own clear button would be a second × */
-.site-search-drawer-form input[type="search"]::-webkit-search-cancel-button {
+.site-search-drawer .site-search-box input[type="search"]::-webkit-search-cancel-button {
   appearance: none;
 }
 

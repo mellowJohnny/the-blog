@@ -20,7 +20,7 @@
       href="/images/icons/apple-touch-icon.png">
 
     <title>
-      Search the Reviews | Junk Wax Hockey
+      Search | Junk Wax Hockey
     </title>
 
     <meta
@@ -29,12 +29,12 @@
     <link rel="canonical" href="https://www.junkwaxhockey.com/siteSearch.html">
     <!-- Social preview tags - static because Facebook, Discord, Reddit and X don't run JavaScript -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Search the Reviews | Junk Wax Hockey">
+    <meta property="og:title" content="Search | Junk Wax Hockey">
     <meta property="og:description" content="Search every junk wax hockey card set review and checklist on Junk Wax Hockey: find a set, an insert, or every card of a player.">
     <meta property="og:url" content="https://www.junkwaxhockey.com/siteSearch.html">
     <meta property="og:image" content="https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/blog/waxPacks_Home.webp">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Search the Reviews | Junk Wax Hockey">
+    <meta name="twitter:title" content="Search | Junk Wax Hockey">
     <meta name="twitter:description" content="Search every junk wax hockey card set review and checklist on Junk Wax Hockey: find a set, an insert, or every card of a player.">
     <meta name="twitter:image" content="https://s3.us-east-2.amazonaws.com/mellowjohnny.cc.files/img/blog/waxPacks_Home.webp">
     <!-- The masthead uses Bebas Neue -->
@@ -111,7 +111,7 @@
     <main id="main">
       <section>
         <div class="header-style">
-          <h1>Search the Reviews</h1>
+          <h1>Search</h1>
         </div>
         <div class="flex-container">
           <div class="intro">
@@ -126,11 +126,11 @@
           <div id="site-search-form">
             <search>
               <!-- Without JavaScript this reloads the page with ?q=; initSiteSearch() (siteSearch.js) searches in place -->
-              <form id="siteSearchForm" method="get">
-                <label for="siteSearchInput">Search the reviews</label><br>
-                <input type="search" id="siteSearchInput" name="q" placeholder="e.g. hologram" autocomplete="off"
-                  autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><br>
-                <button type="submit" class="input-button">Search</button>
+              <form id="siteSearchForm" class="site-search-box" method="get">
+                <label class="visually-hidden" for="siteSearchInput">Search for players or sets</label>
+                <svg class="nav-search-icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+                <input type="search" id="siteSearchInput" name="q" placeholder="Search for players or sets" autocomplete="off"
+                  autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
               </form>
               <p id="siteSearchStatus" class="site-search-status" role="status"></p>
             </search>

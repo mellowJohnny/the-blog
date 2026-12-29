@@ -11,6 +11,9 @@ const SITE_SEARCH_CARDS_URL = "/reviews/player-cards.json"; // every checklist c
 // searchPlayerName: a player's cards when player-cards.json is missing (a local checkout). The build reads this line.
 const PLAYER_SEARCH_API_URL = "https://evlsyozjb0.execute-api.us-east-2.amazonaws.com/dev";
 const SITE_SEARCH_DEBOUNCE_MS = 300;
+const SITE_SEARCH_RECENT_KEY = "siteSearchRecent"; // localStorage: [{ q, at }], newest first
+const SITE_SEARCH_RECENT_LIMIT = 5;
+const SITE_SEARCH_RECENT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 let siteSearchIndex = null; // the import() promise, so the index loads once per page
 let siteSearchPlayers = null; // the name index promise, likewise fetched once
 let siteSearchCards = null; // the card file promise, fetched on the first player opened
@@ -21,14 +24,24 @@ function siteSearchBox(input, status, results, syncUrl) {
   return { input, status, results, syncUrl, run: 0, timer: null, view: "results", saved: null };
 }
 
-// Wires a box's form: typing searches after a pause, Enter or the button at once. A player link opens
-// that player's cards in place (a modified click still opens the page in a new tab).
+// Wires a box's form: typing searches after a pause, Enter at once. A player link opens that player's cards
+// in place (a modified click still opens the page in a new tab). Enter or a result click saves the search.
 function wireSiteSearchForm(form, box) {
   box.results.addEventListener("click", (event) => {
     const player = event.target.closest("a[data-player]");
+    const chip = event.target.closest(".site-search-recent-chip");
+    if (event.target.closest("a[data-player], .site-search-review")) saveSiteSearchRecent(box.input.value);
     if (player && event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
       event.preventDefault();
       openSiteSearchPlayer(box, player.dataset.player);
+    } else if (chip) {
+      box.input.value = chip.textContent;
+      saveSiteSearchRecent(chip.textContent);
+      runSiteSearch(box);
+    } else if (event.target.closest(".site-search-recent-clear")) {
+      clearSiteSearchRecent();
+      box.results.innerHTML = "";
+      box.input.focus();
     } else if (event.target.closest(".site-search-back")) {
       leaveSiteSearchPlayer(box);
     }
@@ -36,6 +49,7 @@ function wireSiteSearchForm(form, box) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(box.timer);
+    saveSiteSearchRecent(box.input.value);
     runSiteSearch(box);
   });
   box.input.addEventListener("input", () => {
@@ -55,7 +69,8 @@ function initSiteSearch() {
   window.addEventListener("popstate", () => showSiteSearchFromUrl(box));
 }
 
-// The page's address is its state: ?player= shows that player's cards, otherwise ?q='s results.
+// The page's address is its state: ?player= shows that player's cards, otherwise ?q='s results
+// (with no query, the recent searches).
 function showSiteSearchFromUrl(box) {
   const params = new URLSearchParams(location.search);
   const player = params.get("player");
@@ -65,7 +80,59 @@ function showSiteSearchFromUrl(box) {
     restoreSiteSearchResults(box);
   } else if (box.input.value.trim()) {
     runSiteSearch(box);
+  } else {
+    box.results.innerHTML = renderSiteSearchRecent();
   }
+}
+
+//********************************* Recent searches **********************************
+// This browser's last few searches, kept a week, shown while the box is empty. Storage that's
+// unavailable (private browsing, full) just means no list; the search itself never depends on it.
+
+function readSiteSearchRecent() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SITE_SEARCH_RECENT_KEY) || "[]");
+    const since = Date.now() - SITE_SEARCH_RECENT_MAX_AGE_MS;
+    return Array.isArray(list)
+      ? list.filter((entry) => typeof entry?.q === "string" && entry.at > since).slice(0, SITE_SEARCH_RECENT_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Puts a search at the front; a repeat (any case) moves up rather than appearing twice.
+function saveSiteSearchRecent(query) {
+  const q = query.trim();
+  if (!q) return;
+  const list = [{ q, at: Date.now() },
+    ...readSiteSearchRecent().filter((entry) => entry.q.toLowerCase() !== q.toLowerCase())].slice(0, SITE_SEARCH_RECENT_LIMIT);
+  try {
+    localStorage.setItem(SITE_SEARCH_RECENT_KEY, JSON.stringify(list));
+  } catch {
+    // Storage full or unavailable: the list just isn't kept
+  }
+}
+
+function clearSiteSearchRecent() {
+  try {
+    localStorage.removeItem(SITE_SEARCH_RECENT_KEY);
+  } catch {
+    // Unavailable storage holds nothing to clear
+  }
+}
+
+// "Recent searches" with Clear on the right, then a chip per search; nothing when there are none.
+function renderSiteSearchRecent() {
+  const recent = readSiteSearchRecent();
+  if (!recent.length) return "";
+  const chips = recent.map((entry) => `
+    <li><button type="button" class="site-search-recent-chip">${escapeHtml(entry.q)}</button></li>`).join("");
+  return `
+    <div class="site-search-recent-head">
+      <h2 class="site-search-section">Recent searches</h2>
+      <button type="button" class="site-search-recent-clear" aria-label="Clear recent searches">Clear</button>
+    </div>
+    <ul class="site-search-recent">${chips}</ul>`;
 }
 
 // Pagefind's module, loaded on first use; null when it can't load (no index in a local checkout, or a failed build step).
@@ -167,7 +234,7 @@ async function runSiteSearch(box) {
   if (box.syncUrl) setSiteSearchQueryParam(query);
   if (!query) {
     box.status.textContent = "";
-    box.results.innerHTML = "";
+    box.results.innerHTML = renderSiteSearchRecent();
     return;
   }
 
@@ -365,13 +432,13 @@ function buildSiteSearchDrawer() {
   dialog.innerHTML = `
     <div class="site-search-drawer-scroller">
       <div class="site-search-drawer-sheet">
-        <h2 id="siteSearchDrawerTitle" class="visually-hidden">Search the reviews</h2>
+        <h2 id="siteSearchDrawerTitle" class="visually-hidden">Search for players or sets</h2>
         <div class="site-search-drawer-head">
           <search class="site-search-drawer-search">
-            <form id="siteSearchDrawerForm" class="site-search-drawer-form">
-              <label class="visually-hidden" for="siteSearchDrawerInput">Search the reviews</label>
+            <form id="siteSearchDrawerForm" class="site-search-box">
+              <label class="visually-hidden" for="siteSearchDrawerInput">Search for players or sets</label>
               ${NAV_SEARCH_ICON}
-              <input type="search" id="siteSearchDrawerInput" name="q" placeholder="Search the reviews" autocomplete="off"
+              <input type="search" id="siteSearchDrawerInput" name="q" placeholder="Search for players or sets" autocomplete="off"
                 autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
             </form>
           </search>
@@ -424,6 +491,8 @@ async function openSiteSearchDrawer(trigger) {
   if (drawer.dialog.open) return;
   drawer.trigger = trigger || null;
   drawer.shown = false;
+  // An empty box shows the recent searches, fresh each time (another tab may have added or cleared them).
+  if (!drawer.box.input.value.trim() && drawer.box.view === "results") drawer.box.results.innerHTML = renderSiteSearchRecent();
   drawer.dialog.showModal();
   drawer.trigger?.setAttribute("aria-expanded", "true");
   // The strip opens at scrollLeft 0, the closed stop (no scroll-initial-target needed on this side);
