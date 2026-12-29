@@ -2,7 +2,7 @@
   "pages": ["index.html", "about.html", "waxReviews.html", "playerSearch.html", "lockout.html",
             "theJunkWaxYears.html", "timeline.html", "browseBySet.html", "waxMuseum.html", "mcfarlanesGarage.html",
             "tools/generateReviewPages/checklistTemplate.html"],
-  "scripts": ["helper", "wax", "ticker", "blogs", "playerSearch", "browseBySet", "timeline", "waxMuseum", "mcfarlanesGarage"],
+  "scripts": ["helper", "wax", "ticker", "blogs", "playerSearch", "browseBySet", "timeline", "waxMuseum", "mcfarlanesGarage", "siteSearch"],
   "stylesheet": "styles/styles.css",
   "cmsSelectorPrefixes": [".cms-", ".dash", ".autobus-", "#autobus-", ".admin-", ".bulk-", "#previewContainer", ".preview-modal",
                           ".star-rating", "#wlcms", ".pick-", ".checklist-upload", ".checklist-review",
@@ -24,7 +24,7 @@
   "colourKeywordsAllowed": ["transparent", "currentcolor", "inherit", "none", "initial", "unset"],
   "sharedHeadingSelectors": [".intro h1", ".header-style h1", "#card-intro h2", ".blog-title", "#timelineTitle",
                              ".browse-col-heading", ".player-search-set-name", ".browse-season-heading",
-                             ".worth-set-name"],
+                             ".worth-set-name", ".site-search-section"],
   "approvedHeadingSelectors": [".wax-museum-name", ".wax-museum-band",".timeline-back-title", ".checklist-modal-title", ".set-details-name",
                                ".footer-heading", ".browse-set-name", ".timeline-heading", ".checklist-modal-group-title",
                                ".worth-item-name"]

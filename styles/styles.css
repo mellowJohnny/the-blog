@@ -4538,7 +4538,7 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 
 .player-search-set-name,
 .browse-season-heading,
-.site-search-title {
+.site-search-section {
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-weight: 700;
   font-size: 20px;
@@ -6215,8 +6215,7 @@ body:has(.site-footer) {
 }
 
 .player-search-set-name a,
-.worth-set-name a,
-.site-search-title a {
+.worth-set-name a {
   color: var(--color-link);
   text-decoration: underline;
 }
@@ -6244,26 +6243,44 @@ body:has(.site-footer) {
   opacity: 0.75;
 }
 
-/* Search the Reviews (siteSearch.js): one divided row per review, like a Player Search group. */
+/* Search the Reviews (siteSearch.js), on its page and in the slide-out: Sets, then Reviews,
+   one divided row each, like a Player Search group. */
+.site-search-section {
+  margin: 24px 0 0 0;
+}
+
+.site-search-sets,
 .site-search-results {
   list-style: none;
   padding-left: 0;
   margin: 0;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
 }
 
-.site-search-result {
-  padding: 0 0 16px 0;
-  margin: 24px 0;
+.site-search-set {
+  padding: 12px 0;
   border-bottom: 1px solid var(--color-input-border);
 }
 
-.site-search-title {
-  margin: 0 0 8px 0;
+.site-search-result {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-input-border);
+}
+
+.site-search-set a,
+.site-search-review {
+  color: var(--color-link);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.site-search-set a:hover,
+.site-search-review:hover {
+  color: var(--color-accent-hover);
 }
 
 .site-search-excerpt {
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  margin: 0;
+  margin: 8px 0 0 0;
 }
 
 /* Pagefind marks the matched words: bold, not the browser's yellow highlight */
@@ -6271,6 +6288,145 @@ body:has(.site-footer) {
   background-color: transparent;
   color: inherit;
   font-weight: 700;
+}
+
+/* The nav's Search link: the magnifier in line with the label */
+.nav-search-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-search-icon {
+  flex: none;
+}
+
+/* The search slide-out: a modal <dialog> covering the screen, holding a horizontal scroll-snap strip
+   (a full-width spacer, then the sheet). Scrolled to the start it's closed, to the end open, so a swipe
+   right closes it natively. --drawer-backdrop (0 closed, 1 open) dims the page behind. */
+.site-search-drawer {
+  --drawer-width: min(480px, 100vw - 48px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.site-search-drawer::backdrop {
+  background-color: rgba(0, 0, 0, 0.6);
+  opacity: var(--drawer-backdrop);
+}
+
+.site-search-drawer-scroller {
+  display: grid;
+  grid-template-columns: 100% var(--drawer-width);
+  height: 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.site-search-drawer-scroller::before {
+  content: "";
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-search-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+/* svh, not dvh: the sheet doesn't jump when the iOS address bar resizes mid-swipe */
+.site-search-drawer-sheet {
+  height: 100svh;
+  box-sizing: border-box;
+  padding: 24px 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-align: end;
+  background-color: var(--color-white);
+  color: var(--color-text);
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+}
+
+.site-search-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.site-search-drawer-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* padding-left 0 beats the global `form { padding-left: 1.5%; }` CMS rule */
+.site-search-drawer-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 6px 0;
+  border-bottom: 2px solid var(--color-text-dark);
+  color: var(--color-text-dark);
+}
+
+.site-search-drawer-form input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
+  font-size: 20px;
+  color: var(--color-text);
+}
+
+/* Focus shows as the underline turning link blue and thickening, as in the slide-out's design, instead of a box */
+.site-search-drawer-form:focus-within {
+  border-bottom: 3px solid var(--color-link);
+  padding-bottom: 5px;
+}
+
+.site-search-drawer-form input[type="search"]:focus {
+  outline: none;
+}
+
+/* The sheet's × closes it and Escape clears the box, so the browser's own clear button would be a second × */
+.site-search-drawer-form input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .site-search-drawer {
+    timeline-scope: --site-search-drawer;
+    animation: site-search-drawer-fade linear both;
+    animation-timeline: --site-search-drawer;
+  }
+
+  .site-search-drawer-scroller {
+    scroll-timeline: --site-search-drawer x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes site-search-drawer-fade {
+    0% { --drawer-backdrop: 0; }
+    100% { --drawer-backdrop: 1; }
+  }
 }
 
 /* Rookie cards (RC in the notes column) are the most sought-after -

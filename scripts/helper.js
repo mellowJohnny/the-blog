@@ -1088,8 +1088,13 @@ const NAV_ITEMS = {
   checklists: { label: "Checklists", href: "/checklists.html" },
   museum: { label: "The Wax Museum", href: "/waxMuseum.html" },
   garage: { label: "McFarlane's Garage", href: "/mcfarlanesGarage.html" },
-  about:{ label: "About", href: "/about.html" }
+  about:{ label: "About", href: "/about.html" },
+  // search: opens the slide-out (siteSearch.js); the href is the no-JavaScript fallback. At launch: /siteSearch.html.
+  find: { label: "Search", href: "/cms/siteSearch.html", search: true }
 };
+
+// The magnifier before the nav's Search label; decorative, the label names the link.
+const NAV_SEARCH_ICON = `<svg class="nav-search-icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>`;
 
 // Step 2: Group some items into dropdowns. A group id sits in NAV_MAP like
 // an item id; its links are the NAV_ITEMS ids listed here, in order.
@@ -1124,7 +1129,7 @@ const NAV_MAP = {
   about: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
   whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"],
   // Search the Reviews, dark-deployed in /cms for now (no link to it).
-  siteSearch: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists"]
+  siteSearch: ["home", "sets", "museum", "garage", "timeline", "search", "browse", "checklists", "find"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns
@@ -1132,6 +1137,7 @@ const NAV_MAP = {
 // item's own href, which applyReviewLinks() upgrades.
 function buildNavCell(item, hrefFor) {
   const href = (hrefFor && hrefFor(item)) || item.href;
+  if (item.search) return `<td class="nav-td nav-search"><a href="${href}" class="nav-search-link">${NAV_SEARCH_ICON}${item.label}</a></td>`;
   return `<td class="nav-td"><a href="${href}"${reviewLinkAttrs(item)}>${item.label}</a></td>`;
 }
 
@@ -1232,6 +1238,28 @@ document.addEventListener("click", (event) => {
   const navPlaceholder = document.getElementById("global-nav-placeholder");
   if (navPlaceholder && !navPlaceholder.contains(event.target)) closeMenu(false);
 });
+
+// The nav's Search link opens the slide-out instead of the search page, loading siteSearch.js on first use.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest && event.target.closest(".nav-search-link");
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  closeMenu(false);
+  loadSiteSearchScript().then(() => openSiteSearchDrawer(link)).catch(() => { location.href = link.href; });
+});
+
+let siteSearchScriptPromise;
+function loadSiteSearchScript() {
+  if (typeof openSiteSearchDrawer === "function") return Promise.resolve();
+  siteSearchScriptPromise ||= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/scripts/siteSearch.js";
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+  return siteSearchScriptPromise;
+}
 
 // cmsAlert(message, { success }) - styled alert() replacement used across the CMS; success: true
 // (a completed save, update or delete) turns the header green. Returns a Promise resolved on
