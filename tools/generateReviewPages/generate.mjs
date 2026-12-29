@@ -770,12 +770,13 @@ function writeIfChanged(file, content) {
 }
 
 // What the nav, year picker and the search read to link to the pages built
-// here (see loadReviewLinks() in scripts/helper.js): only sets that have a page.
-function buildManifest(sets) {
+// here (see loadReviewLinks() in scripts/helper.js): only sets that have a page. checklist: true marks a set
+// whose checklist page has cards, so the search can link to it.
+function buildManifest(sets, indexedChecklists) {
   const ordered = [...sets].sort((a, b) =>
     a.blogCat.localeCompare(b.blogCat) || a.year - b.year || a.setName.localeCompare(b.setName));
   return JSON.stringify(ordered.map(({ setID, setName, blogCat, year, seoURLSlug, stars }) =>
-    ({ setID, setName, blogCat, year, seoURLSlug, stars }))) + "\n";
+    ({ setID, setName, blogCat, year, seoURLSlug, stars, ...(indexedChecklists.has(setID) && { checklist: true }) }))) + "\n";
 }
 
 try {
@@ -857,7 +858,7 @@ try {
     if (writeIfChanged(path.join(REVIEWS_DIR, set.seoURLSlug, "checklist", "index.html"), html)) written++;
     writeIfChanged(path.join(REVIEWS_DIR, set.seoURLSlug, "checklist", "cards.json"), JSON.stringify(items) + "\n");
   }
-  writeIfChanged(path.join(REVIEWS_DIR, "index.json"), buildManifest(sets));
+  writeIfChanged(path.join(REVIEWS_DIR, "index.json"), buildManifest(sets, indexedChecklists));
   writeIfChanged(path.join(REVIEWS_DIR, "player-names.json"), JSON.stringify(playerSearch.names) + "\n");
   writeIfChanged(path.join(REVIEWS_DIR, "player-cards.json"), JSON.stringify(playerSearch.cards) + "\n");
   if (waxMuseum.packs) writeIfChanged(path.join(REVIEWS_DIR, "wax-packs.json"), JSON.stringify(waxMuseum.packs) + "\n");

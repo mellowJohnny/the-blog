@@ -6281,8 +6281,20 @@ body:has(.site-footer) {
 }
 
 .site-search-player a:hover,
-.site-search-review:hover {
+.site-search-review:hover,
+.site-search-checklist:hover {
   color: var(--color-accent-hover);
+}
+
+/* The set's checklist page, under its result: Browse By Set's Review/Checklist link type */
+.site-search-checklist {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--color-link);
+  font-family: 'Nunito', 'Nunito Fallback', sans-serif;
+  font-weight: 600;
+  font-size: 16px;
+  text-decoration: underline;
 }
 
 /* The words around the match, quoted from the review: grey italic, in ellipses since it's cut mid-text (the

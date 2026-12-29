@@ -30,7 +30,7 @@ function wireSiteSearchForm(form, box) {
   box.results.addEventListener("click", (event) => {
     const player = event.target.closest("a[data-player]");
     const chip = event.target.closest(".site-search-recent-chip");
-    if (event.target.closest("a[data-player], .site-search-review")) saveSiteSearchRecent(box.input.value);
+    if (event.target.closest("a[data-player], .site-search-review, .site-search-checklist")) saveSiteSearchRecent(box.input.value);
     if (player && event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
       event.preventDefault();
       openSiteSearchPlayer(box, player.dataset.player);
@@ -198,8 +198,8 @@ async function matchingSiteSearchPlayers(query) {
 
 // { sets, players, reviews, total } for a query, or null when the review index can't load.
 async function searchSiteReviews(query) {
-  const [sets, players, pagefind] = await Promise.all([matchingSiteSearchSets(query), matchingSiteSearchPlayers(query),
-    loadSiteSearchIndex()]);
+  const [sets, players, pagefind, manifest] = await Promise.all([matchingSiteSearchSets(query),
+    matchingSiteSearchPlayers(query), loadSiteSearchIndex(), loadReviewLinks()]);
   if (!pagefind) return null;
   const search = await pagefind.search(query);
   const pages = await Promise.all(search.results.slice(0, SITE_SEARCH_LIMIT).map((result) => result.data()));
@@ -214,7 +214,12 @@ async function searchSiteReviews(query) {
   });
   const rest = [...byUrl.values()].map((page) => ({ url: page.url, title: page.meta.title || page.url, excerpt: page.excerpt }));
   const unindexed = search.results.length > pages.length ? 0 : named.filter((review) => !review.indexed).length;
-  return { players, reviews: [...named, ...rest], total: search.results.length + unindexed };
+  // A set whose checklist page has cards (the manifest's checklist flag) also links to it.
+  const withChecklist = new Set(manifest.filter((set) => set.checklist && set.seoURLSlug)
+    .map((set) => `/reviews/${encodeURIComponent(set.seoURLSlug)}/`));
+  const reviews = [...named, ...rest].map((review) =>
+    (withChecklist.has(review.url) ? { ...review, checklistUrl: `${review.url}checklist/` } : review));
+  return { players, reviews, total: search.results.length + unindexed };
 }
 
 // Keeps ?q= in step with the page's box, so a search can be shared or reloaded.
@@ -279,6 +284,8 @@ function renderSiteSearchResults({ players, reviews }) {
     <li class="site-search-result">
       <a class="site-search-review" href="${escapeHtml(review.url)}">${escapeHtml(review.title)}</a>
       ${review.excerpt ? `<p class="${siteSearchExcerptClass(review.excerpt)}">${review.excerpt}</p>` : ""}
+      ${review.checklistUrl ? `<a class="site-search-checklist" href="${escapeHtml(review.checklistUrl)}">Checklist<span
+        class="visually-hidden"> for ${escapeHtml(review.title)}</span></a>` : ""}
     </li>`).join("");
   return (playerRows ? `<h2 class="site-search-section">Players</h2><ul class="site-search-players">${playerRows}</ul>` : "")
     + (reviewRows ? `<h2 class="site-search-section">Set Reviews</h2><ol class="site-search-results">${reviewRows}</ol>` : "");
