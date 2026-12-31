@@ -1146,7 +1146,8 @@ function buildNavGroupCell(group, selfId, hrefFor, items = NAV_ITEMS) {
     })
     .join("");
   if (!links) return "";
-  return `<td class="nav-td nav-group"><button type="button" class="nav-group-btn" aria-haspopup="true" aria-expanded="false">${group.label}</button><ul class="nav-dropdown">${links}</ul></td>`;
+  const listId = `nav-group-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  return `<td class="nav-td nav-group"><button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="${listId}">${group.label}</button><ul class="nav-dropdown" id="${listId}">${links}</ul></td>`;
 }
 
 // The nav table for a page, or "" for a page with no NAV_MAP entry.
@@ -1183,7 +1184,7 @@ function fetchNav(pageName, blogType) {
 }
 
 // Dropdown groups: open one on click/tap (hover and focus work in CSS),
-// closing any other. The mobile menu shows every group expanded.
+// closing any other. In the phone/tablet menu a group slides open in place.
 function toggleNavGroup(button) {
   const cell = button.closest(".nav-group");
   const willOpen = !cell.classList.contains("open");

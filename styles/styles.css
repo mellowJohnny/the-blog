@@ -7266,10 +7266,12 @@ body:has(.site-footer) {
     color: var(--color-white);
   }
 
-  /* Dropdown groups: the menu shows them expanded, the group name as a
-     heading row and its links indented beneath. */
+  /* Dropdown groups: the group name is a toggle row (caret at the right)
+     whose links open in place beneath it, indented. */
   .nav-group-btn {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     width: 100%;
     box-sizing: border-box;
     padding: 12px 16px;
@@ -7280,13 +7282,28 @@ body:has(.site-footer) {
     color: var(--color-white);
     background: none;
     border: none;
-    pointer-events: none;
+    cursor: pointer;
+  }
+
+  .nav-group-btn::after {
+    content: "\25BE";
+    font-size: 0.8em;
+    transition: rotate 0.2s ease;
+  }
+
+  .nav-group.open .nav-group-btn::after {
+    rotate: 180deg;
   }
 
   .nav-dropdown {
+    display: none;
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+
+  .nav-group.open .nav-dropdown {
+    display: block;
   }
 
   .nav-dropdown li {
@@ -7295,6 +7312,33 @@ body:has(.site-footer) {
 
   .nav-dropdown a {
     padding-left: 32px;
+  }
+}
+
+/* The group's links slide open: a closed list stays rendered at zero height
+   so its height can animate to auto. Without support, it opens instantly. */
+@media (max-width: 1220px) and (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    .nav-dropdown {
+      display: block;
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      content-visibility: hidden;
+      clip-path: inset(-6px);
+      transition: block-size 0.3s ease, content-visibility 0.3s;
+      transition-behavior: allow-discrete;
+    }
+
+    .nav-group.open .nav-dropdown {
+      block-size: auto;
+      content-visibility: visible;
+    }
+  }
+}
+
+@media (max-width: 1220px) and (prefers-reduced-motion: reduce) {
+  .nav-group-btn::after {
+    transition: none;
   }
 }
 
@@ -7316,8 +7360,13 @@ body:has(.site-footer) {
     font-size: 20px;
   }
 
-  .nav-td a {
+  .nav-td a,
+  .nav-group-btn {
     padding: 18px 24px;
+  }
+
+  .nav-dropdown a {
+    padding-left: 48px;
   }
 }
 
