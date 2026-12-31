@@ -217,7 +217,7 @@ function buildCardSetMarkup({
                 <div class="set-detail-row"><strong>Inserts:</strong> ${subsets}</div>
                 ${retailPriceRow}
                 <div class="set-detail-row"><strong>Formats:</strong> ${formats}</div>
-                <div class="set-detail-row"><strong>Rating:</strong> ${cleanStars}</div>
+                <div class="set-detail-row" data-pagefind-ignore><strong>Rating:</strong> ${cleanStars}</div>
                 ${checklistRow}
                 ${waxPackRow}
             </div>
