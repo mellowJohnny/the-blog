@@ -586,7 +586,8 @@ function showNavigationSpinner(event) {
 }
 
 if (!window.location.pathname.startsWith("/cms/")) {
-  document.addEventListener("click", showNavigationSpinner);
+  // On window, so it runs after every document handler and sees their preventDefault().
+  window.addEventListener("click", showNavigationSpinner);
   // Back/forward restores a cached page as it was left, overlay and all.
   window.addEventListener("pageshow", (event) => { if (event.persisted) hideNavigationSpinner?.(); });
 }
