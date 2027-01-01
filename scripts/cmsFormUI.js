@@ -65,6 +65,8 @@ function initTinyEditor(selector = '#postBody', { cardImageBlocks = false, revie
     // Grows with its content to about the window's height (read once), then scrolls inside
     max_height: Math.max(500, window.innerHeight - 140),
     ...SITE_LINK_URLS,
+    // The editor frame has none of the site's CSS: show a "Fit in box" wrap image as the page draws it.
+    content_style: "img.img-wrap-box { object-fit: contain; }",
     setup: cardImageBlocks ? registerCardImageBlockButtons : undefined
   }).then((editors) => {
     const editor = editors[0];
@@ -154,23 +156,22 @@ function openWrapImageDialog(editor, imageUrl) {
           { value: 'sm', text: 'All-Star Logo' },
           { value: 'md', text: 'Corporate Logo' }
         ] },
-        // Off: the standard 150x150 box. On: 150px wide, the height from the image's own shape (an oval logo).
-        { type: 'checkbox', name: 'keepRatio', label: 'Keep Aspect Ratio' },
+        // On: .img-wrap-box keeps the 150x150 box and centres the image in it at its own shape (an oval logo).
+        { type: 'checkbox', name: 'fitBox', label: 'Fit in box' },
         { type: 'input', name: 'alt', label: 'Alt Text' }
       ]
     },
-    initialData: { float: 'left', scale: 'md', keepRatio: false, alt: '' },
+    initialData: { float: 'left', scale: 'md', fitBox: false, alt: '' },
     buttons: [
       { type: 'cancel', text: 'Cancel' },
       { type: 'submit', text: 'Insert', primary: true }
     ],
-    onSubmit: async (api) => {
+    onSubmit: (api) => {
       const data = api.getData();
-      // 150px wide is the wrap-image standard (Corporate Logo gives 97.5px on mobile). The phone rules scale
-      // both sides, so Keep Aspect Ratio writes the real height. Inline: each image carries its own size.
-      const size = data.keepRatio ? await imageNaturalSize(imageUrl) : null;
-      const height = size && size.width ? Math.round(150 * size.height / size.width) : 150;
-      const html = `<img class="img-wrap-${data.float} img-wrap-${data.scale} mceNonEditable" contenteditable="false" style="width: 150px; height: ${height}px;" src="${imageUrl}" alt="${escapeHtml(data.alt)}">`;
+      // 150px is the wrap-image standard (Corporate Logo + img-wrap-md gives 97.5px on mobile). Inline rather
+      // than a CSS class: each published image carries its own size, which a class would override.
+      const box = data.fitBox ? " img-wrap-box" : "";
+      const html = `<img class="img-wrap-${data.float} img-wrap-${data.scale}${box} mceNonEditable" contenteditable="false" style="width: 150px; height: 150px;" src="${imageUrl}" alt="${escapeHtml(data.alt)}">`;
       editor.insertContent(html);
       api.close();
     }

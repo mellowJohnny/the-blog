@@ -4942,6 +4942,13 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   height: auto !important;
 }
 
+/* "Fit in box" wrap images: the 150x150 box stays square (its height is otherwise auto here, so the
+   image's own shape) and the image sits centred in it at that shape. Invisible: no border or fill. */
+.set-details-author img.img-wrap-box {
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+}
+
 /* Images inserted into the review body via the WYSIWYG editor carry
    whatever inline width/height the editor set (or none at all) - scale
    them to their container instead of rendering at raw/mismatched size */
