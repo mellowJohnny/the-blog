@@ -3607,7 +3607,15 @@ body:has(.cms-shell) {
 @media (min-width: 1101px) and (max-width: 1240px) {
   .masthead-tagline {
     bottom: 1px;
-    font-size: 24px;
+    font-size: 20px;
+  }
+}
+
+/* The cheer label ends under the puck at these widths (the longest, "Let's Go Shar-arks!", is 19
+   characters), so it shrinks to stay clear. */
+@media (min-width: 740px) and (max-width: 1080px) {
+  .masthead-team-label {
+    font-size: 20px;
   }
 }
 
@@ -3659,15 +3667,14 @@ body:has(.cms-shell) {
   content: "";
   content: "" / "";
   flex: none;
-  width: calc(var(--mast-size) * 0.8);
-  height: calc(var(--mast-size) * 0.8);
-  translate: 0 calc(var(--mast-size) * -0.05); /* centred on the letters, which sit above the line box's middle */
+  width: calc(var(--mast-size) * 0.9);
+  height: calc(var(--mast-size) * 0.9);
   /* About 30% of it tucked behind the Y: the title link (z-index: 1) paints over it. */
-  margin-left: calc(var(--mast-size) * -0.24);
+  margin-left: calc(var(--mast-size) * -0.27);
   background: url("/images/icons/icon-192.png") center / contain no-repeat;
   background-image: image-set(
-    url("/images/icons/puck-96.avif") type("image/avif") 1x,
-    url("/images/icons/puck-192.avif") type("image/avif") 2x,
+    url("/images/icons/puck-128.avif") type("image/avif") 1x,
+    url("/images/icons/puck-256.avif") type("image/avif") 2x,
     url("/images/icons/icon-192.png") type("image/png") 2x);
   filter: drop-shadow(calc(var(--mast-drop, 5px) - 1px) var(--mast-drop, 5px) 0 rgba(0, 0, 0, 0.45));
 }
