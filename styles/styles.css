@@ -5067,6 +5067,12 @@ body:has(.site-footer) {
   margin: 0;
 }
 
+/* Under the copyright, centred with it; balanced so a phone's two lines come out even. */
+.site-footer #copy .footer-disclaimer {
+  margin-top: 4px;
+  text-wrap: balance;
+}
+
 /* The /cms login link on the home page: the same colour as the footer so it
    stays hidden, but it shows an outline for keyboard users. */
 .site-footer .footer-wlcms {

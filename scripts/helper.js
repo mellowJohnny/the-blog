@@ -597,7 +597,8 @@ if (!window.location.pathname.startsWith("/cms/")) {
     function fetchCopyrightYear() {
         const copyYear = new Date().getFullYear();
         let copyFooter = document.getElementById("copy");
-        copyFooter.innerHTML = `<p>&copy; ${copyYear} Christian Couillard </p>`;
+        copyFooter.innerHTML = `<p>&copy; ${copyYear} Christian Couillard </p>` +
+          `<p class="footer-disclaimer">Disclaimer: Junkwax Hockey is not affiliated with the NHL, NHLPA, or any individual NHL franchise.</p>`;
         
     }
 
