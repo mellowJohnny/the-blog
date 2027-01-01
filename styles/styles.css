@@ -4544,6 +4544,26 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   margin-top: 0;
 }
 
+/* Home's wax packs photo, floated left of the intro text; stacked on phones. Not .img-wrap-left,
+   which caps review-body logos at 50px. flow-root keeps the intro tall enough to hold the photo. */
+#blog-intro {
+  display: flow-root;
+}
+
+#blog-intro .blog-img {
+  float: left;
+  width: 40%;
+  margin: 0 20px 10px 0;
+}
+
+@media (max-width: 600px) {
+  #blog-intro .blog-img {
+    float: none;
+    width: 100%;
+    margin: 0 0 12px;
+  }
+}
+
 #junkwax-intro {
   padding-top: 8px;
 }
