@@ -4550,10 +4550,23 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
   display: flow-root;
 }
 
+/* Widths measured so the photo is as tall as the intro's three paragraphs. The review images' frame
+   (.table-header-img) rather than .blog-img's padded one. */
 #blog-intro .blog-img {
   float: left;
-  width: 40%;
-  margin: 0 20px 10px 0;
+  width: 25%;
+  margin: 0 22px 14px 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--color-image-border);
+  border-radius: 8px;
+  box-shadow: 5px 10px 18px #888888;
+}
+
+@media (min-width: 601px) and (max-width: 1023px) {
+  #blog-intro .blog-img {
+    width: 35%;
+  }
 }
 
 @media (max-width: 600px) {
