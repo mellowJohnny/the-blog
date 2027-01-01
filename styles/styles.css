@@ -3637,22 +3637,24 @@ body:has(.cms-shell) {
 
 
 /* The title and the puck after it share one size, so they scale together and always fit.
-   13vw shrinks both below ~985px (the phone rule takes over at 600px). */
+   12.6vw shrinks both below ~1016px (the phone rule takes over at 600px). */
 .wax-reviews-masthead {
-  --mast-size: min(128px, 13vw);
+  --mast-size: min(128px, 12.6vw);
   display: flex;
   align-items: center;
 }
 
-/* The favicon's puck, as tall as the capital letters (Bebas Neue's are 0.7em). Decoration only:
-   the title link already names the site, so the "/ ''" keeps it out of the accessibility tree. */
+/* The favicon's puck, a little shorter than the outlined title (capitals 0.7em plus the outline).
+   Decoration only: the title link names the site, so the "/ ''" keeps it out of the accessibility tree. */
 .wax-reviews-masthead::after {
   content: "";
   content: "" / "";
   flex: none;
-  width: calc(var(--mast-size) * 0.7);
-  height: calc(var(--mast-size) * 0.7);
-  margin-left: calc(var(--mast-size) * 0.1);
+  width: calc(var(--mast-size) * 0.8);
+  height: calc(var(--mast-size) * 0.8);
+  translate: 0 calc(var(--mast-size) * -0.05); /* centred on the letters, which sit above the line box's middle */
+  /* About 30% of it tucked behind the Y: the title link (z-index: 1) paints over it. */
+  margin-left: calc(var(--mast-size) * -0.24);
   background: url("/images/icons/icon-192.png") center / contain no-repeat;
   background-image: image-set(
     url("/images/icons/puck-96.avif") type("image/avif") 1x,
@@ -6963,7 +6965,7 @@ body:has(.site-footer) {
    ============================ */
 
   .wax-reviews-masthead {
-    --mast-size: min(50px, 12.8vw); /* Scales down from 128px; title and puck fit on screen at any width */
+    --mast-size: min(50px, 12.4vw); /* Scales down from 128px; title and puck fit on screen at any width */
     --mast-drop: 3px; /* the puck's shadow, matching the smaller title's */
   }
 
