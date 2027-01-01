@@ -3602,6 +3602,15 @@ body:has(.cms-shell) {
   }
 }
 
+/* Landscape tablets (iPad, 1180px): the full-size title fits, but the banner's puck reaches the
+   full-size tagline's corner, so only the tagline shrinks. */
+@media (min-width: 1101px) and (max-width: 1240px) {
+  .masthead-tagline {
+    bottom: 1px;
+    font-size: 24px;
+  }
+}
+
 /* "Loud" pop-in effect (renderLoudText(), helper.js): each character of
    the cheer label is its own span, staggered via animation-delay set in
    JS, so the text appears to pop in letter by letter on load. */
