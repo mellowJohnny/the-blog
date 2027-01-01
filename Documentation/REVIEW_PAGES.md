@@ -644,10 +644,15 @@ results, so the index exists only in a build, never in a local checkout.
 - **Only the review is indexed:** `--root-selector "#cardSetDiv"` skips the
   nav, footer, breadcrumbs and head, and only `reviews/<slug>/index.html`
   is read (not checklist pages or the static pages).
-- **Kept out with `data-pagefind-ignore`:** the byline (`buildCardSetMarkup()`),
-  the Back/Next row (`reviewTailHtml()`) and the vote buttons
-  (`voteWidgetHtml()`). Keep the attribute on those elements, or "Next Up"
-  and the author's name come back as search hits and excerpts. Put it on an
+- **Kept out with `data-pagefind-ignore`:** the byline and the Rating row
+  (`buildCardSetMarkup()`), the Back/Next row (`reviewTailHtml()`) and the
+  vote buttons (`voteWidgetHtml()`). Keep the attribute on those elements,
+  or "Next Up", the author's name and "Rating:" (on every review, so a
+  search for "rating" matched all of them) come back as hits and excerpts.
+- **Checklists are linked, not indexed:** the manifest marks each set whose
+  checklist page has cards with `checklist: true` (`buildManifest(sets,
+  indexedChecklists)`), and Search adds a "Checklist" link under that set's
+  result. Checklist pages, and so their player names, stay out of the index. Put it on an
   existing element rather than a new wrapper `div` (a `div` inside
   `.flex-container` picks up that rule's padding).
 - **Fatal:** a failed index fails the build, so the previous deployment and
@@ -845,6 +850,10 @@ and the minifier at 0.1 s), so the build minutes don't change.
 
 ## Change log
 
+- **2026-12-31** — The Rating row joined the byline in
+  `data-pagefind-ignore`. Manifest entries gained `checklist: true` for sets
+  with a checklist page that has cards, which Search uses to link each
+  result's checklist.
 - **2026-12-28** — Search replaced Player Search: `siteSearch.js` reads
   `player-names.json` and `player-cards.json`, the minified list swapped
   `playerSearch.js` for `siteSearch.js`, and the byline, Back/Next row and

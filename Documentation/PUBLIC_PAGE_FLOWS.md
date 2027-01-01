@@ -710,9 +710,12 @@ and share tags are static in the HTML; the canonical is always the bare
   20) and the status line ("10 set reviews match "bure"."). On the page
   it keeps `?q=` in the address (`replaceState`). An older search that
   finishes late is dropped.
-- **Enter, or clicking a review or player** → `saveSiteSearchRecent()`
-  stores the query (localStorage, last 5, 7 days). A review click then
-  navigates as a normal link.
+- **Enter, or clicking a review, checklist or player** →
+  `saveSiteSearchRecent()` stores the query (localStorage, last 5, 7
+  days). A review or checklist click then navigates as a normal link.
+  A review whose set has a checklist page (the manifest's
+  `checklist: true`) shows a "Checklist" link under its excerpt, to
+  `/reviews/<slug>/checklist/`.
 - **Clicking a player** → `showSiteSearchPlayer()`: "← Back to
   results", the player's name and every card of theirs grouped by set,
   from `reviews/player-cards.json` (fetched on the first player opened;

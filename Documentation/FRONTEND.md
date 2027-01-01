@@ -342,9 +342,23 @@ the one page left JS-built, and it is archived.
 
 **Behaviour.** A dropdown opens on hover (CSS) or on click/tap/Enter
 (`toggleNavGroup()` toggles `.open` and `aria-expanded`); Escape or a
-click outside closes it (`closeNavGroups()`). In the phone/tablet
-hamburger menu every group is shown expanded: the group name is a
-non-interactive heading and its links are indented beneath it.
+click outside closes it (`closeNavGroups()`). The button names its list
+with `aria-controls` (`nav-group-<label>`, for example `nav-group-reviews`)
+and has no `aria-haspopup`: the list is a plain disclosure, not an ARIA menu.
+
+**Phone/tablet menu (since 2026-12-31).** In the hamburger menu (≤1220px) a
+group is a toggle row with a ▾ caret (flipped when open) and starts closed;
+a tap slides its links open beneath it, indented, and a second tap closes
+them. It uses the same `toggleNavGroup()`, so any other click, including
+the ☰ button, closes it and the menu always reopens collapsed. The slide
+animates the list's height to `auto` (`interpolate-size`, with
+`content-visibility` keeping closed links out of the tab order), only inside
+`@supports (interpolate-size: allow-keywords)` and without reduced motion;
+elsewhere (Safari today) it opens instantly. Every top-level row, the group
+button included, shares one left padding (16px phone, 24px tablet); only the
+group's links are indented (32px, 48px). Before this the group was always
+expanded, and at tablet widths the button kept the phone's 16px while its
+siblings moved to 24px, so everything after it looked like its child.
 
 **Look.** The bar is Nunito 600, 22px, with labels shown as written in
 `helper.js` (Title Case; the uppercase, letter-spaced bar was dropped on
@@ -912,7 +926,7 @@ box (the review pages, About).
   Error messages still go in each page's own status element.
 - **Tapping a link (touch devices, 2026-11-07).** On a slow phone
   connection a tap gave no sign it worked until the next page arrived.
-  `showNavigationSpinner()`, one document `click` listener on public pages,
+  `showNavigationSpinner()`, one `window` `click` listener on public pages,
   shows the overlay when a tap on a touch screen with no hover
   (`(hover: none) and (pointer: coarse)`) follows a link that leaves the
   page. It skips links a page handles itself (`defaultPrevented`: the
@@ -923,6 +937,13 @@ box (the review pages, About).
   come back with the overlay up), and a 20-second timeout hides it if
   the navigation never completes. Desktop keeps the browser's own
   indicator (owner decision).
+  - **Why `window`, not `document`:** a click reaches `window` after every
+    `document` handler, so `defaultPrevented` is already set by the ones
+    that handle a link themselves. Until 2026-12-31 it was on `document`,
+    registered before the nav's Search handler, so tapping Search on an
+    iPad left the overlay behind the slide-out until the 20-second timeout.
+    A new link handler needs no special case, as long as it calls
+    `preventDefault()` on `document` or below.
 - **All Sets refreshes silently.** The build pre-renders its list, so
   `initBrowseBySet()` shows the spinner only when the columns start empty
   (an unbuilt local checkout). Whiting out a list that's already on
@@ -2224,7 +2245,8 @@ Search, below.
   - **Name matches first:** live sets whose name holds every word of the query (from the link manifest, `loadReviewLinks()`; `siteSearchWords()` lowercases, drops apostrophes and spaces out punctuation, so "mcdonalds" finds "McDonald's"), at most 5, A to Z.
   - **Then the review text:** the [Pagefind](https://pagefind.app) index (`/pagefind/`), top 20. A name match that Pagefind also found takes its excerpt; nothing is listed twice.
   - **The index:** an Amplify build step after the generator (`amplify.yml`): `pagefind --site . --glob "reviews/*/index.html" --root-selector "#cardSetDiv"`, so only the review itself is indexed, not the nav or footer. The step is fatal: a failed index fails the build and the previous deployment stays live. Pagefind is pinned in `package.json` (1.6.0, which runs on the build image's Node 16); `/pagefind/` is gitignored and `robots.txt` disallows it.
-  - **Left out of the index:** elements marked `data-pagefind-ignore`: the byline (author, date, reading time; `buildCardSetMarkup()`) and the review's tail, the Back/Next row and the vote buttons (`reviewTailHtml()`, `voteWidgetHtml()`), so excerpts quote the review and not "Next Up".
+  - **Left out of the index:** elements marked `data-pagefind-ignore`: the byline (author, date, reading time) and the Rating row (its star emoji matched "rating" on every review; both in `buildCardSetMarkup()`), and the review's tail, the Back/Next row and the vote buttons (`reviewTailHtml()`, `voteWidgetHtml()`), so excerpts quote the review and not "Next Up".
+  - **Checklist link (2026-12-31):** a result whose set has a checklist page gets a "Checklist" link under its excerpt (`.site-search-checklist`, to `<review url>checklist/`, with a visually hidden " for <set name>" so each link's accessible name is unique). The set comes from the manifest entry's `checklist: true` flag, which the generator sets only for a checklist page with cards. Only set names are searched: checklist players never reach the index. A click saves the query to recent searches, like a review click.
   - **Loading:** `loadSiteSearchIndex()` imports Pagefind's module once, on first focus or open; if it can't load (a local checkout has no index) the status says "Search isn't available right now."
 - **Players:** from `reviews/player-names.json` (`loadSiteSearchPlayers()`, fetched once per page), at most 5. A name matches when it holds every word of the query; ranked by every word whole ("bure" → Pavel Bure), then every word a prefix (Marc Bureau), then card count. Combo names ("Pavel Bure / Kevin Stevens") never get a row of their own: the build credits each combo card to each player on it, so the count on Pavel Bure's row includes his combos.
 - **Typing:** searches 300ms after the last keystroke (`SITE_SEARCH_DEBOUNCE_MS`); Enter searches at once. A stale reply never overwrites a newer one (`box.run`). The status line reads "49 set reviews match "upper deck". Showing the top 20."
