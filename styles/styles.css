@@ -3592,6 +3592,10 @@ body:has(.cms-shell) {
     padding-bottom: 20px;
   }
 
+  .masthead-has-tagline .wax-reviews-masthead::after {
+    margin-bottom: 20px; /* lifted with the title */
+  }
+
   .masthead-tagline {
     bottom: 1px;
     font-size: 24px;
@@ -3632,11 +3636,40 @@ body:has(.cms-shell) {
 }
 
 
+/* The title and the puck after it share one size, so they scale together and always fit.
+   13vw shrinks both below ~985px (the phone rule takes over at 600px). */
+.wax-reviews-masthead {
+  --mast-size: min(128px, 13vw);
+  display: flex;
+  align-items: center;
+}
+
+/* The favicon's puck, as tall as the capital letters (Bebas Neue's are 0.7em). Decoration only:
+   the title link already names the site, so the "/ ''" keeps it out of the accessibility tree. */
+.wax-reviews-masthead::after {
+  content: "";
+  content: "" / "";
+  flex: none;
+  width: calc(var(--mast-size) * 0.7);
+  height: calc(var(--mast-size) * 0.7);
+  margin-left: calc(var(--mast-size) * 0.1);
+  background: url("/images/icons/icon-192.png") center / contain no-repeat;
+  background-image: image-set(
+    url("/images/icons/puck-96.avif") type("image/avif") 1x,
+    url("/images/icons/puck-192.avif") type("image/avif") 2x,
+    url("/images/icons/icon-192.png") type("image/png") 2x);
+  filter: drop-shadow(calc(var(--mast-drop, 5px) - 1px) var(--mast-drop, 5px) 0 rgba(0, 0, 0, 0.45));
+}
+
+/* Rink Runner's "CardStack CMS" banner isn't the site's name, so no puck. */
+.cms-mast-table .wax-reviews-masthead::after {
+  content: none;
+}
+
 .wax-reviews-masthead a {
   font-family: Bebas Neue;
   font-weight: 400;
-  /* 15vw shrinks it below ~850px so it never wraps (the phone rule takes over at 600px) */
-  font-size: min(128px, 15vw);
+  font-size: var(--mast-size);
   white-space: nowrap;
   position: relative;
   z-index: 1; /* stacking context for the outline copies behind it */
@@ -6929,8 +6962,12 @@ body:has(.site-footer) {
    waxReviews.html - CARD SET REVIEW CONTENT
    ============================ */
 
+  .wax-reviews-masthead {
+    --mast-size: min(50px, 12.8vw); /* Scales down from 128px; title and puck fit on screen at any width */
+    --mast-drop: 3px; /* the puck's shadow, matching the smaller title's */
+  }
+
   .wax-reviews-masthead a {
-    font-size: min(56px, 15vw); /* Scales down from 128px; 15vw keeps the title on screen below ~373px */
     height: 90px;             /* Matches reduced text size */
     padding-left: 12px;       /* Keeps left alignment tight */
     /* Vertical centering comes from the base rule's align-items:center
