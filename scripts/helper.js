@@ -409,7 +409,7 @@ function getMonthName(monthNum) {
   return months[monthNum] || null; // or "Invalid month"
 }
 
-// The card galleries (Wax Museum, McFarlane's Garage): buildItem(item, index) cards in the three-up grid,
+// The card galleries (Wax Museum, McFarlane): buildItem(item, index) cards in the three-up grid,
 // built 6 at a time; an empty sentinel below the grid loads the next batch as it nears the viewport.
 // The first row is on screen at load (its first image is the LCP), so builders load it eagerly: three
 // cards, or one where the grid is a single column (700px and below, as in styles.css), so cards below the fold don't take the LCP's bandwidth.
@@ -1086,7 +1086,7 @@ const NAV_ITEMS = {
   browse: { label: "All Sets", href: "/browseBySet.html" },
   checklists: { label: "Checklists", href: "/checklists.html" },
   museum: { label: "Wax Museum", href: "/waxMuseum.html" },
-  garage: { label: "McFarlane's Garage", href: "/mcfarlanesGarage.html" },
+  garage: { label: "McFarlane", href: "/mcfarlanesGarage.html" },
   about:{ label: "About", href: "/about.html" },
   // find: in the nav it opens the slide-out (siteSearch.js); the href, the search page, is the fallback
   // and what the footer links to. It replaced Player Search, now retired (/playerSearch.html 301s here).
@@ -1108,24 +1108,24 @@ const NAV_SELF = { classicWax: "classic", junkWax: "junk", mcd: "mcd", timmies: 
 // Step 3: Define which pages show which top-level items
 // The key is the page name, the values are the links to display, in the order they appear
 const NAV_MAP = {
-  // Home, Reviews, Wax Museum, McFarlane's Garage, Timeline, Checklists, All Sets, Search ("find").
+  // Home, Reviews, Checklists, Timeline, Wax Museum, McFarlane, All Sets, Search ("find").
   // A page leaves its own link out (index.html is Home); the set links under "sets" self-exclude
   // through NAV_SELF. Pages that aren't a nav item (About...) show all eight.
-  index: ["sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  junkWax: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  classicWax: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  timmies: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  mcd: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  junkWaxYears: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  timeline: ["home", "sets", "museum", "garage", "checklists", "browse", "find"],
-  browseBySet: ["home", "sets", "museum", "garage", "timeline", "checklists", "find"],
-  checklists: ["home", "sets", "museum", "garage", "timeline", "browse", "find"],
-  waxMuseum: ["home", "sets", "garage", "timeline", "checklists", "browse", "find"],
-  mcfarlanesGarage: ["home", "sets", "museum", "timeline", "checklists", "browse", "find"],
-  about: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"],
-  siteSearch: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse"],
+  index: ["sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  junkWax: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  classicWax: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  timmies: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  mcd: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  junkWaxYears: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  timeline: ["home", "sets", "checklists", "museum", "garage", "browse", "find"],
+  browseBySet: ["home", "sets", "checklists", "timeline", "museum", "garage", "find"],
+  checklists: ["home", "sets", "timeline", "museum", "garage", "browse", "find"],
+  waxMuseum: ["home", "sets", "checklists", "timeline", "garage", "browse", "find"],
+  mcfarlanesGarage: ["home", "sets", "checklists", "timeline", "museum", "browse", "find"],
+  about: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"],
+  siteSearch: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse"],
   // Dark-deployed in /cms for now (no link to it).
-  whatsItWorth: ["home", "sets", "museum", "garage", "timeline", "checklists", "browse", "find"]
+  whatsItWorth: ["home", "sets", "checklists", "timeline", "museum", "garage", "browse", "find"]
 };
 
 // Step 4: Build a dynamic table generator. hrefFor(item), when given, returns

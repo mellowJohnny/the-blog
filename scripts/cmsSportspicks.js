@@ -6,7 +6,7 @@ const SPORTSPICK_SAVE_URL = "https://ogga6wveok.execute-api.us-east-2.amazonaws.
 const SPORTSPICK_DELETE_URL = "https://4ucf8sbc65.execute-api.us-east-2.amazonaws.com/prod"; // deleteSportspick API
 const SPORTSPICK_IMAGE_DIR = "img/sportspicks/";
 const SPORTSPICK_LIST_URL = "/cms/pickSportspick.html";
-const SPORTSPICK_NOTES_SOFT_MAX = 110; // fills two lines of a desktop McFarlane's Garage card (initCharCount(), cmsFormUI.js)
+const SPORTSPICK_NOTES_SOFT_MAX = 110; // fills two lines of a desktop McFarlane page card (initCharCount(), cmsFormUI.js)
 const SPORTSPICK_FIRST_YEAR = 1990; // the New page's lowest release year
 
 let _sportspickBeingEdited = null;
@@ -34,7 +34,7 @@ async function loadSportspicks() {
   }
 }
 
-// Same year, player, series and variant (case and spacing ignored): two of these can't be told apart on the Garage.
+// Same year, player, series and variant (case and spacing ignored): two of these can't be told apart on the McFarlane page.
 function sportspickDupeKey(figure) {
   const norm = (text) => String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
   return [figure.releaseYear, norm(figure.playerName), norm(figure.series), norm(figure.variant)].join("|");
@@ -235,7 +235,7 @@ function populateSportspickForm(figure) {
   showSportspickImage();
   if (figure.updatedAt) {
     sportspickField("spLastUpdated").textContent =
-      `Last updated ${formatWorthDate(figure.updatedAt)}. McFarlane's Garage picks up changes within 30 minutes.`;
+      `Last updated ${formatWorthDate(figure.updatedAt)}. The McFarlane page picks up changes within 30 minutes.`;
   }
   updateSportspickPreview();
 }
@@ -253,12 +253,12 @@ function sportspickFormValues() {
   };
 }
 
-/** "In McFarlane's Garage": the Garage's own card (buildFigureCard(), mcfarlanesGarage.js) for what's in the form. */
+/** "On the McFarlane page": that page's own card (buildFigureCard(), mcfarlanesGarage.js) for what's in the form. */
 function updateSportspickPreview() {
   const values = sportspickFormValues();
   const figure = { ...values, playerName: values.playerName || "Player name appears here…",
     releaseYear: Number.isInteger(values.releaseYear) ? values.releaseYear : "" };
-  // Index 1: the photo loads now, without the Garage's high priority for its first card. The zoom button does nothing here.
+  // Index 1: the photo loads now, without the McFarlane page's high priority for its first card. The zoom button does nothing here.
   sportspickField("spPreview").replaceChildren(buildFigureCard(figure, 1));
 }
 

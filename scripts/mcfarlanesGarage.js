@@ -1,5 +1,5 @@
 /**
- * McFarlane's Garage (mcfarlanesGarage.html): one card per Sportspicks figure, in the Wax Museum's
+ * McFarlane (mcfarlanesGarage.html): one card per Sportspicks figure, in the Wax Museum's
  * three-up grid, oldest release first. Same card style as the museum's packs, with one face (figures don't flip).
  */
 
@@ -148,7 +148,7 @@ async function initMcfarlanesGarage() {
     });
     status.textContent = "";
   } catch (error) {
-    console.log("McFarlane's Garage load error:", error);
+    console.log("McFarlane page load error:", error);
     status.textContent = "Couldn't load the figures. Please try again.";
   } finally {
     hideSpinner();

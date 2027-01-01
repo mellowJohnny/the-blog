@@ -3264,7 +3264,7 @@ body:has(.cms-shell) {
   grid-template-columns: 150px minmax(0, 1fr);
 }
 
-/* The Garage card as on its page: that page's text size and colour, and its name (an h2) back at 18px over .cms-form h2 */
+/* The McFarlane card as on its page: that page's text size and colour, and its name (an h2) back at 18px over .cms-form h2 */
 .cms-fig-preview {
   font-size: 18px;
   color: var(--color-text-dark);
@@ -7482,6 +7482,18 @@ body:has(.site-footer) {
      fits on one line from 1221px up and under the home banner. */
   .nav-td {
     padding: 20px 10px;
+    white-space: nowrap; /* the Search cell below takes the spare width; the others mustn't wrap for it */
+  }
+
+  /* Search sits at the bar's right edge: the table spans the row and its cell takes the leftover width.
+     Only bars with Search: the CMS navs share the table and keep their packed links. */
+  .nav-table:has(.nav-search) {
+    width: 100%;
+  }
+
+  .nav-search {
+    width: 100%;
+    text-align: right;
   }
 
   /* Dropdown groups: a button styled like the links, opening a vertical panel under itself on hover,
@@ -7989,7 +8001,7 @@ body:has(.site-footer) {
   color: var(--color-white);
 }
 
-/* Floating back-to-top button (Wax Museum, Timeline, McFarlane's Garage): a navy circle that shows once
+/* Floating back-to-top button (Wax Museum, Timeline, McFarlane): a navy circle that shows once
    the page is scrolled. A CSS scroll-state query where supported; elsewhere initBackToTop() (helper.js)
    toggles classes on <html>. Visible by default, so it still works with neither. */
 .back-to-top-sentinel {
@@ -8198,7 +8210,7 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 }
 
 /* The navy band across a card's top, like the label on a box: the pack's name (an h2) on both faces of a
-   Wax Museum card, so a flip doesn't move the photo, and the figure's series on McFarlane's Garage. */
+   Wax Museum card, so a flip doesn't move the photo, and the figure's series on the McFarlane page. */
 .wax-museum-band {
   margin: 0;
   padding: 8px 16px;
@@ -8225,7 +8237,7 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
   min-height: 198px;
 }
 
-/* McFarlane's Garage reuses these cards. A figure's caption is only a name, one row of
+/* The McFarlane page reuses these cards. A figure's caption is only a name, one row of
    details and up to two lines of notes, so it has no height floor. */
 .mcfarlanes-garage .wax-museum-front {
   position: relative; /* anchors the variant starburst */
@@ -8287,8 +8299,8 @@ html.back-to-top-pending.back-to-top-scrolled .back-to-top {
 }
 
 /* In the Wax Pack pop-up and The Wax Museum only the pack turns over: the card (its white box moves from the
-   faces to the card) stays put, both faces show through each other and the text cross-fades. Not McFarlane's
-   Garage, whose cards share these classes but zoom instead of flipping. */
+   faces to the card) stays put, both faces show through each other and the text cross-fades. Not the McFarlane
+   page, whose cards share these classes but zoom instead of flipping. */
 @media (prefers-reduced-motion: no-preference) {
   :is(.wax-pack-modal, #waxMuseum) .wax-museum-card {
     border-radius: 8px;
