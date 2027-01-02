@@ -607,7 +607,7 @@ if (!window.location.pathname.startsWith("/cms/")) {
 // that NAV_ITEMS page (label optional); one without is not built yet, so it
 // shows dimmed and unlinked. A section with no heading stands on its own.
 const FOOTER_SECTIONS = [
-  { heading: "Set Reviews", links: [{ id: "classic" }, { id: "junk" }, { id: "mcd" }, { id: "timmies" }, { id: "browse" }, { id: "checklists" }] },
+  { heading: "Sets", links: [{ id: "classic" }, { id: "junk" }, { id: "mcd" }, { id: "timmies" }, { id: "browse" }, { id: "checklists" }] },
   { heading: "Explore", links: [{ id: "museum" }, { id: "garage" }, { id: "timeline" }, { id: "find" }] },
   { links: [{ id: "home" }, { id: "about" }] }
 ];
