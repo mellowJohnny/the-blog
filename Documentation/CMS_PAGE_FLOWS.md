@@ -378,12 +378,14 @@ submitted unchanged.
   writing to a form field. A processed middle image is inserted inside
   a `<picture>` with its phone copy (`withPhoneSource()`, `helper.js`) —
   the picked image goes into a small TinyMCE
-  dialog instead (Float/Logo Type/Alt Text for the wrap image; just
-  Alt Text for the middle image, since `.card-middle-img` has no
-  float/size choice), then gets inserted at the cursor as one atomic,
-  non-editable block. The wrap image goes in at a fixed 150×150; Logo
-  Type picks the mobile shrink (Corporate Logo → `img-wrap-md`, the
-  default; All-Star Logo → `img-wrap-sm`). The middle image's Alt Text
+  dialog instead (Float/Logo Type/Fit in box/Alt Text for the wrap
+  image; just Alt Text for the middle image, since `.card-middle-img`
+  has no float/size choice), then gets inserted at the cursor as one
+  atomic, non-editable block. The wrap image goes in at a fixed 150×150;
+  Logo Type picks the mobile shrink (Corporate Logo → `img-wrap-md`, the
+  default; All-Star Logo → `img-wrap-sm`), and Fit in box adds
+  `img-wrap-box`, which keeps a non-square logo at its own shape,
+  centred in that square (see `CMS_GUIDE.md`). The middle image's Alt Text
   starts as "Vintage hockey cards from the <year> <maker> set"
   (`middleImageAltDefault()`, editable; the wrap dialog stays blank
   because a logo isn't "hockey cards"), and on Insert the dialog reads
@@ -606,9 +608,14 @@ cards · N rookies · N insert cards") from **Get checklist by set name**
   `stripEditorOnlyMarkup(tinymce.get("postBody").getContent())` (the
   strip matters here too, since a freshly-inserted wrap/middle image is
   still marked non-editable) and renders `cardSetPreviewMarkup()` into
-  `#previewContainer` through `buildCardSetMarkup()` (`helper.js`), the
+  `#cardSetDiv` through `buildCardSetMarkup()` (`helper.js`), the
   **same** builder the live page uses (see `FRONTEND.md`'s "Card set
-  markup is shared with the CMS preview"). It opens the
+  markup is shared with the CMS preview"). Since 2027-01-01 that
+  `#cardSetDiv` sits in the live page's own wrappers,
+  `<div class="flex-container"><div class="blog-entry" id="cardSetDiv">`
+  inside the `.cms-preview-frame` (the same wrappers the Phone view's
+  `phonePreviewDoc()` uses), so every live rule sizes the review and it
+  wraps lines exactly as the live page does. It opens the
   `<dialog id="previewModal">` with `showModal()` at Desktop width and
   calls `startPreviewEditor()`, which makes the review text editable in
   place (see below). **Purely client-side, no API call**, since the
@@ -1257,7 +1264,7 @@ refreshed by `refreshCharCounts()` when the edit page fills the form). Field rul
 ## Sportspicks pages — `cms/newSportspick.html`, `cms/pickSportspick.html`, `cms/sportspickEdit.html`
 
 These three keep the `Sportspicks` table filled. The public page that
-shows it, McFarlane's Garage (`mcfarlanesGarage.html`), is in
+shows it, the McFarlane page (`mcfarlanesGarage.html`), is in
 `PUBLIC_PAGE_FLOWS.md`; it was a fourth CMS page, the dark-deployed
 `cms/mcfarlanesShelf.html`, until it went public on 2026-11-14. The
 three pages load `scripts/cmsSportspicks.js` and `helper.js`. The two
@@ -1277,7 +1284,7 @@ Field rules and the image processing are in `CMS_GUIDE.md`'s
   Filters: search (player or series) and four pills with
   counts: Chase variants, No notes, Notes over the limit, and Possible
   duplicates (`sportspickDupeKey()`: same year, player, series and
-  variant, which the Garage can't tell apart).
+  variant, which the McFarlane page can't tell apart).
 - **`newSportspick.html`** — `initNewSportspickPage()` limits the year
   (up to next year, since figures are announced ahead; a `?year=`
   prefills it) and runs the shared form setup

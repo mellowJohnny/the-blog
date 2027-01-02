@@ -258,7 +258,7 @@ Optional fields are omitted rather than stored empty.
 
 ## `Sportspicks` table
 
-Backs McFarlane's Garage (`mcfarlanesGarage.html`, public since
+Backs the McFarlane page (`mcfarlanesGarage.html`, McFarlane's Garage until 2027-01-01, public since
 2026-11-14), added 2026-11-09; one item per McFarlane Sportspicks figure, written from
 the CMS Sportspicks pages. Modelled on `WaxPacks`.
 
@@ -277,10 +277,10 @@ key is never shown, but don't expect to rebuild a key from a name.
 | `releaseYear` | Number | Partition key; the year the figure came out. 1900 to 2100. |
 | `figureKey` | String | Sort key; lowercase letters, numbers and single hyphens (for example `series-1-patrick-roy-nhlpa-repaint`). |
 | `playerName` | String | Required, up to 100 characters. |
-| `series` | String | Required, up to 100 (for example "Series 1"). The Garage sorts it numeric-aware. |
-| `variant` | String | Optional, up to 60. Any value gives the figure the "Chase!" sticker in the Garage. |
+| `series` | String | Required, up to 100 (for example "Series 1"). The McFarlane page sorts it numeric-aware. |
+| `variant` | String | Optional, up to 60. Any value gives the figure the "Chase!" sticker on the McFarlane page. |
 | `image` | String | Optional file name under S3 `img/sportspicks/`. |
-| `notes` | String | Optional, up to 1000. The Garage card fits two lines, about 110 characters, which the CMS counts as a soft limit. |
+| `notes` | String | Optional, up to 1000. The McFarlane page's card fits two lines, about 110 characters, which the CMS counts as a soft limit. |
 | `updatedAt` | String | ISO timestamp of the last save. |
 
 Optional fields are omitted rather than stored empty. A create that
@@ -370,7 +370,7 @@ persistent store the site depends on:
 - `img/cards/` — card set header/footer/middle images, keyed loosely by convention as `{year}_hero.webp`, `{setSlug}_Middle.webp`, etc.
 - `img/cards/v2/` — card set images processed in the CMS since 2026-11-18, named `<Set_Name>_<slot>_<code>.webp` (for example `1990-91_Pro_Set_header_edf20e.webp`), each header, middle and footer image with a 750px phone copy beside it (`<name>-sm.webp`). The older `img/cards/` files are being replaced set by set and then deleted. A `Cards` item's `headerImgName`/`footerImgName` holds `v2/<name>` for these. See `CMS_GUIDE.md`'s "Image picker / uploader".
 - `img/wax-packs/` — Wax Museum pack images, front and back (`frontImg`/`backImg` in `WaxPacks`).
-- `img/sportspicks/` — McFarlane's Garage figure images (`image` in `Sportspicks`): 900x1200 WebPs with a transparent background.
+- `img/sportspicks/` — the McFarlane page's figure images (`image` in `Sportspicks`): 900x1200 WebPs with a transparent background.
 - `img/money-wax/` — What's It Worth? entry images (`image` in `MoneyWax`): 900x1200 WebPs on white.
 - `img/cms/` — CMS-only UI assets (e.g. the Autobus nameplate logo).
 - `img/favicon2.ico` — the CMS's old favicon, no longer linked. The site's favicons, CMS included, are in the repo, not S3 (see `FRONTEND.md`'s "Favicons and home-screen icons").

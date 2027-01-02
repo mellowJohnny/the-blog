@@ -1352,7 +1352,7 @@ only the site's origin; their API Gateway methods enforce the token
 
 ## Sportspicks Lambdas — hand-built in this repo
 
-Three functions behind McFarlane's Garage (`mcfarlanesGarage.html`,
+Three functions behind the McFarlane page (`mcfarlanesGarage.html`,
 public) and the CMS Sportspicks pages, added 2026-11-09. They are
 the Wax Museum trio copied onto the `Sportspicks` table (`DATA_MODEL.md`):
 same shape, same `prod` stages, no dependencies (paste-deploy). Full

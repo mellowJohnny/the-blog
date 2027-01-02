@@ -28,7 +28,7 @@ inline in the `<head>`.
 | `browseBySet.html` | Every live set in two columns (Major Releases; McDs and Timmies), grouped by season, each with Review and Checklist links (the Checklist link opens the set's checklist page), plus an `ItemList` JSON-LD block of the same links. Since 2026-11-05 the build pre-renders both columns into the HTML, so it is the one page whose raw HTML links to every `/reviews/<slug>/` page. Carries the scores ticker. Linked from the nav (a top-level link after Checklists) and footer as "All Sets". See "Browse By Set" below. | — | `browseBySet.js`, `wax.js`, `ticker.js`, `helper.js` |
 | `checklists.html` | The Checklists hub (2026-12-06): every set with a checklist page, in the same two columns and season groups as All Sets, each set's name (without the year) linking to its `/reviews/<slug>/checklist/` page, plus an `ItemList` JSON-LD block of those links. Pre-rendered by the build like All Sets. Carries the scores ticker. Linked from the nav (before All Sets) and footer as "Checklists". See "Checklists hub" below. | — | `browseBySet.js`, `wax.js`, `ticker.js`, `helper.js` |
 | `waxMuseum.html` | The Wax Museum: a gallery of wax packs, one flip card per pack (front: pack image, set, details; back: the pack's back image and notes). Data comes from the `WaxPacks` table, entered in the CMS's wax pack pages, through the build's `reviews/wax-packs.json` (`getWaxPacks` only as a fallback). Masthead, nav and footer like the other pages; no scores ticker. See "The Wax Museum" below. | — | `waxMuseum.js`, `helper.js` |
-| `mcfarlanesGarage.html` | McFarlane's Garage: a gallery of McFarlane Sportspicks hockey figures, one card per figure, with a full-size photo pop-up. Data comes from the `Sportspicks` table via `getSportspicks`, entered in the CMS's Sports Picks pages. Masthead, nav and footer like the other pages; no scores ticker. See "McFarlane's Garage" below. | — | `mcfarlanesGarage.js`, `helper.js` |
+| `mcfarlanesGarage.html` | McFarlane (McFarlane's Garage until 2027-01-01): a gallery of McFarlane Sportspicks hockey figures, one card per figure, with a full-size photo pop-up. Data comes from the `Sportspicks` table via `getSportspicks`, entered in the CMS's Sports Picks pages. Masthead, nav and footer like the other pages; no scores ticker. See "McFarlane's Garage" below. | — | `mcfarlanesGarage.js`, `helper.js` |
 | `about.html` | The About page: the shared masthead (random team colours, like the other inner pages, since 2026-11-19), and its single `blogType` 98 post is fetched, so it stays editable in the CMS. Its H1 is static in the HTML, as are its social tags and an `AboutPage`/`Person` JSON-LD block (the reviews' author). Footer link only. See "About page" below. | — | `blogs.js`, `helper.js` |
 
 **No longer live**: `cards.html` (the "what is Junk Wax" essay) and `cardChecker.html` (the "Card-O-Matic" slot calculator) were both moved to `Old HTML Pages/` on 2026-08-15, and `tech.html` (the old Tech / Mach-E / Raspberry Pi blog stream, the only page with the weather widget) and `example.html` (a reCAPTCHA demo) followed on 2026-11-05. Since that date the build deletes `Old HTML Pages/` from the deployed copy (`amplify.yml`), so none of them is reachable any more; they stay in git. See "Orphaned / legacy files" below.
@@ -298,11 +298,11 @@ nothing flickers from old to new links.
 ## Navigation system (`helper.js`)
 
 The top nav is entirely data-driven. It has one dropdown group, Reviews,
-and since 2026-12-28 the bar reads (short labels, shared with the footer):
+and since 2027-01-01 the bar reads (short labels, shared with the footer):
 
 **Home** · **Reviews ▾** (Classic 80s Sets, 90s Junk Wax Sets,
-McDonald's Sets, Tim Hortons Sets) · **Wax Museum** · **McFarlane's
-Garage** · **Timeline** · **Checklists** · **All Sets** · **🔍 Search**
+McDonald's Sets, Tim Hortons Sets) · **Checklists** · **Timeline** ·
+**Wax Museum** · **McFarlane** · **All Sets** · **🔍 Search**
 
 Search (the `find` item, `search: true`) is drawn as a magnifier icon
 (`NAV_SEARCH_ICON`) plus its label. Its `href` is `/siteSearch.html`, but
@@ -310,7 +310,20 @@ a plain click opens the search slide-out instead: a delegated click
 handler in `helper.js` loads `siteSearch.js` on first use
 (`loadSiteSearchScript()`) and calls `openSiteSearchDrawer(link)`, and a
 modified click (new tab) follows the link. The links fit on one row at
-1300px; below the 1221px breakpoint the hamburger menu takes over.
+1221px and up; below that breakpoint the hamburger menu takes over, with
+Search last in its list.
+
+**Search sits at the bar's right edge (desktop, 2027-01-01).** In the
+`min-width: 1221px` block the nav table spans the row
+(`.nav-table:has(.nav-search) { width: 100% }`) and the Search cell takes
+the leftover width (`.nav-search { width: 100%; text-align: right;
+padding-right: 30px }`), so the other links stay packed on the left and
+Search ends 30px in from the banner's edge. `.nav-td` is `nowrap` so the
+squeezed cells can't wrap a label onto two lines. The `:has()` scope is
+deliberate: the CMS nav and `cms/smsAdmin.html` use the same `.nav-table`
+with no Search cell, and a plain `width: 100%` would spread their links
+across the bar. The Search page leaves its own link out, so its bar is
+just the packed links.
 
 The data lives in four objects in `helper.js`:
 
@@ -679,6 +692,15 @@ knowing before touching this CSS again:
   drifted out of sync (the attribute left stale after the style was
   hand-edited), and the style is what actually determines the
   desktop-rendered size.
+- **A non-square wrap logo gets squashed on phones, not on desktop.**
+  The wrap dialog writes 150×150. On desktop `.set-details-author img`'s
+  `height: auto !important` lets the image's own shape win, so an oval
+  logo looks right; the phone rules set both sides from `--wrap-w`/
+  `--wrap-h`, so it comes out square. The Insert wrap image dialog's
+  **Fit in box** option (2027-01-01) adds `img-wrap-box`:
+  `aspect-ratio: 1 / 1` keeps the box square on desktop too, and
+  `object-fit: contain` draws the logo at its shape, centred in it. See
+  `CMS_GUIDE.md`'s "Wrap image".
 - **A percentage width chosen for desktop can compound into a visibly
   smaller image on a phone.** The middle image in a review body
   (`.card-middle-img`, inserted by the CMS) is 75% of the text column;
@@ -819,11 +841,15 @@ Home (`index.html`) also has this masthead since 2026-11-10 but doesn't call `ap
 - a ring in `--team-primary`, then a thin cream edge, each a real text stroke on a copy of the title behind it: `::after` carries the ring (stroke `--mast-stroke + 2 × --mast-ring`) and `::before` the edge (2 × `--mast-edge` wider again), both absolutely positioned over the link with `z-index: -1`;
 - a final offset `drop-shadow()` on the link that lifts the whole word off the stripes.
 
-The two copies take their text from CSS, `content: "Junk Wax Hockey" / ""`: every masthead page has that exact title, and the empty alternative text stops screen readers reading it three times. **Changing the masthead title means changing it there too.** The ring and edge were first made of four one-direction `drop-shadow()`s each (up, down, left, right). Offset shadows can't follow diagonals or points, so the J's hook and the K and X notches came out stepped. A stroke follows every angle, which is the same fix the McFarlane's Garage sticker needed.
+The two copies take their text from CSS, `content: "Junk Wax Hockey" / ""`: every masthead page has that exact title, and the empty alternative text stops screen readers reading it three times. **Changing the masthead title means changing it there too.** The ring and edge were first made of four one-direction `drop-shadow()`s each (up, down, left, right). Offset shadows can't follow diagonals or points, so the J's hook and the K and X notches came out stepped. A stroke follows every angle, which is the same fix the McFarlane page's "Chase!" sticker needed.
 
 The widths are four custom properties, `--mast-stroke`, `--mast-ring`, `--mast-edge` and `--mast-drop`, and the phone rule only resets those. The outline wraps whole words; outlining each letter separately was tried and rejected. For the two-colour teams (`.masthead-two-color`) the primary and tertiary colours are the same, so the outline would vanish into the ring; their stroke is black (`--color-text`) instead.
 
-**The title never wraps.** Its size is `min(128px, 15vw)` with `white-space: nowrap`, so below about 850px it shrinks with the window. It used to stay at 128px until the phone rule took over at 600px, which wrapped "JUNK WAX HOCKEY" onto two lines between about 601px and 850px wide, with half of each line clipped by the masthead.
+**The title never wraps.** Its size is `--mast-size`, `min(128px, 12.6vw)` (phones: `min(50px, 12.4vw)`), with `white-space: nowrap`, so it shrinks with the window rather than wrapping. It used to stay at 128px until the phone rule took over at 600px, which wrapped "JUNK WAX HOCKEY" onto two lines between about 601px and 850px wide, with half of each line clipped by the masthead. (It was `15vw` before the puck below took some of the row.)
+
+**The puck (since 2026-12-31).** Right after the title sits the favicon's puck (see "Favicon and app icons"), as `.wax-reviews-masthead::after`: the masthead is a flex row centred vertically, and the puck is `0.9 × --mast-size` square, so it scales with the title and is just under its height. A negative left margin (`-0.27 × --mast-size`) tucks about 30% of it behind the Y; the title link has `z-index: 1`, so the letters paint over it. It has the title's drop shadow (`filter: drop-shadow()`, off the same `--mast-drop`). It's a CSS background, decorative with `content: "" / ""`, served through `image-set()` as `images/icons/puck-128.avif` (1x) and `puck-256.avif` (2x), with `icon-192.png` as the fallback for browsers without `image-set()` or AVIF. The AVIFs were made from the icon's 512px master with `sips`. It sits centred on the letters with no nudge: an upward `translate` was tried and dropped because the puck's "JW" face sits high in the image, which made it look too high. The CMS's "CardStack CMS" banner (`.cms-mast-table`) gets no puck, since that isn't the site's name.
+
+Making room for it: the corner text shrinks where the puck would otherwise touch it. Home's tagline drops to 20px at 1101–1240px (landscape iPad) and 24px under the lifted title at 601–1100px, where the puck is lifted with the title (`margin-bottom: 20px`). The inner pages' cheer label drops to 20px at 740–1080px, checked against the longest label, "Let's Go Shar-arks!".
 
 ## Page speed decisions (review pages)
 
@@ -1045,11 +1071,31 @@ Worth knowing when changing either side:
   is `now`, not `date` (see `DATA_MODEL.md` on field naming).
 - `.set-details-grid` sets `width: 100%` deliberately. Its percentage
   column tracks shrink-wrap to content when the parent's width is
-  indefinite, which is the case inside the preview modal but not under
-  `#cardSetDiv` (where `.flex-container div` forces a fixed width).
+  indefinite; under `#cardSetDiv`, `.flex-container div` forces a fixed
+  width.
+- **The preview uses the live page's wrappers, not a copy of their CSS
+  (since 2027-01-01).** The desktop frame holds
+  `<div class="flex-container"><div class="blog-entry" id="cardSetDiv">`,
+  the same wrappers as the live review page and the Phone view's
+  `phonePreviewDoc()`, on both `setEdit.html` and `createCardSet.html`.
+  Before, it rendered into its own 1000px white `#previewContainer`
+  with a block of preview-only CSS re-creating the live look, and that
+  copy had drifted: on 1992-93 Pro Set the preview's text box was 20px
+  wider (992px against 972px), with 4px cell padding against 1px, a 1.4
+  line height against `normal` and a caption forced bold with no
+  margins, so lines broke in different places. That block is deleted.
+  `.cms-preview-frame` now stands in for the live page's body (the page
+  background, 18px, `line-height: normal`, since the dialog otherwise
+  passes on the CMS's type), and the review panel inside it is the live
+  one. The only preview-specific layout rule left is on `#previewBody`,
+  the wrapper the inline editor needs (`startPreviewEditor()`): `width:
+  auto; padding: 0; margin: 0`, which its ID lets out-rank `.flex-container
+  div` (1000px width, 15px padding and 5px margin on every div), plus
+  its dashed editing outline. Don't add preview-only copies of live
+  rules again; if the preview differs, fix the wrapper or the shared rule.
 - The modal's typography rule is `.preview-modal`, **not**
   `.preview-modal *`. The old blanket selector (with `!important`)
-  destroyed the real `.set-details-*` styling inside `#previewContainer`
+  destroyed the real `.set-details-*` styling inside the preview
   and had to be undone by hand with markup-specific selectors for every
   change — it was the mechanism behind the drift. Don't reintroduce it;
   target the specific offending rule instead.
@@ -1658,6 +1704,19 @@ the same markup in both places. `#copy` is untouched, so the copyright
 still comes from `fetchCopyrightYear()` (on `waxReviews.html`, from
 `fetchCardSetsByYear()`).
 
+**Disclaimer (2027-01-01).** `fetchCopyrightYear()` writes two lines into
+`#copy`: the copyright, then `<p class="footer-disclaimer">` ("Junk Wax
+Hockey is not affiliated with the NHL, NHLPA, or any individual
+NHL franchise."). Because it's the same function, every page that shows
+the copyright gets the disclaimer with no per-page markup, the `/cms`
+pages included. It's centred under the copyright like the rest of the
+footer, in the copyright's 13px Nunito 200, 4px below it, with
+`text-wrap: balance` so its two lines on a phone come out even. The rule
+is `.site-footer #copy .footer-disclaimer`: `.site-footer #copy p
+{ margin: 0 }` has an ID in it and would otherwise cancel the gap. Like
+the year, it's written by script, so it isn't in the HTML a crawler
+first receives.
+
 **Columns are data.** `FOOTER_SECTIONS` in `helper.js` is a list of columns,
 each with an optional `heading` and a list of links. A link with an `id` is
 looked up in `NAV_ITEMS`, so its address lives in one place and the footer
@@ -1696,9 +1755,21 @@ show; only the copyright year is still written by script.
 ## Home page content (`index.html`)
 
 The Home page is plain static HTML: the intro card (`#blog-intro`, the
-page's one `<h1>` plus three short paragraphs) and the post card
-(`#home-post`: an `<h2>` title and seven paragraphs, no byline) are
-written into the markup. It was built in the browser before — an intro
+page's one `<h1>`, the wax packs photo and three short paragraphs) and the
+post card (`#home-post`: an `<h2>` title and seven paragraphs, no byline)
+are written into the markup.
+
+**The wax packs photo (2026-12-31).** `waxPacks_Home.webp` sits right
+after the `<h1>`, floated left of the intro text, with no caption (it used
+to sit at the bottom of the post card with one). It has no
+`loading="lazy"`, being above the fold. `#blog-intro .blog-img` sizes it
+so it's about as tall as the three paragraphs: 25% of the card's width,
+35% at 601–1023px, and full width and stacked above the text at 600px and
+below. It has the review images' frame (the `.table-header-img` 2px
+image-border border, 8px radius and drop shadow), and `#blog-intro` is
+`display: flow-root` so the card grows to hold the float. It doesn't use
+`.img-wrap-left`, whose `max-width: 50px` cap for review-body logos
+would shrink it to a thumbnail. It was built in the browser before — an intro
 from `renderBlogIntro('99')` and the single `blogType` 99 post fetched
 through `getBlogs` — which cost an API round trip, a 750px height
 placeholder and a layout shift to display text that never changes, and
@@ -2024,7 +2095,7 @@ a linked review get a link to its `/reviews/<slug>/` page.
 
 **Width.** `.wax-museum` is capped at `max-inline-size: 1030px`, the
 same outer width as the review pages' content box, so the museum and
-McFarlane's Garage (which reuses it) line up with the rest of the site
+the McFarlane page (which reuses it) line up with the rest of the site
 instead of running wider.
 
 **Data.** `initWaxMuseum()` gets every pack once through `fetchWaxPacks()`:
@@ -2062,7 +2133,7 @@ Series 2 Jumbo" sit with the rest of their set. The API's own order is by key, w
 **Rendering.** Cards render six at a time as the visitor scrolls, and
 images load lazily. The batching lives in `renderLazyGrid(container,
 items, buildItem)` in `helper.js` (`LAZY_GRID_BATCH`), shared with
-McFarlane's Garage: it builds the `.wax-museum-grid` and watches an empty
+the McFarlane page: it builds the `.wax-museum-grid` and watches an empty
 `.wax-museum-sentinel` below it with an `IntersectionObserver`. Without
 IntersectionObserver it renders everything at once. Flipping is a click or Enter;
 `setWaxPackCardFlipped()` keeps focus and the hidden face's
@@ -2072,14 +2143,21 @@ accessibility state in step.
 Wax Pack; see `CMS_GUIDE.md`). The museum page itself isn't linked from
 the CMS menu.
 
-## McFarlane's Garage (`mcfarlanesGarage.html`)
+## McFarlane (`mcfarlanesGarage.html`)
 
 A gallery of McFarlane Sportspicks hockey figures. It was built
 2026-11-09 to 11-10 as a dark-deployed preview behind the CMS login
 (`cms/mcfarlanesShelf.html`, "McFarlane's Shelf") and went public at the
-site root on 2026-11-14 under its new name. The nav reaches it through
-the Galleries dropdown (with The Wax Museum) and the footer's Explore
-column links it; like the museum, it isn't linked from the CMS menu.
+site root on 2026-11-14 as McFarlane's Garage. On 2027-01-01 "Garage" was
+dropped from every visible name: the nav and footer link ("McFarlane"),
+the `<h1>` ("McFarlane"), the page title and social titles ("McFarlane
+Sportspicks hockey figures | Junk Wax Hockey", not "McFarlane -
+McFarlane…") and the CMS figure pages' wording ("the McFarlane page").
+The file name (`mcfarlanesGarage.html`), its script, the `pageName`,
+the element ids, `.mcfarlanes-garage` and the `garage` nav id keep it,
+so the URL and every link to it are unchanged; renaming the URL would
+need a redirect. The nav's McFarlane link and the footer's Explore
+column reach it; like the museum, it isn't linked from the CMS menu.
 The head is a public page's (description, canonical, Open
 Graph and Twitter tags, analytics, a preload of the figure list), and
 the build pre-renders its nav and footer, minifies its script and lists

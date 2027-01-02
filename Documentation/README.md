@@ -16,7 +16,7 @@ an extensive hobby section reviewing vintage and "junk wax" era hockey
 card sets (O-Pee-Chee, Upper Deck, Score, McDonald's, Tim Hortons,
 etc) with full checklists, a site search (players and set reviews), The Wax Museum (a gallery
 of wax packs, front and back), a Junk Wax timeline and a live NHL/PWHL
-scores ticker, plus McFarlane's Garage, a gallery of McFarlane
+scores ticker, plus McFarlane, a gallery of McFarlane
 Sportspicks figures (see `FRONTEND.md`). It also hosts a couple of small utility pages and a private
 CMS ("cardStack") used to author/edit content, plus a small SMS
 broadcast tool ("Autobus Messaging Platform") for a cycling club. The

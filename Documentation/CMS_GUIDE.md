@@ -378,6 +378,27 @@ and the replacement is a paid premium plugin.
   out of sync (a stale attribute left behind after the style was
   hand-edited). It only adds to an existing `style` (TinyMCE always
   writes one on these images), so keep the size in the style.
+- **Fit in box** (checkbox, unchecked by default, since 2027-01-01) is
+  for a logo that isn't square, like the oval Parkhurst logo. The image
+  still goes in at the standard 150×150 inline size, plus the class
+  `img-wrap-box`. `.set-details-author img.img-wrap-box` (`styles.css`)
+  gives it `aspect-ratio: 1 / 1` and `object-fit: contain`: the box stays
+  square (the review's `height: auto !important` would otherwise let the
+  image's own shape decide its height) and the picture is drawn at its
+  own shape, centred both ways inside it. The box is invisible: no border
+  or fill. So every boxed logo takes the same 150×150 footprint beside
+  the text (97.5×97.5 on phones with Corporate Logo, since the phone
+  rules shrink the square), and a 2:1 oval draws at 150×75 with 37.5px
+  above and below. Unchecked, the image gets the plain 150×150 box as
+  before: fine for a square logo, but the phone rules then squash a
+  non-square one to a square (desktop hides it, because there the height
+  is `auto`). The editor frame has none of the site's CSS, so
+  `initTinyEditor()` passes TinyMCE `content_style: "img.img-wrap-box {
+  object-fit: contain; }"` to show a boxed logo unstretched while
+  editing. A logo inserted before the option existed keeps its old size:
+  delete it and re-insert it with the box checked. (A short-lived "Keep
+  Aspect Ratio" checkbox, which wrote a proportional height instead, was
+  replaced by this the same day.)
 
 **Sizing convention for published content** (settled 2026-09-30, after
 auditing every wrap image on the site). The rule is *never upscale* —
@@ -1260,12 +1281,15 @@ never reuses a name a browser may have cached. It needs a browser that
 can write WebP (Chrome, Edge, Firefox); an iPhone HEIC photo needs
 exporting as JPEG first.
 
-### Sportspicks figures (McFarlane's Garage)
+### Sportspicks figures (the McFarlane page)
 
 Three pages, all driven by `scripts/cmsSportspicks.js`, fill the
-`Sportspicks` table (`DATA_MODEL.md`) that the public McFarlane's Garage
-(`mcfarlanesGarage.html`, see `FRONTEND.md`) shows. They're under the
-rail's Figures entry. The Garage reads the figures through the 30-minute
+`Sportspicks` table (`DATA_MODEL.md`) that the public McFarlane page
+(`mcfarlanesGarage.html`, McFarlane's Garage until 2027-01-01, see
+`FRONTEND.md`) shows. They're under the rail's Figures entry; their
+wording says "the McFarlane page" (the preview card's heading is "On the
+McFarlane page", the links "View on the McFarlane page"/"View the
+McFarlane page"). The McFarlane page reads the figures through the 30-minute
 public cache, so a save can take that long to show there.
 
 - **New Figure** (`newSportspick.html`) and **Edit Figure**
@@ -1282,7 +1306,7 @@ public cache, so a save can take that long to show there.
   four pills with counts (Chase variants, No notes, Notes over the
   limit, Possible duplicates) narrow it; a possible duplicate is a
   figure with the same year, player, series and variant as another,
-  which the Garage can't tell apart. Like every
+  which the McFarlane page can't tell apart. Like every
   figure load in the CMS it fetches with `cache: "no-store"`, because the
   public endpoint is browser-cached for 30 minutes.
 - **Save** (`submitSportspick()`) sends the form to `saveSportspick`
@@ -1291,7 +1315,7 @@ public cache, so a save can take that long to show there.
   later edits. Both return to the pick list. **Delete** (edit page) asks through `cmsConfirm()` and calls
   `deleteSportspick`.
 - **The Variant field** is what puts the yellow "Chase!" sticker on the
-  figure's card in the Garage; the text itself shows on hover.
+  figure's card on the McFarlane page; the text itself shows on hover.
 - **Notes** has a counter beside its label against a soft limit of 110
   characters, the most that fits on two lines of a desktop card. It
   turns red past the limit but never blocks the save (`initCharCount()`

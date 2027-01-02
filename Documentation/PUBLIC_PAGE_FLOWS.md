@@ -46,7 +46,8 @@ tagline; the `load` handler does not call `applyRandomMastheadStyling()`
 Home page has no scores ticker, by design.
 
 **What is in the HTML**: the intro card (`#blog-intro`: the page's one
-`<h1>` plus three short paragraphs) and the post card (`#home-post`: an
+`<h1>`, the wax packs photo floated left of three short paragraphs) and
+the post card (`#home-post`: an
 `<h2>` title, seven paragraphs, no byline). The post card deliberately
 is not `#blogsDiv`, whose `min-height: 750px` pre-sizes content that
 arrives late and would only leave dead space under static text. To
@@ -66,15 +67,18 @@ See `FRONTEND.md`'s "SEO and social tags".
 
 **On `window load`** (independent of each other):
 - `fetchCopyrightYear()` (`helper.js`) — a small, unrelated piece of
-  chrome: writes `© <current year> Christian Couillard` into `#copy`.
+  chrome: writes `© <current year> Christian Couillard` into `#copy`,
+  with the "not affiliated with the NHL, NHLPA…" disclaimer centred under
+  it (every page that calls it gets both).
 - `fetchFooterLinks()` (`helper.js`) — fills the footer's link columns
   from `FOOTER_SECTIONS`, reusing the same `NAV_ITEMS` addresses as the
   nav. Every public page makes this one call, so only this page spells it
   out; see `FRONTEND.md`'s "Site footer".
 - `fetchNav("index")` (`helper.js`) — the top nav. `NAV_MAP["index"]`
-  is `sets, museum, garage, timeline, checklists, browse, find` (the
-  Reviews dropdown, then Wax Museum, McFarlane's Garage, Timeline,
-  Checklists, All Sets and Search; no "Home" link, since this is Home). Since 2026-11-05 the
+  is `sets, checklists, timeline, museum, garage, browse, find` (the
+  Reviews dropdown, then Checklists, Timeline, Wax Museum, McFarlane,
+  All Sets and Search, which sits at the bar's right edge on desktop; no
+  "Home" link, since this is Home). Since 2026-11-05 the
   build has already written this nav, with final `/reviews/<slug>/`
   links, between marker comments in `#global-nav` (the page names its
   key in `data-nav-page="index"`), so `fetchNav()` finds it and returns
@@ -310,8 +314,8 @@ everything else the visitor can see or navigate to on this page.
 - `fetchNav(pageName)` (`helper.js`) — builds the top nav bar.
   `waxReviews.html`'s `pageName` values (`junkWax`, `classicWax`,
   `timmies`, `mcd`) each map to a `NAV_MAP` entry: Home, the Reviews
-  dropdown, Wax Museum, McFarlane's Garage, Timeline, Checklists, All
-  Sets and Search. The page's own
+  dropdown, Checklists, Timeline, Wax Museum, McFarlane, All Sets and
+  Search. The page's own
   category is left out of the dropdown through `NAV_SELF`.
 - `renderSetPicker(year, blogCat, pageName)` (`helper.js`, run on
   `DOMContentLoaded` — see above) — builds the
@@ -995,7 +999,7 @@ while the packs load.
 - `fetchCopyrightYear()`, `fetchNav("waxMuseum")` and
   `fetchFooterLinks()` (`helper.js`) — the chrome, as elsewhere (the nav
   and footer are pre-rendered by the build, so the last two find them in
-  place). The Wax Museum is left out of its own Galleries dropdown.
+  place). The page's own Wax Museum link is left out of its nav.
 - `applyRandomMastheadStyling()` (`helper.js`) — the masthead colours.
 - `initWaxMuseum()` (`waxMuseum.js`) — the content. It gets every pack
   once through `fetchWaxPacks()`: the build's `reviews/wax-packs.json`
@@ -1018,12 +1022,16 @@ accessibility state with it.
 If the endpoint fails, `#waxMuseumStatus` says so; with JavaScript off,
 its `noscript` text explains the gallery needs it.
 
-## McFarlane's Garage - `mcfarlanesGarage.html`
+## McFarlane - `mcfarlanesGarage.html`
 
 A gallery of McFarlane Sportspicks hockey figures, the Wax Museum's
 sibling: one list of figures becomes a grid of cards, in release order,
 each photo opening full size. It was dark-deployed behind the CMS login
-as `cms/mcfarlanesShelf.html` until it went public on 2026-11-14.
+as `cms/mcfarlanesShelf.html` until it went public on 2026-11-14. It was
+called McFarlane's Garage until 2027-01-01, when "Garage" was dropped
+from every visible name (the nav and footer link, the `<h1>`, the titles
+and the CMS wording); the file name and code names keep it, so the URL
+didn't change.
 
 **What loads**: `scripts/mcfarlanesGarage.js` and `scripts/helper.js`
 (both `defer`) and one inline `window load` handler. No scores ticker.
@@ -1034,8 +1042,8 @@ instead of waiting for the scripts. The site's loading spinner
 **On `window load`**:
 - `fetchCopyrightYear()`, `fetchNav("mcfarlanesGarage")` and
   `fetchFooterLinks()` (`helper.js`) — the chrome, pre-rendered by the
-  build as on the other static pages. McFarlane's Garage is left out of
-  its own Galleries dropdown.
+  build as on the other static pages. The page's own McFarlane link is
+  left out of its nav.
 - `applyRandomMastheadStyling()` (`helper.js`) — the masthead colours.
 - `initMcfarlanesGarage()` (`mcfarlanesGarage.js`) — the content. It
   calls **Get sportspicks (public)** once, fronted by the
