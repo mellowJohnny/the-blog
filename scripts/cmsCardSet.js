@@ -879,7 +879,7 @@ let _loadedSetDate = null;
 
 // The Preview button: renders the form as the live review, in the dialog, at desktop width.
 function openPreview() {
-  const container = document.getElementById("previewContainer");
+  const container = document.getElementById("cardSetDiv"); // the live page's wrappers, as phonePreviewDoc() uses
   container.innerHTML = cardSetPreviewMarkup(stripEditorOnlyMarkup(tinymce.get("postBody").getContent()));
   attachPhoneFallbacks(container); // helper.js, as on the live page
   document.getElementById("previewSetName").textContent = cardSetFieldValue("setName").trim() || "New card set";
@@ -896,7 +896,7 @@ let _previewEditor = null;
 let _previewInitialContent = "";
 
 function startPreviewEditor() {
-  const bodyCell = document.querySelector("#previewContainer table.set-details-author tr:last-child td");
+  const bodyCell = document.querySelector("#cardSetDiv table.set-details-author tr:last-child td");
   if (!bodyCell) return;
 
   // TinyMCE won't go inline on a table cell, only a block element, so the
@@ -990,7 +990,7 @@ function onPreviewClosed() {
     editor.remove();
   }
 
-  document.getElementById("previewContainer").innerHTML = "";
+  document.getElementById("cardSetDiv").innerHTML = "";
   document.getElementById("previewPhone").removeAttribute("srcdoc");
 }
 

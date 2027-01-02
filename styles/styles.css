@@ -3446,14 +3446,14 @@ body:has(.cms-shell) {
   background-color: var(--color-surface-muted);
 }
 
-/* 1000px of content, like the live page's review column */
+/* Stands in for the live page's body: inside it sit the review page's own .flex-container > #cardSetDiv,
+   so every live rule sizes the review. The type is the body's, not the dialog's (which is the CMS's). */
 .cms-preview-frame {
-  flex: none;
-  width: 1000px;
-  padding: 20px 30px;
-  background-color: var(--color-white);
+  flex: 1;
+  background-color: var(--color-page-bg);
   box-shadow: 0 2px 10px color-mix(in srgb, var(--color-text) 12%, transparent);
   font-size: 18px;
+  line-height: normal;
   text-align: left;
 }
 
@@ -4833,12 +4833,9 @@ body:has(.site-footer) .header-style + .flex-container > .intro > p:last-child {
 }
 
 .set-detail-row {
-  /* Body font (matches .set-details-author's postBody text) for the
-     actual values - Special Elite below is only for the bolded field
-     names (e.g. "Set Size:"), matching this site's older convention
-     (still visible in the #previewContainer .set-details-author td
-     strong/i rule) of field names in Special Elite, values in the
-     regular body font, not the whole row in one font. */
+  /* Body font (matches .set-details-author's postBody text) for the values; Special Elite below is
+     only for the bolded field names (e.g. "Set Size:"), the site's convention of field names in
+     Special Elite and values in the body font. */
   font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
   font-size: 18px;
   padding: 2px 4px;
@@ -6764,45 +6761,20 @@ body:has(.site-footer) {
                                   Matches the live site, scoped only to preview
    ****************************************************************************************************/
 
-/* #previewContainer renders the same markup as the live site (see
-   buildCardSetMarkup() in helper.js), so it inherits the real
-   .set-details-* / .table-header-img rules. Only the author table
-   needs anything here - it isn't inside .flex-container, so the
-   #cardSetDiv-scoped width resets don't reach it. */
-#previewContainer table.set-details-author {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 18px;
-  line-height: 1.4;
-  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', sans-serif;
-  font-weight: 400; /* Light */
-}
-
-/* General table cell styling */
-#previewContainer td {
-  padding: 2px 4px;
-  font-size: 18px;
-  text-align: left;
-}
-
-/* The review text is editable in place: a dashed outline shows where, solid while editing. */
+/* The desktop preview renders inside the live page's own wrappers (.flex-container > #cardSetDiv), so the
+   live rules style it; nothing here re-creates them. The review text is editable in place: a dashed
+   outline shows where, solid while editing. */
 #previewBody {
   outline: 2px dashed var(--color-input-border);
   outline-offset: 6px;
+  /* The inline editor's wrapper (startPreviewEditor()), not on the live page: out-ranks .flex-container div. */
+  width: auto;
+  padding: 0;
+  margin: 0;
 }
 
 #previewBody.mce-edit-focus {
   outline-style: solid;
-}
-
-/* Caption styling */
-.cms-preview #previewContainer p.caption {
-  font-family: "Special Elite" !important;
-  font-size: 16px !important;
-  font-weight: bold !important;
-  text-align: left !important;
-  margin: 0 !important;
-  padding: 0 !important;
 }
 
 
