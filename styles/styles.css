@@ -7507,6 +7507,7 @@ body:has(.site-footer) {
   .nav-search {
     width: 100%;
     text-align: right;
+    padding-right: 30px; /* 20px in from the other cells' 10px, so Search isn't hard against the edge */
   }
 
   /* Dropdown groups: a button styled like the links, opening a vertical panel under itself on hover,
